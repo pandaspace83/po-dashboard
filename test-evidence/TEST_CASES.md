@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**189 cases:** 52 Critical, 119 High, 18 Medium; 3 terminal, 114 automated, 68 browser, 4 owner only.
+**191 cases:** 52 Critical, 121 High, 18 Medium; 3 terminal, 116 automated, 68 browser, 4 owner only.
 
 Latest Chrome run: 11/13/2026, Google Chrome 158.0.8127.37, by Claude, scripts/browser_evidence.py, on commit f8a7615 with uncommitted changes: **68 of 68** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -211,6 +211,8 @@ Latest Chrome run: 11/13/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 | [TC-AS-02](#tc-as-02) | The read interface finds a record only by an equal key and filters as the pages do | High | Automated | Automated tests | — |
 | [TC-AS-03](#tc-as-03) | The assistant can only read: no method that writes, made-up records, nothing imported that writes or mails | Critical | Automated | Automated tests | — |
 | [TC-AS-04](#tc-as-04) | The assistant's model call goes through the gateway, one call at a time, questions first | High | Automated | Automated tests | — |
+| [TC-AS-05](#tc-as-05) | A question is classified by rules first; the model is asked only when they cannot decide, and its identifiers are checked | High | Automated | Automated tests | — |
+| [TC-AS-06](#tc-as-06) | A question that leans on the conversation is rewritten by code from the records earlier answers cited, and the model's rewrite is checked | High | Automated | Automated tests | — |
 
 ## Set-up and running
 
@@ -4123,5 +4125,39 @@ Latest Chrome run: 11/13/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 **Expected:** chat_json sends any schema at temperature 0 and keeps the call's seconds and Ollama's prompt and reply token counts; a reply that is not a JSON object, or is cut off, is a bad answer; errors are sorted and hold no question text. Only one call runs at a time; a question waiting takes the next turn ahead of every waiting document, questions go in order, a running call is not interrupted, and a fourth waiting question is told the assistant is busy. Only models/llm.py reaches the model server (TC-QUE-08 covers the assistant too).
 
 **Automated tests:** `test_llm_gateway.py::test_chat_json_sends_any_schema_at_temperature_zero_and_keeps_seconds_and_tokens`, `test_llm_gateway.py::test_extract_keeps_the_reply_token_count_too`, `test_llm_gateway.py::test_a_reply_that_is_not_a_json_object_is_a_bad_answer`, `test_llm_gateway.py::test_a_reply_cut_off_at_the_limit_is_a_bad_answer`, `test_llm_gateway.py::test_errors_are_sorted_and_hold_no_question_text`, `test_llm_gateway.py::test_the_gate_is_free_again_after_an_error`, `test_llm_gateway.py::test_one_call_at_a_time_questions_first_in_order_and_a_fourth_is_busy`, `test_llm_gateway.py::test_two_calls_never_overlap`, `test_llm.py::test_only_the_gateway_talks_to_the_model_server`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-as-05"></a>
+
+### TC-AS-05: A question is classified by rules first; the model is asked only when they cannot decide, and its identifiers are checked
+
+**Priority:** High · **How:** Automated · **Refs:** PD-9.3, DEC-66, DEC-09, ARCHITECTURE §17.2
+
+**Steps**
+
+1. Covered by the tests named, with a stub in place of the model.
+
+**Expected:** Plain questions are decided by identifier patterns and words with no model call: a fact is ASK, an overview SUMMARIZE, a message DRAFT, and a word asking for a change (delete, approve, send, cancel...) in command position is UNSUPPORTED, while 'any update on PO-1005' and 'was it cancelled' are not. Up to 3 sentences are parts in order; a refused part does not stop the others; a fourth is 'one at a time' with no model call. When the model is asked, the question goes in fenced as data and its reply is checked: a PO, invoice, customer PO, date or name not in the person's words or the earlier answers' records is dropped and the part becomes CLARIFY with the question to ask; words that are not the person's are not trusted; a change word still means UNSUPPORTED; its own confidence and reasons are ignored (the confidence is worked out from checks); a reply that breaks the schema is a question back and is recorded; busy and unavailable are left to the graph. The prompt is versioned.
+
+**Automated tests:** `test_assistant_classify.py::test_the_rules_decide_plain_questions_without_the_model`, `test_assistant_classify.py::test_a_word_about_a_change_is_not_a_request_for_one`, `test_assistant_classify.py::test_rules_confidence_is_high_when_a_record_and_a_question_agree_and_medium_when_only_one_does`, `test_assistant_classify.py::test_identifiers_are_found_by_pattern_as_the_person_wrote_them`, `test_assistant_classify.py::test_up_to_three_parts_in_the_persons_order_and_each_is_classified_alone`, `test_assistant_classify.py::test_a_refused_part_does_not_stop_the_others`, `test_assistant_classify.py::test_more_than_three_parts_is_asked_one_at_a_time_and_the_model_is_not_called`, `test_assistant_classify.py::test_the_model_is_asked_only_when_the_rules_cannot_decide_and_is_sent_the_question_fenced`, `test_assistant_classify.py::test_a_name_the_model_returns_that_is_not_in_the_words_is_dropped_and_the_person_is_asked`, `test_assistant_classify.py::test_an_identifier_or_date_not_in_the_words_is_never_kept`, `test_assistant_classify.py::test_a_name_that_is_in_the_words_or_in_the_verified_context_is_kept`, `test_assistant_classify.py::test_a_model_date_is_kept_when_the_words_write_it_another_way`, `test_assistant_classify.py::test_a_po_number_is_not_found_inside_a_longer_one`, `test_assistant_classify.py::test_the_model_cannot_set_the_confidence_or_the_reasons`, `test_assistant_classify.py::test_a_draft_with_no_record_named_is_asked_which_and_the_rules_hint_raises_confidence_when_they_agree`, `test_assistant_classify.py::test_when_the_rules_lean_one_way_and_the_model_another_the_confidence_is_low`, `test_assistant_classify.py::test_unrelated_questions_are_unsupported_and_clarify_says_what_is_missing`, `test_assistant_classify.py::test_a_part_whose_words_are_not_in_the_question_is_not_trusted`, `test_assistant_classify.py::test_the_model_splitting_one_sentence_counts_toward_the_limit_of_three`, `test_assistant_classify.py::test_a_model_part_that_asks_for_a_change_is_refused_whatever_the_model_called_it`, `test_assistant_classify.py::test_a_reply_that_breaks_the_schema_becomes_a_question_back_and_is_recorded`, `test_assistant_classify.py::test_a_cut_off_reply_is_a_question_back_but_busy_and_unavailable_are_left_to_the_graph`, `test_assistant_classify.py::test_a_marker_in_a_question_cannot_close_its_fence`, `test_assistant_classify.py::test_the_prompt_is_versioned_and_the_schema_is_flat`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-as-06"></a>
+
+### TC-AS-06: A question that leans on the conversation is rewritten by code from the records earlier answers cited, and the model's rewrite is checked
+
+**Priority:** High · **How:** Automated · **Refs:** PD-9.4, DEC-67, DEC-09, ARCHITECTURE §17.2
+
+**Steps**
+
+1. Covered by the tests named, with a stub in place of the model.
+
+**Expected:** 'it', 'its', 'that PO', 'that invoice' and 'the same vendor' are replaced by the one record of the right kind an earlier answer cited, with no model call; a PO line stands for its PO. Two or more records that fit give a question back naming them in the order cited. No history, a question that names its own record, history about something else, or nothing of the right kind: the question is kept as written. The model is asked only when code cannot place a leaning word ('what about the invoice?'); its rewrite is kept only if it adds no identifier, date or figure the question and the records do not hold, keeps the question's own identifiers, dates, filters (late, open, unbilled...) and side, and asks for no change the question did not; otherwise, or on a bad reply, the question is kept. Earlier questions and answers are never context, and a marker in a record cannot close the question's fence.
+
+**Automated tests:** `test_assistant_rewrite.py::test_one_record_of_the_right_kind_is_put_in_by_code_with_no_model`, `test_assistant_rewrite.py::test_a_po_line_stands_for_its_po_and_the_same_record_cited_twice_is_one_candidate`, `test_assistant_rewrite.py::test_two_records_that_fit_are_asked_about_in_the_order_cited`, `test_assistant_rewrite.py::test_a_customer_po_number_held_by_two_customers_is_two_candidates`, `test_assistant_rewrite.py::test_no_history_a_self_contained_question_or_history_about_something_else_is_kept_unchanged`, `test_assistant_rewrite.py::test_the_model_is_asked_only_when_code_cannot_place_the_reference`, `test_assistant_rewrite.py::test_a_rewrite_that_adds_what_nobody_gave_or_asks_for_a_change_is_not_kept`, `test_assistant_rewrite.py::test_a_rewrite_that_loses_the_questions_own_filters_identifiers_dates_or_side_is_not_kept`, `test_assistant_rewrite.py::test_a_rewrite_may_keep_the_questions_own_date_and_use_a_date_the_context_holds`, `test_assistant_rewrite.py::test_the_model_saying_no_change_needed_is_unchanged_and_a_bad_reply_keeps_the_question`, `test_assistant_rewrite.py::test_busy_and_unavailable_are_left_to_the_graph`, `test_assistant_rewrite.py::test_earlier_words_are_never_context_and_a_planted_instruction_in_a_source_is_only_data`, `test_assistant_rewrite.py::test_which_questions_lean_on_the_conversation`, `test_assistant_rewrite.py::test_the_prompt_is_versioned_and_the_fence_takes_a_label`
 
 **Latest:** Owner: not recorded.

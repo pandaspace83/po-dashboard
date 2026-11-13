@@ -444,10 +444,22 @@ every test.*
   caller's contract to check) and one lock (`llm.gate`) that `extract` and `chat_json` both take: a waiting question
   goes ahead of every waiting document, questions in order, a running call never interrupted, a fourth waiting question
   gets `ModelBusy`. Both calls now keep Ollama's reply token count beside the prompt count. No change to the extractor.
-- [ ] PD-9.3 Classification (DEC-66): the rules, the model step, the identifier check, and
+- [x] PD-9.3 Classification (DEC-66): the rules, the model step, the identifier check, and
   `assistant/prompts/intent_classification.md` (versioned).
-- [ ] PD-9.4 Rewriting (DEC-67): the reference check, substitution, the model step and its checks, and
+  **Done 2026-11-13 (TC-AS-05):** `assistant/classify.py`, `prompting.py` (versioned prompt files, the fence, a flat
+  schema for the server) and `prompts/intent_classification.md` v1. The rules split the question into sentences (parts)
+  and decide a change word in command position (UNSUPPORTED), a summary word (SUMMARIZE), a draft word with a record
+  (DRAFT), or a record with or without a question word (ASK); anything else asks the model, one call per undecided
+  sentence. Vendor and customer names are read only by the model, then checked against the words. Rough edges to look
+  at in PD-9.7: "which POs are closed?" has no identifier, so it costs a model call; "and close to late" counts as a
+  change word (a safe refusal).
+- [x] PD-9.4 Rewriting (DEC-67): the reference check, substitution, the model step and its checks, and
   `assistant/prompts/query_rewriting.md`.
+  **Done 2026-11-13 (TC-AS-06):** `assistant/rewrite.py` and `prompts/query_rewriting.md` v1. Code puts in the one record
+  of the right kind (a PO line counts as its PO); two or more is CLARIFY; the model is asked only for a leaning word code
+  cannot place ("what about the invoice?") and only when the question names no record of its own. Its rewrite must add
+  no identifier, date or figure and keep the question's identifiers, dates, filters and side, and ask for no change.
+  Not checked, for PD-9.7: a vendor or customer name the model adds that the records do not hold.
 - [ ] PD-9.5 The graph (DEC-64, DEC-65): reference check, rewrite, classify, route, read (synthetic adapter), evidence
   check, then a template answer with sources or "insufficient information"; the tracing guard;
   `po-dashboard assistant ask "<question>" --synthetic`.
