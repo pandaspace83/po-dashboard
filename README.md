@@ -60,7 +60,7 @@ would notice on their own. It is judged by whether it helps with that, not by wh
 | 6 | The company's mail system, the office Mac, running for real | Not started |
 | 7 | A second machine, the final audit, release | Not started |
 | 8 | Customer orders: customer POs reconciled against QuickBooks sales invoices (asked for 2026-11-12, built before Phase 4 resumes) | Built on synthetic records (PD-8.0 to 8.7): customers, customer POs, the QuickBooks sales import, the matching engine, the screens and exception queue. Not yet tried on a real export (OPEN-22); customer POs by email wait for Phase 4 (PD-8.8) |
-| 9 | The assistant: questions about the records, with sources (asked for 2026-11-12) | Approved 2026-11-13; documents done (PD-9.0). Stage 1 (standalone, synthetic records, stub model) under way: contracts, the model call, classification, rewriting and the graph done (PD-9.1 to PD-9.5); try it with `po-dashboard assistant ask "<question>" --synthetic`; tests and the evaluation set are next (PD-9.6). The page comes after the owner's review |
+| 9 | The assistant: questions about the records, with sources (asked for 2026-11-12) | Stage 1 built and reviewed by the owner (PD-9.0 to PD-9.7): try it with `po-dashboard assistant ask "<question>" --synthetic`. Stage 2 (live records and a page, no search of email text) comes after Phase 5 and PD-4.7; searching email text is PO Dashboard 2.0 |
 
 ## The documents
 

@@ -138,7 +138,7 @@ appear in the open-items report.
 | REQ-AS-07 | One model call at a time across the app; a question goes ahead of waiting documents; at most 3 questions wait, then "busy". Seconds and token counts are kept for each call. | Must |
 | REQ-AS-08 | Local only: no tracing or cloud client, no connection except to this Mac. Admin-only data (audit trail, people, mailbox details) stays admin-only (OPEN-30). | Must |
 | REQ-AS-09 | Stage 1 is a standalone command, `po-dashboard assistant ask "<question>" --synthetic`, against made-up records and a stub model; no page, no route, no live database. | Must |
-| REQ-AS-10 | Stage 2 (live records, text retrieval, a chat page, one audit row per question, vendor performance measures, OPEN-31) is built after the owner reviews Stage 1 (PD-9.7). | Should |
+| REQ-AS-10 | Stage 2 (live records, a chat page, one audit row per question, links to the email each accepted record came from, vendor performance measures, OPEN-31) is built after Phase 5 and PD-4.7 (PD-9.7, DEC-74). Searching email text is PO Dashboard 2.0. | Should |
 
 ## 4. Non-functional requirements (NFR)
 

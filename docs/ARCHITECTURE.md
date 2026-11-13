@@ -879,9 +879,9 @@ service of §16.2. Until then customer POs come in by hand or by file.
 
 ## 17. Assistant: questions about the records (Phase 9, approved)
 
-*Proposed 2026-11-12 from the owner's brief; approved by the owner on 2026-11-13. DEC-65 is Decided; DEC-64 and DEC-66
-to DEC-69 are Assumed until the owner's review at PD-9.7. OPEN-29 and OPEN-31 wait for Stage 2. Stage 1 is being built:
-the contracts, the model call, classification, rewriting and the graph (PD-9.1 to PD-9.5) are done.*
+*Proposed 2026-11-12 from the owner's brief; approved by the owner on 2026-11-13. Stage 1 (PD-9.1 to PD-9.6) is built
+and was reviewed by the owner at PD-9.7 (2026-11-13): DEC-64 to DEC-69 are Decided, OPEN-29 and OPEN-31 are answered, and
+retrieval over email text is PO Dashboard 2.0 (DEC-74). Stage 2 (§17.6, §17.8) is built after Phase 5 and PD-4.7.*
 
 A chat in which a signed-in person asks about the app's records in their own words ("Why is PO-1005 flagged?",
 "Summarise the overdue supplier orders", "Draft a note asking the vendor for an update") and gets an answer that names
@@ -907,7 +907,7 @@ that a page already uses.
 | What kind of document an email is | The extractor's `doc_type` (`extraction/schema.DOC_TYPES`, plus `customer_purchase_order` in PD-8.8) and the review state in `extraction` | Queue built; answers from PD-4.1 on. **The assistant never classifies mail itself** |
 | Alerts with Contacted, Snooze and Dismiss | `rules/` (§8, Phase 5) | Not built. Until then "alerts" means the open-items flags and the reconciliation exceptions |
 | A drafted follow-up | `ledger/drafts.py` (PD-5.3, DEC-40) | Built (fixed templates, OPEN-29 (a)). DRAFT uses it |
-| Vendor performance | nothing | Not built; needs a definition and plain code (OPEN-31) |
+| Vendor performance | nothing | Not built. Defined (OPEN-31): on-time share and average days late against the first promised date, business days to acknowledge, slips per PO, short shipments; plain code in `ledger/` (PD-9.9) |
 | Model calls | `models/llm.py` | `extract` only; gains one structured call (PD-9.2) |
 | Who is asking, and their role | `auth/` (`AppUser.role`: admin or buyer) | Built |
 
@@ -1000,12 +1000,13 @@ document is being read or the Mac is short of memory (PD-2.5 saw 3 tokens a seco
   is busy.
 - **Measured.** Every call keeps its seconds and Ollama's token counts in the turn's trace.
 
-### 17.6 Stage 2: the workflows (design for review, not built)
+### 17.6 Stage 2: the workflows (reviewed at PD-9.7; built after Phase 5 and PD-4.7)
 
-**ASK.** (1) Structured first: an identifier or a filter goes to the fixed read function for it, and the answer is that
-result in words, with a link to the record. (2) Text only when the question needs it ("what did the vendor say about
-the delay?"): retrieval over stored email and attachment text (§17.7), limited where possible to documents linked to
-the records found in (1). (3) The answer names each source (PO, line, document, or upload with its period), keeps
+**ASK.** (1) Structured only (DEC-74): an identifier, a name on record or a filter goes to the fixed read function for
+it, and the answer is that result in words, with a link to the record and, for a fact from an accepted document, to
+the email it was accepted from (`source_document_id`, DEC-69). (2) A question about an email's wording ("what did the
+vendor say about the delay?") is told that searching email text is not available yet, with those links, so a person
+reads the email in one click. *(Was: retrieval over stored text, §17.7; parked for PO Dashboard 2.0.)* (3) The answer names each source (PO, line, document, or upload with its period), keeps
 confirmed discrepancies apart from preliminary alerts (DEC-59), names the latest QuickBooks upload and the period the
 uploads cover, and says plainly what is missing, stale or in conflict. A record a person accepted outranks document text;
 a document that disagrees with an accepted record is reported as a disagreement, never as the answer.
@@ -1016,14 +1017,18 @@ Counts and sums come from the backend, or from plain code over its rows, never f
 covers everything or only what the uploads cover ("the QuickBooks uploads cover 08/01/2026 to 10/31/2026; orders after
 that are not checked").
 
-**DRAFT.** Finds the records, then checks what the draft needs (a contact email on the vendor or customer record, the PO
-number, the lines, the promised dates) and asks for whatever is missing before writing. How it is written is OPEN-29:
-(a) the fixed templates of PD-5.3 filled with checked values, no model; or (b) model wording, checked so that every
-number, date and identifier in it is in the evidence, else refused. Either way it is marked DRAFT, can be edited, is
-never sent, and is addressed only to a contact on record. Kinds: a delivery follow-up, a missing acknowledgement, a
-vendor invoice difference, a customer PO question, a sales invoice difference.
+**DRAFT.** Finds the records, then checks what the draft needs (a contact email on the vendor record, the PO number,
+the lines, the promised dates, the confirmed quantity) and says what is missing. Written from fixed templates filled by
+plain code, no model (OPEN-29 (a), answered at PD-9.7). Marked DRAFT, editable, never sent, addressed only to the
+contact on record. v1 kinds: a delivery follow-up, a missing acknowledgement, a slipped date and a quantity query (the
+PD-5.3 templates), and a vendor invoice difference (new). Drafts to customers (a question about their PO, a sales
+invoice difference) are PO Dashboard 2.0 (DEC-74).
 
-### 17.7 Retrieval for text (Stage 2 proposal)
+### 17.7 Retrieval for text (parked: PO Dashboard 2.0, DEC-74)
+
+*Not in v1. Kept as the starting point if 2.0 takes it up. At PD-9.7 (2026-11-13) Ollama 0.40.3 still had no rerank call,
+and the embedding models' sizes were about 0.27 GB (`nomic-embed-text`), 0.6 GB (`qwen3-embedding:0.6b`) and 1.2 GB
+(`bge-m3`), to be confirmed before any download.*
 
 **How much text there is.** One purchasing mailbox: perhaps a few thousand messages and attachments a year, so tens of
 thousands of chunks after a few years. That is small.
@@ -1047,7 +1052,7 @@ written (check at PD-9.7), so a reranker needs another runtime: ONNX Runtime (te
 that answer it. Measured: recall at 20 (does the candidate list hold the answer), nDCG at 10 and MRR after reranking,
 seconds per question, and memory beside the 14b model. The 20 to 25 and 5 to 10 are starting points the trial may change.
 
-### 17.8 Joining the app (after Stage 2)
+### 17.8 Joining the app (Stage 2)
 
 A page `/assistant` behind the sign-in gate: a form post with the security token, answered in place by HTMX (DEC-45),
 each source a link to its existing page, and one audit row per question (who, when, the intents, which records were

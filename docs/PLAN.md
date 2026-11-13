@@ -1,15 +1,14 @@
 # PO Dashboard: Plan and To-Do
 
-> **Status, 2026-11-12:** Phases 0 to 3 are built. **Phase 4 is built except PD-4.7** (the 14b scoring run, deferred
-> by the owner): the queue, the extractor, the model gateway, the validator, matching, the Review screens and Accept
-> (PD-4.0a to PD-4.5a), and the pipeline and planted-instruction tests (PD-4.6, which led to DEC-73). Next in the
-> owner's order: Gmail end to end on synthetic mail. **Phase 8 (customer orders and invoice reconciliation)**, which the owner asked for first, is built
-> (PD-8.0 to PD-8.7); only PD-8.8, customer POs from email, waits for Phase 4. Left from Phase 3: the owner's check of the Mailboxes screen with the real
-> Google account (TC-MAIL-28). **Order (owner, 2026-11-12), focus: Gmail testing, PO matching, drafting, chat.**
-> (1) Phase 4 without PD-4.7. (2) Gmail end to end on synthetic mail. (3) Drafted follow-ups (PD-5.3 pulled forward,
-> from the flags that already exist). (4) Chat (Phase 9, approved 2026-11-13; Stage 1 first). (5) Then Outlook (Phase 6), the rest of Phase 5 and
-> PD-8.8. **Gate:** PD-4.7 (the accuracy baseline on the 14b model) must run before any real mail is read or Outlook is
-> connected (DEC-13). The deferred list below waits until the front end, backend and AI layer are finished.
+> **Status, 2026-11-13:** Phases 0 to 3 are built. **Phase 4 is built except PD-4.7** (the 14b scoring run) and PD-4.9
+> (DEF-026). Gmail end to end on synthetic mail (PD-4.8) and drafted follow-ups (PD-5.3) are done. **Phase 8** is built
+> except PD-8.8. **Phase 9, the assistant: Stage 1 is built and reviewed** (PD-9.0 to PD-9.7); Stage 2 waits for the
+> core. **Order (owner, PD-9.7 review, 2026-11-13, DEC-74), replacing the order of 2026-11-12:** (1) PD-4.9, emailed POs
+> get their date sent. (2) Phase 5, alerts and follow-ups (PD-5.0 to PD-5.5). (3) PD-4.7, the 14b model measured on the
+> golden set. (4) The assistant's Stage 2 on live records (PD-9.8.0 to PD-9.13). (5) Phase 6 (Outlook, the production
+> laptop) and PD-8.8. **Gate:** PD-4.7 must run before any real mail is read or Outlook is connected (DEC-13). The
+> deferred list below waits until the front end, backend and AI layer are finished; PD-4.7 is taken out of it by the
+> order above.
 > **Sources:** [REQUIREMENTS.md](REQUIREMENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md).
 
 **How this file works.** Each task has an ID (`PD-3.2`) and a checkbox. Phases run in order and each ends with a demo
@@ -29,7 +28,8 @@ The rest is following this plan, which suits Sonnet. I will say before each swit
 *The owner, 2026-11-12: finish the build first, then come back to these. Each stays unticked where it sits in the plan;
 this list gathers what the plan already marks as skipped or waiting for the owner.*
 
-- PD-4.7: the golden set through the whole pipeline on the 14b model, with PD-2.5's first score. Until it runs, the
+- PD-4.7: the golden set through the whole pipeline on the 14b model, with PD-2.5's first score. **Moved back into the
+  order at PD-9.7 (DEC-74): after Phase 5, before the assistant's Stage 2.** Until it runs, the
   model's accuracy is not measured; a person accepting every document (DEC-08) is the safeguard.
 - TC-MAIL-28 (PD-3.7): the owner's check of the Mailboxes screen with the real Google account.
 - PD-1.10a.4: the owner's check of the QuickBooks load ([BROWSER_CHECK_QUICKBOOKS.md](../test-evidence/BROWSER_CHECK_QUICKBOOKS.md)).
@@ -282,7 +282,7 @@ already downloaded).*
 - [~] PD-4.7 The golden set through the whole pipeline: each PDF, scan and spreadsheet inside an email from its vendor's
   domain (a "please see attached" body, which must land in No order facts); a database built from each case's
   `po_context`; T-1 to T-5 and seconds per document (NFR-11) on the 14b model (Opus). **Skipped by the owner,
-  2026-11-12,** until the front end, backend and AI layer are finished (the deferred list at the top).
+  2026-11-12;** back in the order at PD-9.7 (DEC-74): after Phase 5, before the assistant's Stage 2.
 
 - [x] PD-4.8 Gmail end to end on synthetic mail (owner's order, 2026-11-12). **Done 2026-11-13: run on the real 14b model through a folder mailbox (TC-GMAIL-01) and through the real Gmail test account (TC-GMAIL-02, owner confirmed Gmail untouched): 23 of 25 documents as expected both times; the two that differ are DEF-025 (open) and a wording difference.** `scripts/gmail_e2e.py` (build, folder, seed, report) and `scripts/gmail_e2e_send.py` (sends the made-up set into the test account with an app password typed at a prompt).
   Real Gmail test account (synthetic mail only, DEC-13, DEC-31), real scanner, real `qwen2.5:14b-instruct`, Review and
@@ -366,7 +366,9 @@ signs in over the office network. It survives a restart, and the health page say
 
 ## After v1 (not planned yet)
 
-More than one mailbox, with keyword rules for mailboxes that are not purchasing-only (DEC-33), automatic vendor email written by the AI layer, a person confirming only when there is no concrete reason to send (DEC-70, replacing DEC-10's "later"), Windows or Linux service (DEC-12),
+**PO Dashboard 2.0 (DEC-74):** searching the text of emails and attachments (ARCHITECTURE §17.7, parked), so the
+assistant can answer what a vendor said in passing; drafts to customers (a question about their PO, a sales invoice
+difference). Also: more than one mailbox, with keyword rules for mailboxes that are not purchasing-only (DEC-33), automatic vendor email written by the AI layer, a person confirming only when there is no concrete reason to send (DEC-70, replacing DEC-10's "later"), Windows or Linux service (DEC-12),
 a malware scan, auto-accept for very high-confidence documents.
 
 ## Phase 8: Customer orders and invoice reconciliation
@@ -491,11 +493,33 @@ every test.*
   expected result in `evals/assistant/`, and a scoring script. One timed run on the 14b model, only with the owner's yes
   (OPEN-28).
 
-**Stage 2: the workflows. Designed in §17.6 to §17.8; built only after the owner has reviewed Stage 1.**
+- [x] PD-9.7 Design review with the owner (Opus). **Done 2026-11-13.** Stage 1 shown working (87 of 89 on the 14b).
+  The owner's answers: DEC-64 and DEC-66 to DEC-69 Decided, with two additions: code also finds a vendor or customer
+  name on record in the question (DEC-66), and a fact from an accepted document links to the email it was accepted from,
+  through the stored `source_document_id`, with no model and no search (DEC-69). OPEN-29: fixed templates for the
+  assistant too; drafts to customers wait for 2.0. OPEN-31: all five measures, against the first promised date. **Text
+  search over email is PO Dashboard 2.0** (DEC-74): of five realistic questions only one needs it, and it would answer
+  from unreviewed text with models of 0.3 to 1.2 GB beside the 14b. **Order changed:** PD-4.9, Phase 5 and PD-4.7 come
+  before Stage 2, because the assistant reads what they produce.
 
-- [ ] PD-9.7 Design review with the owner: ASK, SUMMARIZE and DRAFT on the live read functions; OPEN-29 and OPEN-31;
-  the retrieval and model trial (§17.7), with each download's size stated first. The tasks after PD-9.7 are written
-  then.
+**Stage 2: the assistant on live records (§17.6, §17.8). After Phase 5 and PD-4.7 (DEC-74). No text search.**
+
+- [ ] PD-9.8.0 Documentation pass (DEC-25): the vendor-performance period and where it shows besides the assistant
+  (OPEN-31); the page's design; Phase 5's alerts read in place of the open-items flags; the test cases.
+- [ ] PD-9.8 Names on record found by code (DEC-66): a read method for the vendor and customer names, an exact match
+  (`name_key`) in the question's words, the model still asked only when the rules cannot decide; the evaluation set
+  re-run (the Acme Fasteners miss).
+- [ ] PD-9.9 Vendor performance (OPEN-31): `ledger/performance.py`, plain code tested like the status engine; the
+  assistant reports it and never works it out.
+- [ ] PD-9.10 The live adapter: `RecordsBackend` over the functions in §17.1 on a connection with `PRAGMA query_only =
+  ON`, a test that a write fails in SQLite itself, the synthetic adapter's contract tests run against it, Phase 5's
+  alerts, and the email link for each accepted acknowledgement, shipment and invoice (DEC-69).
+- [ ] PD-9.11 Drafts on live records: the PD-5.3 templates with the confirmed quantity (so quantity queries work), and
+  a new fixed template for a vendor invoice difference (OPEN-29 (a)).
+- [ ] PD-9.12 The `/assistant` page (§17.8): behind the sign-in gate, a form post with the security token, HTMX, sources
+  and email links as links, one audit row per question (OPEN-30); Chrome evidence (`@case`) and an accessibility check.
+- [ ] PD-9.13 Security review on Opus before the page is used: planted instructions through accepted records, roles,
+  no write path, no outside connection; one timed run on the 14b, only with the owner's yes.
 
 **Demo (Stage 1):** in Terminal, `po-dashboard assistant ask` classifies and routes the brief's examples against synthetic
 records, answers with sources or "insufficient information", refuses "delete all outstanding invoices", and asks "which
