@@ -474,8 +474,12 @@ every test.*
   model, so "CP-2002 for Northwind" lists both customers; a date is noted but does not narrow; a draft after an ASK
   costs a model call for its own sentence; no drafts to customers and no quantity drafts (the confirmed quantity is in
   a document the assistant cannot read yet).
-- [ ] PD-9.6 Tests and the evaluation set. **Built 2026-11-13 (TC-AS-09, TC-AS-10); only the timed 14b run is left,
-  and it waits for the owner's yes (OPEN-28).** `evals/assistant/questions.json` holds 89 questions in 13 categories with
+- [x] PD-9.6 Tests and the evaluation set. **Done 2026-11-13 (TC-AS-09, TC-AS-10).** Timed run on the 14b model (owner's
+  yes, OPEN-28): 87 of 89 as expected, 4 min 10 s for the 89 questions (only the 14 that need the model call it; a call
+  took 10 to 45 s, the first after loading the longest). The two misses: "Draft a note to Acme Fasteners." came back as a
+  question ("which PO, vendor or customer?") because the model did not return the vendor name, so vendor names the rules
+  cannot see are the weak point (PD-9.7); and "Hello" was refused as outside the records where the set expects a
+  question back (either is acceptable). `evals/assistant/questions.json` holds 89 questions in 13 categories with
   what each answer must be; `evals/assistant/score.py` scores them (stub model by default, `--real` for the 14b).
   All 89 pass. Writing the set found one bug, fixed: "summarize the preliminary alerts" read open POs instead of the
   exceptions. It also settled a rule: "PO 1005" is not "PO-1005" and is reported as not in the records (DEC-57, DEC-09).
