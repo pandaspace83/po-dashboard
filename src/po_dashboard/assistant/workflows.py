@@ -303,7 +303,10 @@ def _by_words(words: str, side: Side | None, backend: RecordsBackend, got: _Gath
             "uploads."
         )
         return
-    customer = side is Side.CUSTOMER or (side is None and _EXCEPTIONS.search(words) and not _LATE.search(words))
+    levels = bool(_CONFIRMED.search(words) or _PRELIMINARY.search(words))  # exception levels: customer side only
+    customer = side is Side.CUSTOMER or (
+        side is None and (_EXCEPTIONS.search(words) or levels) and not _LATE.search(words)
+    )
     if _UPLOADS.search(words) and not _EXCEPTIONS.search(words.replace("quickbooks", "")):
         uploads = backend.uploads()
         if not uploads.uploads:

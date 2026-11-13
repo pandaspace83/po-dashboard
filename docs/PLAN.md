@@ -474,7 +474,13 @@ every test.*
   model, so "CP-2002 for Northwind" lists both customers; a date is noted but does not narrow; a draft after an ASK
   costs a model call for its own sentence; no drafts to customers and no quantity drafts (the confirmed quantity is in
   a document the assistant cannot read yet).
-- [ ] PD-9.6 Tests and the evaluation set. With a stub model, each case in the brief: a direct question, a summary, a
+- [ ] PD-9.6 Tests and the evaluation set. **Built 2026-11-13 (TC-AS-09, TC-AS-10); only the timed 14b run is left,
+  and it waits for the owner's yes (OPEN-28).** `evals/assistant/questions.json` holds 89 questions in 13 categories with
+  what each answer must be; `evals/assistant/score.py` scores them (stub model by default, `--real` for the 14b).
+  All 89 pass. Writing the set found one bug, fixed: "summarize the preliminary alerts" read open POs instead of the
+  exceptions. It also settled a rule: "PO 1005" is not "PO-1005" and is reported as not in the records (DEC-57, DEC-09).
+  Guards in `tests/test_assistant_eval.py`: the package imports nothing that writes, sends mail or reaches out; the
+  read interface has no write or SQL method; a full run attempts no connection. The earlier line follows. With a stub model, each case in the brief: a direct question, a summary, a
   draft, an ambiguous question, a compound question, unrelated history, identifiers kept exactly, no needless rewrite,
   missing and conflicting evidence, instructions planted in a question and in a record, a buyer asking for admin-only
   data, no write reaching the database, no mail code, no outside connection. About 80 synthetic questions with their

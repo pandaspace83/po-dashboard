@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**193 cases:** 52 Critical, 123 High, 18 Medium; 3 terminal, 118 automated, 68 browser, 4 owner only.
+**195 cases:** 52 Critical, 125 High, 18 Medium; 3 terminal, 120 automated, 68 browser, 4 owner only.
 
 Latest Chrome run: 11/13/2026, Google Chrome 158.0.8127.37, by Claude, scripts/browser_evidence.py, on commit f8a7615 with uncommitted changes: **68 of 68** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -215,6 +215,8 @@ Latest Chrome run: 11/13/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 | [TC-AS-06](#tc-as-06) | A question that leans on the conversation is rewritten by code from the records earlier answers cited, and the model's rewrite is checked | High | Automated | Automated tests | — |
 | [TC-AS-07](#tc-as-07) | The graph reads the records, checks the evidence and answers with sources, or says it has none | High | Automated | Automated tests | — |
 | [TC-AS-08](#tc-as-08) | LangChain's cloud clients stay off, and the assistant can be tried in Terminal against made-up records | High | Automated | Automated tests | — |
+| [TC-AS-09](#tc-as-09) | The evaluation set of 89 made-up questions is answered as expected, with a stub in place of the model | High | Automated | Automated tests | — |
+| [TC-AS-10](#tc-as-10) | The assistant imports nothing that writes, sends mail or reaches out, and makes no network connection | High | Automated | Automated tests | — |
 
 ## Set-up and running
 
@@ -4195,5 +4197,39 @@ Latest Chrome run: 11/13/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 **Expected:** The assistant refuses to start while LANGSMITH_TRACING, LANGCHAIN_TRACING_V2, LANGSMITH_API_KEY, LANGCHAIN_API_KEY or LANGSMITH_ENDPOINT is set, naming the variable and never its value; tracing set to false is allowed and the assistant switches it off in its own process. `po-dashboard assistant ask "<question>" --synthetic` prints the answer with its sources and a line of steps and model seconds; without --synthetic it says Stage 1 answers only from made-up records (exit 2); with a tracing variable set it exits 1. It makes no database and creates no data folder.
 
 **Automated tests:** `test_assistant_graph.py::test_the_assistant_refuses_to_start_with_a_tracing_variable_set`, `test_assistant_graph.py::test_tracing_switched_off_is_allowed_and_the_assistant_turns_it_off_itself`, `test_assistant_graph.py::test_the_command_answers_from_made_up_records_and_needs_synthetic`, `test_assistant_graph.py::test_the_command_touches_no_database`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-as-09"></a>
+
+### TC-AS-09: The evaluation set of 89 made-up questions is answered as expected, with a stub in place of the model
+
+**Priority:** High · **How:** Automated · **Refs:** PD-9.6, REQ-AS-09, DEC-66, DEC-67, DEC-69
+
+**Steps**
+
+1. Covered by the tests named. By hand: `uv run python evals/assistant/score.py` prints each category and every case that is not as expected; `--real` uses the configured model and is run only with the owner's yes (OPEN-28).
+
+**Expected:** Every question in evals/assistant/questions.json (direct, summary, draft, ambiguous, compound, history, identifiers kept exactly, no needless rewrite, missing and conflicting evidence, planted instructions, admin-only, changes, outside) gets the kind of answer, the words, the sources, the question used and the model-call count its case states. A PO written another way (PO 1005) or only nearly (PO-100) is not found. The scorer reports a wrong answer. The set holds only made-up data.
+
+**Automated tests:** `test_assistant_eval.py::test_the_evaluation_set_covers_what_the_brief_lists_and_every_case_is_as_expected`, `test_assistant_eval.py::test_the_scorer_notices_a_wrong_answer`, `test_assistant_eval.py::test_the_set_holds_only_made_up_data`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-as-10"></a>
+
+### TC-AS-10: The assistant imports nothing that writes, sends mail or reaches out, and makes no network connection
+
+**Priority:** High · **How:** Automated · **Refs:** PD-9.6, REQ-AS-03, REQ-AS-08, DEC-64, DEC-65, DEC-07
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** No module of the assistant package imports mail, intake, the scheduler, the ledger's or QuickBooks' writers, sign-in code, a network or mail library, or a LangChain model client; its only way to the model is models/llm.py. The read interface has six methods, none that writes or takes SQL. A whole run of the evaluation set with every socket connection refused attempts none. With the model stopped, every question the rules can decide is still answered.
+
+**Automated tests:** `test_assistant_eval.py::test_the_assistant_package_imports_nothing_that_writes_sends_mail_or_reaches_out`, `test_assistant_eval.py::test_the_assistants_one_way_to_the_model_is_the_gateway`, `test_assistant_eval.py::test_the_read_interface_has_no_method_that_writes_and_none_that_takes_sql`, `test_assistant_eval.py::test_a_whole_run_of_the_set_makes_no_network_connection_at_all`, `test_assistant_eval.py::test_a_stopped_model_never_turns_a_question_the_rules_can_decide_into_an_error`
 
 **Latest:** Owner: not recorded.
