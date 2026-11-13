@@ -1,10 +1,10 @@
 # PO Dashboard: Plan and To-Do
 
-> **Status, 2026-11-13:** Phases 0 to 3 are built. **Phase 4 is built except PD-4.7** (the 14b scoring run) and PD-4.9
-> (DEF-026). Gmail end to end on synthetic mail (PD-4.8) and drafted follow-ups (PD-5.3) are done. **Phase 8** is built
+> **Status, 2026-11-13:** Phases 0 to 3 are built. **Phase 4 is built except PD-4.7** (the 14b scoring run); PD-4.9
+> (DEF-026, emailed POs get a date sent) is done. Gmail end to end on synthetic mail (PD-4.8) and drafted follow-ups (PD-5.3) are done. **Phase 8** is built
 > except PD-8.8. **Phase 9, the assistant: Stage 1 is built and reviewed** (PD-9.0 to PD-9.7); Stage 2 waits for the
 > core. **Order (owner, PD-9.7 review, 2026-11-13, DEC-74), replacing the order of 2026-11-12:** (1) PD-4.9, emailed POs
-> get their date sent. (2) Phase 5, alerts and follow-ups (PD-5.0 to PD-5.5). (3) PD-4.7, the 14b model measured on the
+> get their date sent (done). (2) Phase 5, alerts and follow-ups (PD-5.0 to PD-5.5). (3) PD-4.7, the 14b model measured on the
 > golden set. (4) The assistant's Stage 2 on live records (PD-9.8.0 to PD-9.13). (5) Phase 6 (Outlook, the production
 > laptop) and PD-8.8. **Gate:** PD-4.7 must run before any real mail is read or Outlook is connected (DEC-13). The
 > deferred list below waits until the front end, backend and AI layer are finished; PD-4.7 is taken out of it by the
@@ -301,7 +301,7 @@ already downloaded).*
 
 **Demo:** the golden mailbox flows to the review queue; accepting documents moves the lines through their statuses.
 
-- [ ] PD-4.9 (DEF-026, recorded 2026-11-13; the owner: include it) An emailed PO gets its date sent. A PO accepted from an
+- [x] PD-4.9 **Done 2026-11-13 (TC-ACC-07; DEF-026 fixed).** (DEF-026, recorded 2026-11-13; the owner: include it) An emailed PO gets its date sent. A PO accepted from an
   email in Sent Items takes its date sent from that email (`received_at`, the office's local date), so the
   no-acknowledgement flag (DEC-22) and its draft (PD-5.3) work for emailed POs; an emailed PO that is not from Sent Items
   keeps none, and the Review page says so. Tests: the date is set, and an accepted emailed PO is flagged after 2 business

@@ -96,6 +96,12 @@ def from_company(message: SourceMessage, own_domain: str | None) -> bool:
     return message.folder == SENT or (own_domain is not None and address_domain(message.sender) == own_domain)
 
 
+def date_sent_of(message: SourceMessage) -> str | None:
+    """The date an emailed PO was sent (DEC-22, PD-4.9): the office's local date of a message in Sent Items. A PO from
+    the company's domain that is not in Sent Items has none, because its arrival time is not its send time."""
+    return message.received_at.astimezone().date().isoformat() if message.folder == SENT else None
+
+
 def vendor_of_domain(db: Session, domain: str | None) -> int | None:
     return db.scalar(select(VendorDomain.vendor_id).where(VendorDomain.domain == domain)) if domain else None
 

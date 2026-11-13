@@ -1842,6 +1842,17 @@ tests = ["test_accept.py::test_a_new_emailed_po_is_created_for_the_recipients_ve
 
 
 [[case]]
+id = "TC-ACC-07"
+area = "Accept"
+title = "An emailed PO from Sent Items gets its date sent and is flagged with no acknowledgement; one from elsewhere gets none and the page says so"
+priority = "High"
+kind = "automated"
+refs = ["PD-4.9", "DEF-026", "DEC-22", "DEC-73"]
+steps = ["Covered by the tests named."]
+expected = "Accepting a PO emailed in Sent Items sets its date sent to the email's local date; after more than 2 business days with no acknowledgement its lines are flagged. A PO from the company's domain that is not in Sent Items is created with no date sent, and the Review page says so before Accept."
+tests = ["test_accept.py::test_an_emailed_po_gets_its_date_sent_and_is_flagged_after_two_business_days", "test_accept.py::test_an_emailed_po_from_outside_sent_items_gets_no_date_and_the_page_says_so"]
+
+[[case]]
 id = "TC-ACC-06"
 area = "Accept"
 title = "The PO's timeline shows each accepted line's source document"
@@ -3039,6 +3050,6 @@ expected = "The PO's date sent is the day the email was sent, so after 2 busines
 actual = "date_sent is None. The no-acknowledgement rule needs a date sent, so an emailed PO (the normal way POs arrive, DEC-17) is never flagged, and no test noticed: the rule's tests use POs entered by hand."
 cause = "extraction/accept.py creates the PO with date_sent=None. The stored email has its folder and received_at (the send time for a message in Sent Items), but Accept does not use them. Not part of this defect: a PO from the QuickBooks starting load also has no date sent, on purpose (DEC-46 keeps the QuickBooks PO date apart); whether such a PO should ever be flagged is a question for PD-5.0."
 fix = "Planned as PD-4.9: a PO accepted from an email in Sent Items takes its date sent from that email's received_at (the office's local date); an emailed PO that is not from Sent Items keeps none and the Review page says so. A test that an accepted emailed PO is flagged after 2 business days with no acknowledgement."
-retest = ""
-status = "Open"
+retest = "TC-ACC-07 passes (2026-11-13): the date is set from Sent Items, the flag appears after 2 business days, and a PO from elsewhere gets none with a note on the Review page. Not a browser case, so no screenshot."
+status = "Fixed and retested"
 

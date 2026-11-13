@@ -29,6 +29,7 @@ from po_dashboard.extraction.scoring import norm_id
 from po_dashboard.extraction.validate import BLOCKS_ACCEPT, NEEDS_TICK, VENDOR_DOCS
 from po_dashboard.intake.store import FileStore
 from po_dashboard.ledger.errors import LedgerError, check_seen, text
+from po_dashboard.mail.source import SENT
 
 DEFAULT_CURRENCY = "USD"  # the company default; schema v1 reads no currency (DEC-54)
 OPEN_STATES = (matcher.WAITING, matcher.UNMATCHED)  # the states a person can still act on
@@ -89,6 +90,10 @@ PO_EXISTS = "This PO number already exists. Accepting changes nothing; edit the 
 PO_FROM_OUTSIDE = (
     "This PO did not come from the company (it is not in Sent Items, and the sender is not at the company's own "
     "domain), so it cannot be created from this email. If the PO is real, enter it by hand."
+)
+NO_DATE_SENT = (
+    "This email is not in Sent Items, so the new PO will have no date sent and will never be flagged as "
+    "unacknowledged. Add the date on the PO after accepting."
 )
 PO_NO_VENDOR = "No vendor was found for this PO. It cannot be accepted."
 NOT_AN_ORDER = "Only a PO, an acknowledgement, a shipment notice or an invoice can be accepted."
@@ -157,6 +162,7 @@ class DocView:
     differences: list[str]  # an emailed PO that already exists: what the document says differently (never applied)
     candidates: list[PurchaseOrder]
     actionable: bool
+    date_note: str | None = None  # a new PO that will have no date sent
     cannot_accept: str | None = None  # why Accept is not offered, in plain words
 
 
@@ -307,6 +313,8 @@ def message_view(db: Session, store: FileStore, message_id: int) -> tuple[Source
             candidates=matcher.candidates(db, row, message) if row.review_state == matcher.UNMATCHED else [],
             actionable=row.review_state in OPEN_STATES,
             cannot_accept=why_not_accepted(row, doc_type, message, own_domain),
+            date_note=NO_DATE_SENT if doc_type == "purchase_order" and row.po_id is None
+            and message.folder != SENT else None,
         ))  # fmt: skip
     return message, views
 

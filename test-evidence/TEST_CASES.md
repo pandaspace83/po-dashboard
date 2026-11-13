@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**195 cases:** 52 Critical, 125 High, 18 Medium; 3 terminal, 120 automated, 68 browser, 4 owner only.
+**196 cases:** 52 Critical, 126 High, 18 Medium; 3 terminal, 121 automated, 68 browser, 4 owner only.
 
 Latest Chrome run: 11/13/2026, Google Chrome 158.0.8127.37, by Claude, scripts/browser_evidence.py, on commit f8a7615 with uncommitted changes: **68 of 68** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -168,6 +168,7 @@ Latest Chrome run: 11/13/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 | [TC-ACC-03](#tc-acc-03) | Accept is refused, and keeps nothing, when a tick is missing, a line or field is wrong, the page is old or the document was already accepted | High | Automated | Automated tests | — |
 | [TC-ACC-04](#tc-acc-04) | A line that matches no PO line is assigned or left out; nothing is guessed | High | Automated | Automated tests | — |
 | [TC-ACC-05](#tc-acc-05) | An emailed PO is created for its vendor; a revised one shows its differences only and changes nothing | High | Automated | Automated tests | — |
+| [TC-ACC-07](#tc-acc-07) | An emailed PO from Sent Items gets its date sent and is flagged with no acknowledgement; one from elsewhere gets none and the page says so | High | Automated | Automated tests | — |
 | [TC-ACC-06](#tc-acc-06) | The PO's timeline shows each accepted line's source document | Medium | Automated | Automated tests | — |
 | [TC-PIPE-01](#tc-pipe-01) | Mail in a folder mailbox flows to Review, and accepting each document moves the PO's lines from Sent to Closed | Critical | Automated | Automated tests | — |
 | [TC-PIPE-02](#tc-pipe-02) | Scanning again and restarting the extractor read nothing twice | High | Automated | Automated tests | — |
@@ -3251,6 +3252,23 @@ Latest Chrome run: 11/13/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 **Expected:** A new PO number becomes a PO with source document, the company currency (changeable) and its lines; a PO number that exists lists only the differences (quantity, unit, price, date, lines added or missing), Accept is refused, and the PO is unchanged.
 
 **Automated tests:** `test_accept.py::test_a_new_emailed_po_is_created_for_the_recipients_vendor`, `test_accept.py::test_a_revised_emailed_po_shows_its_differences_only_and_changes_nothing`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-acc-07"></a>
+
+### TC-ACC-07: An emailed PO from Sent Items gets its date sent and is flagged with no acknowledgement; one from elsewhere gets none and the page says so
+
+**Priority:** High · **How:** Automated · **Refs:** PD-4.9, DEF-026, DEC-22, DEC-73
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** Accepting a PO emailed in Sent Items sets its date sent to the email's local date; after more than 2 business days with no acknowledgement its lines are flagged. A PO from the company's domain that is not in Sent Items is created with no date sent, and the Review page says so before Accept.
+
+**Automated tests:** `test_accept.py::test_an_emailed_po_gets_its_date_sent_and_is_flagged_after_two_business_days`, `test_accept.py::test_an_emailed_po_from_outside_sent_items_gets_no_date_and_the_page_says_so`
 
 **Latest:** Owner: not recorded.
 

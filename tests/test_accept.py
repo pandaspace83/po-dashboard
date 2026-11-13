@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date, timedelta
 from decimal import Decimal
 from email.message import EmailMessage
 from typing import Any
@@ -29,9 +30,10 @@ from po_dashboard.db.ledger import (
 from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
 from po_dashboard.db.models import AuditLog
 from po_dashboard.extraction import queue
-from po_dashboard.extraction.review import shown
+from po_dashboard.extraction.review import NO_DATE_SENT, shown
 from po_dashboard.intake.reading import read_pending
 from po_dashboard.intake.store import FileStore
+from po_dashboard.ledger.reports import open_items
 from po_dashboard.mail.source import SENT
 from test_extraction_queue import Stub, extractor, rows
 from test_gate import env, post  # noqa: F401
@@ -306,6 +308,42 @@ def test_a_new_emailed_po_is_created_for_the_recipients_vendor(env, db, store, w
     assert (made.ordered_qty, made.unit_price, str(made.requested_date)) == (D("5"), D("14.90"), "2026-12-15")
     kept = rows(db)[0]
     assert (kept.review_state, kept.entry_kind, kept.entry_id, kept.po_id) == ("accepted", "po", order.id, order.id)
+
+
+def test_an_emailed_po_gets_its_date_sent_and_is_flagged_after_two_business_days(
+    env,
+    db,
+    store,
+    world,
+    client: TestClient,  # noqa: ANN001
+) -> None:
+    (row,) = read_sent(env, db, store, po_reply())
+    assert accept(client, row).status_code == 303
+    db.expire_all()
+    order = db.scalars(select(PurchaseOrder).where(PurchaseOrder.po_number == "4580000")).one()
+    assert order.date_sent == db.scalars(select(SourceMessage)).one().received_at.astimezone().date()
+    mail_day = date(2026, 11, 9)  # Monday; the message carries this date
+    assert not [i for i in open_items(db, mail_day + timedelta(days=2)) if i.po_number == "4580000" and i.no_ack]
+    flagged = [i for i in open_items(db, mail_day + timedelta(days=3)) if i.po_number == "4580000"]
+    assert flagged and all(i.no_ack for i in flagged)
+
+
+def test_an_emailed_po_from_outside_sent_items_gets_no_date_and_the_page_says_so(
+    env,
+    db,
+    store,
+    world,
+    client: TestClient,  # noqa: ANN001
+) -> None:
+    (row,) = read_sent(env, db, store, po_reply())
+    message = db.scalars(select(SourceMessage)).one()
+    assert NO_DATE_SENT not in client.get(f"/review/message/{message.id}").text
+    message.folder = "INBOX"  # still from the company's own domain (DEC-73), but not a send time
+    db.commit()
+    assert NO_DATE_SENT.split(",")[0] in client.get(f"/review/message/{message.id}").text
+    assert accept(client, row).status_code == 303
+    db.expire_all()
+    assert db.scalars(select(PurchaseOrder).where(PurchaseOrder.po_number == "4580000")).one().date_sent is None
 
 
 def test_a_revised_emailed_po_shows_its_differences_only_and_changes_nothing(

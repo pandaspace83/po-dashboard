@@ -203,7 +203,7 @@ def _new_po(
         po_number=_field(form, "f_po_number"),
         vendor_id=row.vendor_id,
         currency=_field(form, "f_currency") or DEFAULT_CURRENCY,
-        date_sent=None,
+        date_sent=matcher.date_sent_of(message),
         buyer=None,
         lines=entries,
         source="document",

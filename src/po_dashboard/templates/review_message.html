@@ -105,6 +105,7 @@
         {% for t in d.ticks %}
         <p><label class="check"><input type="checkbox" name="tick_{{ t.flag }}" value="1"> I checked: {{ t.words }}</label></p>
         {% endfor %}
+        {% if d.date_note and not d.cannot_accept %}<p class="muted">{{ d.date_note }}</p>{% endif %}
         <div class="form-actions">
           <button type="submit" class="primary" {{ "disabled" if d.cannot_accept else "" }}>{{ icon("check-circle") }}Accept</button>
           <span class="muted">{% if d.cannot_accept %}{{ d.cannot_accept }}{% else %}Accepting records the values above, as you have them, against {% if d.po %}PO {{ d.po.po_number }}{% else %}a new PO{% endif %}, under your name.{% endif %}</span>
