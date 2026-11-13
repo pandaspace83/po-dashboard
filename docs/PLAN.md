@@ -437,7 +437,7 @@ every test.*
   has six methods (as of, a PO's status, open items, customer orders, exceptions, uploads) and the synthetic adapter
   answers them from `tests/data/assistant/records.json`, comparing keys the way the app does and refusing a fixture the
   live code could never produce. `langgraph` 1.2.21 and `pydantic` added (about 18 MB with what they bring; not imported
-  yet). TC-AS-01 to 03, 31 tests; PD-9.6's cases are numbered from TC-AS-04.
+  yet). TC-AS-01 to 03, 31 tests; PD-9.6's cases are numbered from TC-AS-09.
 - [x] PD-9.2 The gateway, done with PD-4.1: `models/llm.chat_json` for any schema, the one-call-at-a-time lock with
   questions first (DEC-68), seconds and token counts kept; the test that only `models/llm.py` reaches the model server
   covers the assistant. **Done 2026-11-13 (TC-AS-04):** `chat_json` (temperature 0, any JSON schema, a dict back for the
@@ -460,9 +460,20 @@ every test.*
   cannot place ("what about the invoice?") and only when the question names no record of its own. Its rewrite must add
   no identifier, date or figure and keep the question's identifiers, dates, filters and side, and ask for no change.
   Not checked, for PD-9.7: a vendor or customer name the model adds that the records do not hold.
-- [ ] PD-9.5 The graph (DEC-64, DEC-65): reference check, rewrite, classify, route, read (synthetic adapter), evidence
+- [x] PD-9.5 The graph (DEC-64, DEC-65): reference check, rewrite, classify, route, read (synthetic adapter), evidence
   check, then a template answer with sources or "insufficient information"; the tracing guard;
   `po-dashboard assistant ask "<question>" --synthetic`.
+  **Done 2026-11-13 (TC-AS-07, TC-AS-08):** `assistant/graph.py` (a LangGraph `StateGraph` with the in-memory saver; its
+  state holds only JSON values, because the saver warned about our own types), `workflows.py` (the read step: findings
+  from the six read functions, the fixed draft templates of `ledger/drafts`), `answers.py` (the evidence check and the
+  words) and `guards.py` (refuses the five tracing variables). A part is read, refused in words, or asked back; a
+  question back stops everything else; a DRAFT after an ASK uses that ASK's records; admin-only words (audit trail,
+  people list, mailbox) are refused for a buyer. A busy or stopped model has its own answer (`AnswerKind.UNAVAILABLE`
+  is new) and rule-decided questions need no model. Tried against the real 14b model: 10 to 20 seconds a call, and
+  none for a question that names a record. Gaps for PD-9.6 and PD-9.7: a customer's or vendor's name is read only by the
+  model, so "CP-2002 for Northwind" lists both customers; a date is noted but does not narrow; a draft after an ASK
+  costs a model call for its own sentence; no drafts to customers and no quantity drafts (the confirmed quantity is in
+  a document the assistant cannot read yet).
 - [ ] PD-9.6 Tests and the evaluation set. With a stub model, each case in the brief: a direct question, a summary, a
   draft, an ambiguous question, a compound question, unrelated history, identifiers kept exactly, no needless rewrite,
   missing and conflicting evidence, instructions planted in a question and in a record, a buyer asking for admin-only

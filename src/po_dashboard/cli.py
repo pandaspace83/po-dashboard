@@ -90,6 +90,11 @@ def build_parser() -> argparse.ArgumentParser:
     actions.add_parser("reset-password", help="print a new temporary password").add_argument("email")
     actions.add_parser("unlock", help="clear a lockout").add_argument("email")
     actions.add_parser("list", help="list accounts")
+    assistant = commands.add_parser("assistant", help="try the assistant in Terminal (Stage 1: made-up records only)")
+    ask = assistant.add_subparsers(dest="assistant_command", required=True).add_parser("ask", help="ask one question")
+    ask.add_argument("question")
+    ask.add_argument("--synthetic", action="store_true", help="answer from made-up records (the only way, for now)")
+    ask.add_argument("--role", choices=("admin", "buyer"), default="buyer")
     box = commands.add_parser("mailbox", help="connect the Gmail test mailbox, at this Mac")
     boxes = box.add_subparsers(dest="mailbox_command", required=True)
     boxes.add_parser("gmail-client", help="save your Google client id and secret in the Keychain (hidden prompts)")
@@ -138,9 +143,33 @@ def run_backup_command(settings: Settings, args: argparse.Namespace) -> int:
     return 0
 
 
+def run_assistant_command(settings: Settings, args: argparse.Namespace) -> int:
+    """Stage 1 (REQ-AS-09): made-up records, no database, no page. The model is the configured one, and is asked only
+    when the rules cannot decide."""
+    from po_dashboard.assistant.backend import SyntheticBackend
+    from po_dashboard.assistant.contracts import Role
+    from po_dashboard.assistant.graph import Assistant
+    from po_dashboard.assistant.guards import TracingEnabled
+
+    if not args.synthetic:
+        print("Stage 1 answers only from made-up records: add --synthetic.", file=sys.stderr)
+        return 2
+    try:
+        got = Assistant(SyntheticBackend.from_file(), settings=settings).ask(args.question, Role(args.role))
+    except (TracingEnabled, ValueError) as problem:
+        print(problem, file=sys.stderr)
+        return 1
+    print(got.text)
+    calls = got.trace.model_calls
+    print(f"\n[{got.trace.seconds:.2f} s in the steps; {len(calls)} model call(s), {got.trace.model_seconds:.1f} s]")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     settings = Settings.from_env()
+    if args.command == "assistant":
+        sys.exit(run_assistant_command(settings, args))
     if args.command in ("backup", "restore"):
         sys.exit(run_backup_command(settings, args))
     engine = upgrade(settings)

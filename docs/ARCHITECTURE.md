@@ -881,7 +881,7 @@ service of §16.2. Until then customer POs come in by hand or by file.
 
 *Proposed 2026-11-12 from the owner's brief; approved by the owner on 2026-11-13. DEC-65 is Decided; DEC-64 and DEC-66
 to DEC-69 are Assumed until the owner's review at PD-9.7. OPEN-29 and OPEN-31 wait for Stage 2. Stage 1 is being built:
-the contracts and the read interface (PD-9.1) are done.*
+the contracts, the model call, classification, rewriting and the graph (PD-9.1 to PD-9.5) are done.*
 
 A chat in which a signed-in person asks about the app's records in their own words ("Why is PO-1005 flagged?",
 "Summarise the overdue supplier orders", "Draft a note asking the vendor for an update") and gets an answer that names
@@ -954,7 +954,13 @@ Code in `src/po_dashboard/assistant/`, with no route, no page and no live databa
   words (flags, next step, status, exception label) come from the same rules as the pages. The synthetic adapter answers
   from `tests/data/assistant/records.json` and refuses a fixture the live code could never produce. The live adapter
   (Stage 2) wraps the functions in §17.1 over a connection with `PRAGMA query_only = ON`.
-- `classify.py`, `rewrite.py`, `graph.py` (LangGraph, DEC-65), and the prompts `prompts/intent_classification.md` and
+- `workflows.py`, `answers.py`, `guards.py` and `graph.py` (built, PD-9.5): the read step (findings from the six read
+  functions, each with its sources; a draft is the fixed template of `ledger/drafts`), the evidence check and the
+  answer's words, the refusal to start when a LangChain tracing variable is set, and the LangGraph `StateGraph` that
+  runs the steps in order. Its state holds only JSON values: LangGraph's saver warns about any other type it has to
+  store. A part is read, refused in words or asked back; any question back stops the rest. A DRAFT that names no record
+  after an ASK in the same question is about the ASK's records. Admin-only words are refused for a buyer.
+- `classify.py`, `rewrite.py` (built, PD-9.3 and PD-9.4), `graph.py` (LangGraph, DEC-65), and the prompts `prompts/intent_classification.md` and
   `prompts/query_rewriting.md`, versioned like the extraction prompt.
 - `po-dashboard assistant ask "<question>" --synthetic`, to try it in Terminal.
 - Tests with a stub model, and an evaluation set of synthetic questions in `evals/assistant/`.

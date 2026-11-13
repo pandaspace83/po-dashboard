@@ -383,15 +383,21 @@ class AnswerKind(StrEnum):
     REFUSED = "refused"  # UNSUPPORTED: what it cannot do, said in words
     ONE_AT_A_TIME = "one_at_a_time"
     BUSY = "busy"
+    UNAVAILABLE = "unavailable"  # the model is not running, and the rules could not decide without it
+
+
+WHOLE_QUESTION = (AnswerKind.ONE_AT_A_TIME, AnswerKind.BUSY, AnswerKind.UNAVAILABLE)
 
 
 class PartAnswer(_Contract):
-    intent: Intent | None  # None for ONE_AT_A_TIME and BUSY, which answer the whole question
+    intent: Intent | None  # None for the kinds in WHOLE_QUESTION, which answer the whole question
     kind: AnswerKind
     text: str = Field(min_length=1)
     findings: tuple[Finding, ...] = ()
     draft: Draft | None = None
-    limits: tuple[str, ...] = ()
+    limits: tuple[str, ...] = ()  # what the answer does not cover
+    missing: tuple[str, ...] = ()  # what the records do not hold: what would settle it
+    conflicts: tuple[str, ...] = ()  # records that disagree, reported and never settled
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -403,8 +409,8 @@ class PartAnswer(_Contract):
             raise ValueError(f"an insufficient answer starts with {INSUFFICIENT!r}")
         if self.draft is not None and self.intent is not Intent.DRAFT:
             raise ValueError("only a DRAFT part carries a draft")
-        if (self.intent is None) != (self.kind in (AnswerKind.ONE_AT_A_TIME, AnswerKind.BUSY)):
-            raise ValueError("only ONE_AT_A_TIME and BUSY answer without an intent")
+        if (self.intent is None) != (self.kind in WHOLE_QUESTION):
+            raise ValueError("only ONE_AT_A_TIME, BUSY and UNAVAILABLE answer without an intent")
         return self
 
 
