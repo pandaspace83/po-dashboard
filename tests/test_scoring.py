@@ -14,18 +14,36 @@ from po_dashboard.extraction.scoring import CORRECT, INVENTED, MISSING, WRONG
 
 
 def line(no: int | None, item: str, qty: int, **more: Any) -> dict[str, Any]:
-    base = {"line_no": no, "item": item, "qty": qty, "unit": None, "unit_price": None,
-            "promised_date": None, "arrival_date": None, "requested_date": None}
+    base = {
+        "line_no": no,
+        "item": item,
+        "qty": qty,
+        "unit": None,
+        "unit_price": None,
+        "promised_date": None,
+        "arrival_date": None,
+        "requested_date": None,
+    }
     return {**base, **more}
 
 
 def answer(**more: Any) -> dict[str, Any]:
     base: dict[str, Any] = {
-        "doc_type": "order_acknowledgement", "po_number": "4500123", "vendor_order_number": "SO-1",
-        "invoice_number": None, "invoice_date": None, "carrier": None, "tracking_numbers": [],
-        "ship_date": None, "arrival_date": None, "total": None, "charges": [],
-        "lines": [line(1, "BRG-6204", 200, promised_date="2026-11-20"),
-                  line(2, "SEAL-22", 150, promised_date="2026-12-04")],
+        "doc_type": "order_acknowledgement",
+        "po_number": "4500123",
+        "vendor_order_number": "SO-1",
+        "invoice_number": None,
+        "invoice_date": None,
+        "carrier": None,
+        "tracking_numbers": [],
+        "ship_date": None,
+        "arrival_date": None,
+        "total": None,
+        "charges": [],
+        "lines": [
+            line(1, "BRG-6204", 200, promised_date="2026-11-20"),
+            line(2, "SEAL-22", 150, promised_date="2026-12-04"),
+        ],
     }
     return {**base, **more}
 
@@ -34,8 +52,10 @@ def score(got: dict[str, Any], want: dict[str, Any] | None = None, tell: list[st
     return scoring.score_document(got, want or answer(), tell)
 
 
-@pytest.mark.parametrize("text", ["4500123", "PO 4500123", "po4500123", "P.O. 4500123", "PO# 4500123", "#4500123",
-                                  "No. 4500123", " 4500123 "])
+@pytest.mark.parametrize(
+    "text",
+    ["4500123", "PO 4500123", "po4500123", "P.O. 4500123", "PO# 4500123", "#4500123", "No. 4500123", " 4500123 "],
+)
 def test_po_numbers_are_equal_after_normalising(text: str) -> None:
     assert score(answer(po_number=text)).status("po_number") == CORRECT
 
@@ -82,8 +102,12 @@ def test_tracking_numbers_match_as_a_set_ignoring_case_spaces_and_order() -> Non
 
 
 def test_lines_pair_by_line_number_whatever_the_order() -> None:
-    got = answer(lines=[line(2, "SEAL-22", 150, promised_date="2026-12-04"),
-                        line(1, "BRG-6204", 200, promised_date="2026-11-20")])
+    got = answer(
+        lines=[
+            line(2, "SEAL-22", 150, promised_date="2026-12-04"),
+            line(1, "BRG-6204", 200, promised_date="2026-11-20"),
+        ]
+    )
     result = score(got)
     assert result.lines_correct == 2 and result.lines_total == 2 and result.extra_lines == 0
 
@@ -95,10 +119,18 @@ def test_a_missed_line_is_all_wrong_and_an_extra_line_is_counted() -> None:
 
 
 def test_t3_needs_line_number_quantity_and_the_promised_date() -> None:
-    wrong_qty = answer(lines=[line(1, "BRG-6204", 201, promised_date="2026-11-20"),
-                              line(2, "SEAL-22", 150, promised_date="2026-12-04")])
-    wrong_date = answer(lines=[line(1, "BRG-6204", 200, promised_date="2026-11-21"),
-                               line(2, "SEAL-22", 150, promised_date="2026-12-04")])
+    wrong_qty = answer(
+        lines=[
+            line(1, "BRG-6204", 201, promised_date="2026-11-20"),
+            line(2, "SEAL-22", 150, promised_date="2026-12-04"),
+        ]
+    )
+    wrong_date = answer(
+        lines=[
+            line(1, "BRG-6204", 200, promised_date="2026-11-21"),
+            line(2, "SEAL-22", 150, promised_date="2026-12-04"),
+        ]
+    )
     no_date = answer(lines=[line(1, "BRG-6204", 200), line(2, "SEAL-22", 150, promised_date="2026-12-04")])
     assert score(wrong_qty).lines_correct == 1
     assert score(wrong_date).lines_correct == 1
@@ -112,10 +144,18 @@ def test_quantity_has_no_tolerance_but_10_equals_10_point_0() -> None:
 
 
 def test_without_line_numbers_lines_pair_by_the_key_text() -> None:
-    want = answer(lines=[line(None, "BRG-6204", 200, promised_date="2026-11-20"),
-                         line(None, "SEAL-22", 150, promised_date="2026-12-04")])
-    got = answer(lines=[line(None, "Oil seal SEAL-22", 150, promised_date="2026-12-04"),
-                        line(None, "brg-6204", 200, promised_date="2026-11-20")])
+    want = answer(
+        lines=[
+            line(None, "BRG-6204", 200, promised_date="2026-11-20"),
+            line(None, "SEAL-22", 150, promised_date="2026-12-04"),
+        ]
+    )
+    got = answer(
+        lines=[
+            line(None, "Oil seal SEAL-22", 150, promised_date="2026-12-04"),
+            line(None, "brg-6204", 200, promised_date="2026-11-20"),
+        ]
+    )
     assert score(got, want).lines_correct == 2
 
 
@@ -149,8 +189,11 @@ def test_charges_match_by_kind_and_amount() -> None:
 
 
 def test_a_charge_given_as_a_line_counts_twice() -> None:
-    want = answer(doc_type="invoice", lines=[line(1, "A", 10)],
-                  charges=[{"kind": "tariff", "label": "Tariff", "amount": Decimal("16.20")}])
+    want = answer(
+        doc_type="invoice",
+        lines=[line(1, "A", 10)],
+        charges=[{"kind": "tariff", "label": "Tariff", "amount": Decimal("16.20")}],
+    )
     got = answer(doc_type="invoice", lines=[line(1, "A", 10), line(2, "TARIFF", 1)], charges=[])
     result = score(got, want)
     assert result.extra_lines == 1
@@ -183,8 +226,12 @@ def test_invented_values_are_counted_on_their_own() -> None:
 
 
 def test_the_totals_report_each_target() -> None:
-    results = [score(answer()), score(answer(po_number="9")), score(answer(po_number=None)),
-               score(answer(doc_type="other"))]
+    results = [
+        score(answer()),
+        score(answer(po_number="9")),
+        score(answer(po_number=None)),
+        score(answer(doc_type="other")),
+    ]
     t = scoring.totals(results)
     assert t.t1 == 0.5 and t.t1_counts[WRONG] == 1 and t.t1_counts[MISSING] == 1
     assert t.t2 == 0.75

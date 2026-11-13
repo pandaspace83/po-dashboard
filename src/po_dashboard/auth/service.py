@@ -73,8 +73,12 @@ def audit(
     """Never pass a password, token or code here. Values are stored as given."""
     db.add(
         AuditLog(
-            user_id=user.id if user else None, client_address=client_address, action=action, object=obj,
-            before=None if before is None else json.dumps(before), after=None if after is None else json.dumps(after),
+            user_id=user.id if user else None,
+            client_address=client_address,
+            action=action,
+            object=obj,
+            before=None if before is None else json.dumps(before),
+            after=None if after is None else json.dumps(after),
         )  # fmt: skip
     )
 
@@ -111,8 +115,11 @@ def sign_in(
     else:
         passwords.burn_time(password)
         ok = False
-    if ok and user is not None and user.must_change_password and (
-        user.temp_password_expires_at is not None and user.temp_password_expires_at <= now
+    if (
+        ok
+        and user is not None
+        and user.must_change_password
+        and (user.temp_password_expires_at is not None and user.temp_password_expires_at <= now)
     ):
         ok = False
     if not ok or user is None:

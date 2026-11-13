@@ -320,9 +320,7 @@ def apply_load(
                 )
                 audit(db, "line.price_rounded", actor, f"po_line:{ids[line.line_no]}", client_address,
                       after={"note": note, "total": str(line.amount), "qty": str(line.qty)})  # fmt: skip
-        got = [
-            events.ShipLineInput(ids[line.line_no], line.received) for line in order.lines if line.received > 0
-        ]
+        got = [events.ShipLineInput(ids[line.line_no], line.received) for line in order.lines if line.received > 0]
         if got:
             received_lines += len(got)
             events.record_shipment(db, created, got, actor=actor, client_address=client_address, source_ref=source_ref)

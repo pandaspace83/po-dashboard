@@ -155,9 +155,15 @@ def create_po(
     for position, entry in enumerate(lines, start=1):
         db.add(
             POLine(
-                po_id=order.id, line_no=entry.line_no or position, item=entry.item, description=entry.description,
-                ordered_qty=entry.quantity, unit=entry.unit, unit_price=entry.unit_price,
-                requested_date=entry.requested_date, customer=entry.customer,
+                po_id=order.id,
+                line_no=entry.line_no or position,
+                item=entry.item,
+                description=entry.description,
+                ordered_qty=entry.quantity,
+                unit=entry.unit,
+                unit_price=entry.unit_price,
+                requested_date=entry.requested_date,
+                customer=entry.customer,
             )  # fmt: skip
         )
     db.flush()

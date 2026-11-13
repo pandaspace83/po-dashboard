@@ -117,8 +117,15 @@ class Extractor:
             if row is None or document is None or message is None:
                 raise LookupError("the document is gone")
             return matcher.decide(
-                db, answer, fitted.text, message, document, own_domain=matcher.own_domain_of(db, message),
-                today=self.now().date(), read_in_part=fitted.read_in_part, own_id=found,
+                db,
+                answer,
+                fitted.text,
+                message,
+                document,
+                own_domain=matcher.own_domain_of(db, message),
+                today=self.now().date(),
+                read_in_part=fitted.read_in_part,
+                own_id=found,
             )
 
     def _settle(
@@ -136,11 +143,14 @@ class Extractor:
     def _write(self, found: int, values: dict[str, Any], outcome: Outcome) -> Outcome:
         with Session(self.engine) as db:
             db.connection().exec_driver_sql("BEGIN IMMEDIATE")
-            changed = cast("CursorResult[Any]", db.execute(
-                update(Extraction).where(Extraction.id == found, Extraction.state == "running").values(
-                    **values, version=Extraction.version + 1
-                )
-            ))  # only a row this extractor still holds
+            changed = cast(
+                "CursorResult[Any]",
+                db.execute(
+                    update(Extraction)
+                    .where(Extraction.id == found, Extraction.state == "running")
+                    .values(**values, version=Extraction.version + 1)
+                ),
+            )  # only a row this extractor still holds
             db.commit()
         if changed.rowcount != 1:  # a person dismissed or retried it meanwhile: leave their change alone
             return Outcome("idle", found)

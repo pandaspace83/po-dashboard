@@ -167,8 +167,14 @@ def record_ack(
         if entry.promised_date is not None:
             db.add(PromisedDateHistory(po_line_id=entry.po_line_id, promised_date=entry.promised_date, ack_id=ack.id))
     db.flush()
-    audit(db, "ack.record", actor, f"po:{order.id}", client_address,
-          after={"entry": ack.id, "lines": len(entries), **_from_document(source_document_id)})
+    audit(
+        db,
+        "ack.record",
+        actor,
+        f"po:{order.id}",
+        client_address,
+        after={"entry": ack.id, "lines": len(entries), **_from_document(source_document_id)},
+    )
     return ack
 
 
@@ -192,8 +198,12 @@ def record_shipment(
         header["tracking_number"] = boxes[0]
     _check_lines(db, order, [entry.po_line_id for entry in lines])
     shipment = Shipment(
-        po_id=order.id, accepted_by=actor.id if actor else None, accepted_at=utcnow(), source_ref=source_ref,
-        source_document_id=source_document_id, **header,
+        po_id=order.id,
+        accepted_by=actor.id if actor else None,
+        accepted_at=utcnow(),
+        source_ref=source_ref,
+        source_document_id=source_document_id,
+        **header,
     )
     db.add(shipment)
     db.flush()
@@ -209,7 +219,9 @@ def record_shipment(
         f"po:{order.id}",
         client_address,
         after={
-            "entry": shipment.id, "lines": len(lines), **({"source": source_ref} if source_ref else {}),
+            "entry": shipment.id,
+            "lines": len(lines),
+            **({"source": source_ref} if source_ref else {}),
             **_from_document(source_document_id),
         },
     )
@@ -448,7 +460,8 @@ def line_timeline(db: Session, order: PurchaseOrder) -> dict[int, list[TimelineS
         steps[line.id].append(TimelineStep(line.created_at, f"Ordered {_shown(line.ordered_qty)} {line.unit}"))
     for ack_at, ack_row, ack_doc in db.execute(
         select(Acknowledgement.accepted_at, AckLine, Acknowledgement.source_document_id)
-        .join(Acknowledgement).where(Acknowledgement.po_id == order.id)
+        .join(Acknowledgement)
+        .where(Acknowledgement.po_id == order.id)
     ):
         parts = []
         if ack_row.confirmed_qty is not None:
@@ -472,7 +485,8 @@ def line_timeline(db: Session, order: PurchaseOrder) -> dict[int, list[TimelineS
             text_ = f"{_shipment_title(ship)}: {_shown(ship_row.qty)}"
         steps[ship_row.po_line_id].append(
             TimelineStep(
-                ship.accepted_at, text_ + (f", expected {day(arrival)}" if arrival else ""),
+                ship.accepted_at,
+                text_ + (f", expected {day(arrival)}" if arrival else ""),
                 _source_url(db, ship.source_document_id),
             )
         )
@@ -483,7 +497,8 @@ def line_timeline(db: Session, order: PurchaseOrder) -> dict[int, list[TimelineS
     ):
         steps[bill_row.po_line_id].append(
             TimelineStep(
-                bill.accepted_at, f"Invoiced {_shown(bill_row.qty)} on {bill.invoice_number}",
+                bill.accepted_at,
+                f"Invoiced {_shown(bill_row.qty)} on {bill.invoice_number}",
                 _source_url(db, bill.source_document_id),
             )
         )

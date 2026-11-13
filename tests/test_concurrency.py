@@ -67,7 +67,8 @@ def test_a_clash_the_app_check_misses_is_a_message_not_a_crash(session: Session,
 
 
 def test_the_second_of_two_people_closing_a_line_is_told_and_nothing_is_overwritten(
-    session: Session, monkeypatch,  # noqa: ANN001
+    session: Session,
+    monkeypatch,  # noqa: ANN001
 ) -> None:
     order = new_po(session)
     (line,) = line_ids(session, order)
@@ -116,8 +117,15 @@ def test_a_message_id_is_stored_once_per_mailbox(session: Session) -> None:
     from datetime import UTC, datetime
 
     def message(content_hash: str) -> SourceMessage:
-        return SourceMessage(mailbox_id=box.id, folder="Inbox", provider_id="gmail-id-1", received_at=datetime.now(UTC),
-                             raw_path="aa/" + "a" * 64, content_hash=content_hash, size=1)
+        return SourceMessage(
+            mailbox_id=box.id,
+            folder="Inbox",
+            provider_id="gmail-id-1",
+            received_at=datetime.now(UTC),
+            raw_path="aa/" + "a" * 64,
+            content_hash=content_hash,
+            size=1,
+        )
 
     session.add(message("a" * 64))
     session.flush()

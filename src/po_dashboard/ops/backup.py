@@ -87,7 +87,11 @@ def private_folder(path: Path, top: Path) -> None:
 
 
 def create_backup(
-    settings: Settings, destination_root: Path, *, now: datetime | None = None, label: str = "backup",
+    settings: Settings,
+    destination_root: Path,
+    *,
+    now: datetime | None = None,
+    label: str = "backup",
     inside_data_folder: bool = False,
 ) -> Report:
     """Write a new backup folder under `destination_root` and check it. Returns what it holds.
@@ -105,9 +109,10 @@ def create_backup(
     private_folder(folder, folder)
     try:
         copied = folder / DB_NAME
-        with closing(sqlite3.connect(f"file:{source}?mode=ro", uri=True)) as live, closing(
-            sqlite3.connect(copied)
-        ) as target:
+        with (
+            closing(sqlite3.connect(f"file:{source}?mode=ro", uri=True)) as live,
+            closing(sqlite3.connect(copied)) as target,
+        ):
             live.backup(target)  # a consistent snapshot, even while the app is writing
         with closing(sqlite3.connect(copied)) as check:
             result = check.execute("pragma integrity_check").fetchone()
@@ -131,9 +136,14 @@ def create_backup(
                 files += 1
         revision = revision_of(copied)
         size = copied.stat().st_size
-        manifest = {"made_at": (now or datetime.now(UTC)).isoformat(), "app_version": __version__,
-                    "database_sha256": sha256_of(copied), "database_bytes": size, "revision": revision,
-                    "originals": files}
+        manifest = {
+            "made_at": (now or datetime.now(UTC)).isoformat(),
+            "app_version": __version__,
+            "database_sha256": sha256_of(copied),
+            "database_bytes": size,
+            "revision": revision,
+            "originals": files,
+        }
         (folder / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         (folder / MANIFEST).chmod(0o600)
     except BaseException:

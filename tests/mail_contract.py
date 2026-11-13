@@ -10,8 +10,29 @@ import pytest
 from po_dashboard.mail.source import FOLDERS, INBOX, SENT, MailSource
 
 # Names that would let a source change a mailbox. None may exist on any provider (DEC-07).
-WRITE_WORDS = ("send", "move", "delete", "trash", "flag", "mark", "modify", "store", "write", "append", "copy",
-               "expunge", "archive", "label", "rename", "remove", "update", "create", "save", "put", "post")
+WRITE_WORDS = (
+    "send",
+    "move",
+    "delete",
+    "trash",
+    "flag",
+    "mark",
+    "modify",
+    "store",
+    "write",
+    "append",
+    "copy",
+    "expunge",
+    "archive",
+    "label",
+    "rename",
+    "remove",
+    "update",
+    "create",
+    "save",
+    "put",
+    "post",
+)
 
 
 def message(n: int, subject: str = "Order acknowledgement") -> bytes:

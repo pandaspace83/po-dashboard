@@ -94,9 +94,9 @@ def waiting_counts(db: Session) -> dict[str, int]:
     """For the health strip: how many documents are queued, running or failed (a failed one a person dismissed is not
     counted: it is dealt with)."""
     rows = db.execute(
-        select(Extraction.state, func.count()).where(
-            (Extraction.state != "failed") | Extraction.review_state.is_(None)
-        ).group_by(Extraction.state)
+        select(Extraction.state, func.count())
+        .where((Extraction.state != "failed") | Extraction.review_state.is_(None))
+        .group_by(Extraction.state)
     ).all()
     counts = {state: 0 for state in ("queued", "running", "failed")}
     counts.update({state: n for state, n in rows if state in counts})

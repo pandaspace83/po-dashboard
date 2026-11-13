@@ -188,7 +188,6 @@ class Scanner:
             else:
                 report.waiting += 1
 
-
     def _queue_missing(self) -> None:
         """Documents read before the queue existed, or whose queueing a crash interrupted, join it now."""
         with Session(self.engine) as db:

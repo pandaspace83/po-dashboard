@@ -126,7 +126,9 @@ def test_connecting_goes_to_google_and_back_and_saves_the_mailbox(
     admin = setup.admin()
     query = connect_fully(setup, admin, days="3")
     assert query["scope"] == gmail_auth.SCOPE and query["code_challenge_method"] == "S256"
-    assert query["client_id"] == CLIENT.client_id and query["redirect_uri"] == "http://127.0.0.1:8000/mailboxes/callback"
+    assert (
+        query["client_id"] == CLIENT.client_id and query["redirect_uri"] == "http://127.0.0.1:8000/mailboxes/callback"
+    )
     exchange = next(r for r in setup.google.requests if r.url.host == "oauth2.googleapis.com")
     body = parse_qs(exchange.content.decode())
     assert body["code"] == ["ONE-TIME-CODE"] and body["redirect_uri"] == [query["redirect_uri"]]

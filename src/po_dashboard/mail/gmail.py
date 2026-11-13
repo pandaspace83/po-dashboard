@@ -103,8 +103,10 @@ class GmailSource:
         except (ValueError, KeyError, TypeError, AttributeError):
             reasons = set()
         if response.status_code == 403 and reasons & {"accessNotConfigured", "SERVICE_DISABLED"}:
-            return ("Gmail refused the request (403): the Gmail API is not turned on for this Google project. "
-                    "In the Google Cloud console open APIs & Services, Library, Gmail API, and click Enable.")
+            return (
+                "Gmail refused the request (403): the Gmail API is not turned on for this Google project. "
+                "In the Google Cloud console open APIs & Services, Library, Gmail API, and click Enable."
+            )
         if response.status_code == 403 and reasons & {"insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}:
             return ("Gmail refused the request (403): read access was not granted. Connect again and tick the box "
                     "that lets the app view your email.")  # fmt: skip

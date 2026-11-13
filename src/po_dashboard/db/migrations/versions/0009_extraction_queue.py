@@ -60,7 +60,9 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint("attempts >= 0", name="ck_extraction_attempts_not_negative"),
         sa.ForeignKeyConstraint(
-            ["document_id"], ["source_document.id"], name="fk_extraction_document_id_source_document",
+            ["document_id"],
+            ["source_document.id"],
+            name="fk_extraction_document_id_source_document",
             ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(

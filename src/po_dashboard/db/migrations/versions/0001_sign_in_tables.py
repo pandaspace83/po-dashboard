@@ -43,9 +43,7 @@ def upgrade() -> None:
         sa.Column("csrf_token", sa.String(64), nullable=False),
         sa.Column("last_seen_at", UTCDateTime(), nullable=False),
         sa.Column("expires_at", UTCDateTime(), nullable=False),
-        sa.ForeignKeyConstraint(
-            ["user_id"], ["app_user.id"], name="fk_session_user_id_app_user", ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["user_id"], ["app_user.id"], name="fk_session_user_id_app_user", ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id", name="pk_session"),
         sa.UniqueConstraint("token_hash", name="uq_session_token_hash"),
         sa.CheckConstraint("stage in ('pending', 'full')", name="ck_session_stage_known"),

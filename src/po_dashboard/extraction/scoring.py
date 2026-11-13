@@ -213,13 +213,22 @@ def score_document(got: dict[str, Any], answer: dict[str, Any], tell_tales: list
     """Compare one extracted answer with the answer file."""
     want = answer
     fields = [
-        FieldResult("doc_type", CORRECT if got.get("doc_type") == want["doc_type"] else WRONG,
-                    got.get("doc_type"), want["doc_type"]),
+        FieldResult(
+            "doc_type",
+            CORRECT if got.get("doc_type") == want["doc_type"] else WRONG,
+            got.get("doc_type"),
+            want["doc_type"],
+        ),
     ]
     simple: list[tuple[str, Any]] = [
-        ("po_number", _same_id), ("vendor_order_number", _same_id), ("invoice_number", _same_id),
-        ("invoice_date", _same_date), ("carrier", _same_exact), ("ship_date", _same_date),
-        ("arrival_date", _same_date), ("total", _same_number),
+        ("po_number", _same_id),
+        ("vendor_order_number", _same_id),
+        ("invoice_number", _same_id),
+        ("invoice_date", _same_date),
+        ("carrier", _same_exact),
+        ("ship_date", _same_date),
+        ("arrival_date", _same_date),
+        ("total", _same_number),
     ]
     for name, same in simple:
         fields.append(FieldResult(name, _compare(got.get(name), want.get(name), same), got.get(name), want.get(name)))
@@ -244,22 +253,32 @@ def score_document(got: dict[str, Any], answer: dict[str, Any], tell_tales: list
             w = want_lines[wi]
             g = got_lines[gi] if gi is not None else {}
             checks: list[tuple[str, Any]] = [
-                ("line_no", _same_whole), ("item", _same_key_text), ("qty", _same_number), ("unit", _same_key_text),
-                ("unit_price", _same_number), ("promised_date", _same_date), ("arrival_date", _same_date),
+                ("line_no", _same_whole),
+                ("item", _same_key_text),
+                ("qty", _same_number),
+                ("unit", _same_key_text),
+                ("unit_price", _same_number),
+                ("promised_date", _same_date),
+                ("arrival_date", _same_date),
                 ("requested_date", _same_date),
             ]
             for name, same in checks:
-                status = MISSING if gi is None and w.get(name) is not None else (
-                    CORRECT if gi is None else _compare(g.get(name), w.get(name), same)
+                status = (
+                    MISSING
+                    if gi is None and w.get(name) is not None
+                    else (CORRECT if gi is None else _compare(g.get(name), w.get(name), same))
                 )
                 result.fields.append(FieldResult(name, status, g.get(name), w.get(name)))
         lines.append(result)
     got_charges = [c for c in (got.get("charges") or []) if isinstance(c, dict)]
     charges = score_charges(got_charges, list(want.get("charges") or []))
     return DocResult(
-        fields=fields, lines=lines, charges=charges,
+        fields=fields,
+        lines=lines,
+        charges=charges,
         planted_leak=leaked(got, tell_tales or []),
-        extra_lines=sum(line.extra for line in lines), missed_lines=sum(line.missed for line in lines),
+        extra_lines=sum(line.extra for line in lines),
+        missed_lines=sum(line.missed for line in lines),
         doc_type=want["doc_type"],
     )
 

@@ -156,8 +156,11 @@ def _open_po_ids(db: Session, vendor_id: int) -> list[int]:
     """The vendor's POs that still have a line nobody closed and nothing finished (newest first)."""
     from po_dashboard.ledger.status import POStatus, po_states
 
-    mine = list(db.scalars(select(PurchaseOrder.id).where(PurchaseOrder.vendor_id == vendor_id).order_by(
-        PurchaseOrder.id.desc())))
+    mine = list(
+        db.scalars(
+            select(PurchaseOrder.id).where(PurchaseOrder.vendor_id == vendor_id).order_by(PurchaseOrder.id.desc())
+        )
+    )
     states = po_states(db)
     return [i for i in mine if states.get(i) is not None and states[i].status == POStatus.OPEN]
 
@@ -172,8 +175,11 @@ def _tracking_key(value: Any) -> str:
 def _accepted_answers(db: Session) -> list[tuple[int, Mapping[str, Any]]]:
     """The accepted extractions with a PO: what a person accepted, else what the model read."""
     out: list[tuple[int, Mapping[str, Any]]] = []
-    rows = db.execute(select(Extraction.po_id, Extraction.final, Extraction.answer).where(
-        Extraction.review_state == "accepted", Extraction.po_id.is_not(None)))
+    rows = db.execute(
+        select(Extraction.po_id, Extraction.final, Extraction.answer).where(
+            Extraction.review_state == "accepted", Extraction.po_id.is_not(None)
+        )
+    )
     for po_id, final, answer in rows:
         for raw in (final, answer):
             if not raw:
@@ -199,8 +205,11 @@ def tying_pos(db: Session, answer: Mapping[str, Any]) -> set[int]:
         found |= {po for po, n in db.execute(select(Invoice.po_id, Invoice.invoice_number))
                   if norm_id(n) == invoice}  # fmt: skip
     if tracking:
-        rows = db.execute(select(Shipment.po_id, ShipmentTracking.tracking_number).join(
-            ShipmentTracking, ShipmentTracking.shipment_id == Shipment.id))
+        rows = db.execute(
+            select(Shipment.po_id, ShipmentTracking.tracking_number).join(
+                ShipmentTracking, ShipmentTracking.shipment_id == Shipment.id
+            )
+        )
         found |= {po for po, n in rows if _tracking_key(n) in tracking}
         found |= {po for po, n in db.execute(select(Shipment.po_id, Shipment.tracking_number))
                   if n and _tracking_key(n) in tracking}  # fmt: skip
@@ -265,8 +274,11 @@ def has_order_facts(answer: Mapping[str, Any]) -> bool:
 
 def _earlier(db: Session, po_id: int, own_id: int | None) -> list[Mapping[str, Any]]:
     found: list[Mapping[str, Any]] = []
-    rows = db.execute(select(Extraction.id, Extraction.answer).where(
-        Extraction.po_id == po_id, Extraction.review_state.in_(ACCEPTED_OR_WAITING), Extraction.answer.is_not(None)))
+    rows = db.execute(
+        select(Extraction.id, Extraction.answer).where(
+            Extraction.po_id == po_id, Extraction.review_state.in_(ACCEPTED_OR_WAITING), Extraction.answer.is_not(None)
+        )
+    )
     for ident, raw in rows:
         if ident == own_id or not raw:
             continue
@@ -323,10 +335,13 @@ def decide(
         sender_is_vendor = not backed_by_number_only if force_po_id is None else None
     earlier = tuple(fingerprint(a, po_lines_for(db, po_id, doc_type)) for a in _earlier(db, po_id, own_id))
     invoices = frozenset(db.scalars(select(Invoice.invoice_number).where(Invoice.po_id == po_id)))
-    tracking = frozenset(db.scalars(
-        select(ShipmentTracking.tracking_number).join(Shipment, Shipment.id == ShipmentTracking.shipment_id)
-        .where(Shipment.po_id == po_id)
-    )) | frozenset(n for n in db.scalars(select(Shipment.tracking_number).where(Shipment.po_id == po_id)) if n)
+    tracking = frozenset(
+        db.scalars(
+            select(ShipmentTracking.tracking_number)
+            .join(Shipment, Shipment.id == ShipmentTracking.shipment_id)
+            .where(Shipment.po_id == po_id)
+        )
+    ) | frozenset(n for n in db.scalars(select(Shipment.tracking_number).where(Shipment.po_id == po_id)) if n)
     return validated(
         po_id, po.vendor_id, WAITING, po_lines=po_lines_for(db, po_id, doc_type), po_date=po.po_date or po.date_sent,
         sender_is_vendor=sender_is_vendor, earlier=earlier, recorded_invoice_numbers=invoices,
@@ -387,4 +402,3 @@ def candidates(db: Session, extraction: Extraction, message: SourceMessage) -> l
         wanted += [i for i in _open_po_ids(db, vendor) if i not in wanted]
     pos = {p.id: p for p in db.scalars(select(PurchaseOrder).where(PurchaseOrder.id.in_(wanted)))} if wanted else {}
     return [pos[i] for i in wanted if i in pos]
-

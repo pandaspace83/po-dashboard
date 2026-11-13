@@ -31,7 +31,13 @@ def index(request: Request, db: Db, user: CurrentUser) -> HTMLResponse:
     show = show if show in review.SHOWS else "waiting"
     page = tables.page_of(review.listing(db, show), request.query_params.get("page"))
     return render(
-        request, "review.html", user, page=page, show=show, titles=review.TITLES, counts=review.counts(db),
+        request,
+        "review.html",
+        user,
+        page=page,
+        show=show,
+        titles=review.TITLES,
+        counts=review.counts(db),
     )
 
 
@@ -51,7 +57,11 @@ def message_page(request: Request, db: Db, user: CurrentUser, message_id: int) -
 
 
 def _then(
-    db: Db, request: Request, user: AppUser, extraction_id: int, act: Callable[[], object],
+    db: Db,
+    request: Request,
+    user: AppUser,
+    extraction_id: int,
+    act: Callable[[], object],
     where: Callable[[int], str],
 ) -> Response:
     """Run one action; on a refusal show the message's page again with the reason, otherwise go on to `where`."""

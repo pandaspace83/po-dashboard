@@ -28,8 +28,11 @@ class FolderSource:
             entries = sorted(directory.iterdir(), key=lambda p: p.name)
         except OSError:
             return []
-        return [p for p in entries if p.suffix.lower() == ".eml" and not p.name.startswith(".")
-                and p.is_file() and not p.is_symlink()]
+        return [
+            p
+            for p in entries
+            if p.suffix.lower() == ".eml" and not p.name.startswith(".") and p.is_file() and not p.is_symlink()
+        ]
 
     @staticmethod
     def _seen(position: str | None) -> set[str]:

@@ -26,9 +26,14 @@ def test_a_mailbox_is_stored_and_read_back(env) -> None:  # noqa: ANN001
         assert row.provider == "folder" and row.state == "connected" and row.read_since is None
 
 
-@pytest.mark.parametrize("change", [
-    {"provider": "pop3"}, {"state": "paused"}, {"address": "Purchasing@Example.test"},
-])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"provider": "pop3"},
+        {"state": "paused"},
+        {"address": "Purchasing@Example.test"},
+    ],
+)
 def test_unknown_providers_and_states_and_upper_case_addresses_are_refused(env, change) -> None:  # noqa: ANN001
     with Session(env[1]) as db:
         db.add(box(**change))

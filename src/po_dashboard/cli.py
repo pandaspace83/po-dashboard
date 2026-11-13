@@ -128,8 +128,10 @@ def run_backup_command(settings: Settings, args: argparse.Namespace) -> int:
             print(f"Backed up to {report.folder}: the database and {report.files} stored originals, checked.")
         else:
             report = backup.restore_backup(args.backup, args.into)
-            print(f"Restored {report.files} stored originals and the database into {args.into}. Start the app with "
-                  f"PO_DASHBOARD_DATA={args.into} to use it.")
+            print(
+                f"Restored {report.files} stored originals and the database into {args.into}. Start the app with "
+                f"PO_DASHBOARD_DATA={args.into} to use it."
+            )
     except backup.BackupError as problem:
         print(problem, file=sys.stderr)
         return 1

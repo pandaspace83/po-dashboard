@@ -56,12 +56,20 @@ def close_lines(
     now = utcnow()
     for line_id, action in chosen.items():
         line = lines[line_id]
-        taken = cast("CursorResult[Any]", db.execute(
-            update(POLine).where(POLine.id == line_id, POLine.closed_reason.is_(None)).values(
-                closed_reason=action, closed_at=now, closed_by=actor.id if actor else None, close_note=why,
-                version=POLine.version + 1,
-            )
-        ))
+        taken = cast(
+            "CursorResult[Any]",
+            db.execute(
+                update(POLine)
+                .where(POLine.id == line_id, POLine.closed_reason.is_(None))
+                .values(
+                    closed_reason=action,
+                    closed_at=now,
+                    closed_by=actor.id if actor else None,
+                    close_note=why,
+                    version=POLine.version + 1,
+                )
+            ),
+        )
         if taken.rowcount != 1:  # someone closed it between our check and now
             raise LedgerError(f"Line {line.line_no} was just closed by someone else. Reload the page.")
         db.expire(line)

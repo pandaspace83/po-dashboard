@@ -31,9 +31,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name="pk_mailbox"),
         sa.UniqueConstraint("address", name="uq_mailbox_address"),
         sa.CheckConstraint("provider in ('gmail', 'graph', 'folder')", name="ck_mailbox_provider_known"),
-        sa.CheckConstraint(
-            "state in ('connected', 'needs_reconnect', 'disconnected')", name="ck_mailbox_state_known"
-        ),
+        sa.CheckConstraint("state in ('connected', 'needs_reconnect', 'disconnected')", name="ck_mailbox_state_known"),
         sa.CheckConstraint("address = lower(address)", name="ck_mailbox_lower_case"),
     )
 

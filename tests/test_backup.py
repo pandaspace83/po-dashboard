@@ -40,8 +40,17 @@ def populate(settings: Settings, originals: int = 3) -> list[bytes]:
         for n in range(originals):
             raw = f"Subject: Made-up message {n}\n\nBody {n} PO 4500{n}\n".encode()
             digest, path = store.put(raw)
-            db.add(SourceMessage(mailbox_id=box.id, folder="Inbox", provider_id=str(n), received_at=NOW,
-                                 raw_path=path, content_hash=digest, size=len(raw)))
+            db.add(
+                SourceMessage(
+                    mailbox_id=box.id,
+                    folder="Inbox",
+                    provider_id=str(n),
+                    received_at=NOW,
+                    raw_path=path,
+                    content_hash=digest,
+                    size=len(raw),
+                )
+            )
             sent.append(raw)
         db.commit()
     engine.dispose()
@@ -172,7 +181,8 @@ def test_a_first_start_and_a_start_with_nothing_to_upgrade_make_no_backup(live: 
 
 
 def test_when_the_backup_fails_nothing_is_changed_and_the_app_does_not_start(
-    live: Settings, monkeypatch,  # noqa: ANN001
+    live: Settings,
+    monkeypatch,  # noqa: ANN001
 ) -> None:
     populate(live)
     engine = make_engine(live)
@@ -208,7 +218,10 @@ def run(monkeypatch, capsys, data: Path, *argv: str) -> tuple[int, str, str]:  #
 
 
 def test_the_commands_back_up_and_restore_and_print_no_message_text(
-    live: Settings, tmp_path: Path, monkeypatch, capsys,  # noqa: ANN001
+    live: Settings,
+    tmp_path: Path,
+    monkeypatch,
+    capsys,  # noqa: ANN001
 ) -> None:
     populate(live)
     code, out, _ = run(monkeypatch, capsys, live.data_dir, "backup", "--to", str(tmp_path / "Backups"))
@@ -219,7 +232,10 @@ def test_the_commands_back_up_and_restore_and_print_no_message_text(
 
 
 def test_the_commands_say_why_in_words_when_they_refuse(
-    live: Settings, tmp_path: Path, monkeypatch, capsys,  # noqa: ANN001
+    live: Settings,
+    tmp_path: Path,
+    monkeypatch,
+    capsys,  # noqa: ANN001
 ) -> None:
     populate(live)
     code, _, err = run(monkeypatch, capsys, live.data_dir, "backup", "--to", str(live.data_dir / "inside"))

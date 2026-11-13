@@ -337,7 +337,8 @@ def test_shipping_and_freight_rows_are_skipped_and_listed_not_made_lines(env, ve
 
 
 def test_more_charge_names_come_from_a_setting_and_a_goods_name_that_only_contains_one_is_kept(
-    env, vendors: TestClient  # noqa: ANN001
+    env,
+    vendors: TestClient,  # noqa: ANN001
 ) -> None:
     data = _with_charges(("5001", "Handling", "5.00"), ("5001", "Freight Brackets", "9.00"))
     with Session(env[1]) as db:

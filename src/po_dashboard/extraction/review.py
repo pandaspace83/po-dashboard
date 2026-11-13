@@ -39,7 +39,7 @@ TITLES = {"waiting": "Waiting for review", "unmatched": "Unmatched", "no_facts":
 FLAG_WORDS = {
     "sender_not_vendor": "The sender is not a known address of this PO's vendor.",
     "value_not_in_source": "A value the model gave was not found in the document's text.",
-    "planted_instruction": "The text has words addressed to software that reads it (\"ignore previous instructions\").",
+    "planted_instruction": 'The text has words addressed to software that reads it ("ignore previous instructions").',
     "line_unassigned": "This line matched no line on the PO. Assign it or leave it out.",
     "po_already_exists": "This PO number already exists. Accepting changes nothing; edit the PO by hand.",
     "duplicate": "The same document, invoice number or tracking number is already recorded or waiting.",
@@ -58,10 +58,20 @@ FLAG_WORDS = {
     "charge_present": "The document lists a charge (freight, tariff, tax or other). Shown only.",
 }
 FIELD_WORDS = {
-    "po_number": "PO number", "vendor_order_number": "vendor order number", "invoice_number": "invoice number",
-    "tracking_numbers": "tracking number", "invoice_date": "invoice date", "ship_date": "ship date",
-    "arrival_date": "arrival date", "total": "total", "qty": "quantity", "unit_price": "unit price",
-    "promised_date": "promised date", "requested_date": "requested date", "amount": "charge amount", "unit": "unit",
+    "po_number": "PO number",
+    "vendor_order_number": "vendor order number",
+    "invoice_number": "invoice number",
+    "tracking_numbers": "tracking number",
+    "invoice_date": "invoice date",
+    "ship_date": "ship date",
+    "arrival_date": "arrival date",
+    "total": "total",
+    "qty": "quantity",
+    "unit_price": "unit price",
+    "promised_date": "promised date",
+    "requested_date": "requested date",
+    "amount": "charge amount",
+    "unit": "unit",
 }
 
 # Which top-level fields and which line date each kind of document shows
@@ -153,8 +163,9 @@ class DocView:
 def counts(db: Session) -> dict[str, int]:
     """Documents in each place, for Home and the list's links."""
     rows = db.execute(
-        select(Extraction.review_state, func.count()).where(Extraction.state == "done").group_by(
-            Extraction.review_state)
+        select(Extraction.review_state, func.count())
+        .where(Extraction.state == "done")
+        .group_by(Extraction.review_state)
     ).all()
     found = {state: n for state, n in rows}
     return {key: found.get(state, 0) for key, state in SHOWS.items()}
@@ -188,8 +199,9 @@ def _lines(db: Session, row: Extraction, answer: Mapping[str, Any], flags: list[
     matched = match_lines(doc_lines, po_lines)
     requested = {}
     if row.po_id:
-        requested = {n: d for n, d in db.execute(select(POLine.line_no, POLine.requested_date).where(
-            POLine.po_id == row.po_id))}
+        requested = {
+            n: d for n, d in db.execute(select(POLine.line_no, POLine.requested_date).where(POLine.po_id == row.po_id))
+        }
     by_no = {p.line_no: p for p in po_lines}
     out: list[LineView] = []
     for i, (line, m) in enumerate(zip(doc_lines, matched, strict=True)):
@@ -259,7 +271,8 @@ def message_view(db: Session, store: FileStore, message_id: int) -> tuple[Source
     views: list[DocView] = []
     own_domain = matcher.own_domain_of(db, message)
     rows = db.execute(
-        select(Extraction, SourceDocument).join(SourceDocument, SourceDocument.id == Extraction.document_id)
+        select(Extraction, SourceDocument)
+        .join(SourceDocument, SourceDocument.id == Extraction.document_id)
         .where(SourceDocument.message_id == message_id, Extraction.state == "done")
         .order_by(SourceDocument.id, Extraction.id)
     )
@@ -359,8 +372,16 @@ def attach(
         raise LedgerError("Only an acknowledgement, a shipment notice or an invoice is attached to a PO.")
     fitted = window.fit(_document_text(store, document))
     found = matcher.decide(
-        db, answer, fitted.text, message, document, own_domain=matcher.own_domain_of(db, message),
-        today=today or utcnow().date(), read_in_part=fitted.read_in_part, own_id=row.id, force_po_id=po.id,
+        db,
+        answer,
+        fitted.text,
+        message,
+        document,
+        own_domain=matcher.own_domain_of(db, message),
+        today=today or utcnow().date(),
+        read_in_part=fitted.read_in_part,
+        own_id=row.id,
+        force_po_id=po.id,
     )
     before = {"state": row.review_state, "po_id": row.po_id}
     row.po_id, row.vendor_id, row.review_state = found.po_id, found.vendor_id, found.review_state

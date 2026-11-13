@@ -222,10 +222,14 @@ def test_the_upload_pages_offer_excel_files(client: TestClient) -> None:
 def _with_shared_strings(sst: bytes) -> bytes:
     """A workbook whose cell A1 really uses the shared-strings part, as Excel itself writes them."""
     base = workbook(["a"])
-    types = zipfile.ZipFile(io.BytesIO(base)).read("[Content_Types].xml").replace(
-        b"</Types>",
-        b'<Override PartName="/xl/sharedStrings.xml" '
-        b'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>',
+    types = (
+        zipfile.ZipFile(io.BytesIO(base))
+        .read("[Content_Types].xml")
+        .replace(
+            b"</Types>",
+            b'<Override PartName="/xl/sharedStrings.xml" '
+            b'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>',
+        )
     )
     cell = f'<?xml version="1.0"?><worksheet {NS}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row>'
     raw = replace_part(base, "[Content_Types].xml", types)

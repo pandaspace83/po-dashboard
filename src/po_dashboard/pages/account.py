@@ -52,9 +52,7 @@ def sign_in_page(request: Request, db: Db) -> Response:
 
 
 @router.post("/sign-in")
-def sign_in(
-    request: Request, db: Db, email: Annotated[str, Form()], password: Annotated[str, Form()]
-) -> Response:
+def sign_in(request: Request, db: Db, email: Annotated[str, Form()], password: Annotated[str, Form()]) -> Response:
     settings = request.app.state.settings
     try:
         result = service.sign_in(db, email, password, client_address=client_address(request))
@@ -122,8 +120,10 @@ def _queue_health(db: Session) -> dict[str, int]:
     counts = queue.waiting_counts(db)
     shelves = review.counts(db)
     return {
-        "waiting": counts["queued"] + counts["running"], "failed": counts["failed"],
-        "to_review": shelves["waiting"], "unmatched": shelves["unmatched"],
+        "waiting": counts["queued"] + counts["running"],
+        "failed": counts["failed"],
+        "to_review": shelves["waiting"],
+        "unmatched": shelves["unmatched"],
     }
 
 

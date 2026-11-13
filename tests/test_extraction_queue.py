@@ -151,7 +151,9 @@ def test_tracking_numbers_and_charges_keep_their_rules(env, db: Session) -> None
 
 
 def test_an_extraction_is_one_per_document_prompt_and_model_and_has_known_states(
-    env, db: Session, store: FileStore  # noqa: ANN001, F811
+    env,
+    db: Session,
+    store: FileStore,  # noqa: ANN001, F811
 ) -> None:
     (document_id,) = reader(db, store)
     base: dict[str, Any] = dict(document_id=document_id, model=MODEL, prompt_version=1, schema_version=1)
@@ -187,7 +189,9 @@ def test_every_read_document_is_queued_once_and_unread_ones_are_not(db: Session,
 
 
 def test_a_new_prompt_does_not_queue_a_document_that_already_has_a_reading(
-    db: Session, store: FileStore, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    db: Session,
+    store: FileStore,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
 ) -> None:
     reader(db, store)
     queue.queue_missing(db, MODEL)
@@ -290,7 +294,12 @@ def test_a_read_is_stored_exactly_with_the_numbers_the_model_gave(env, db: Sessi
     assert outcome.kind == "done"
     (row,) = rows(db)
     assert (row.state, row.doc_type, row.po_number, row.seconds, row.prompt_tokens) == (
-        "done", "order_acknowledgement", "4521", 2.5, 700)
+        "done",
+        "order_acknowledgement",
+        "4521",
+        2.5,
+        700,
+    )
     assert "1234.5000" in (row.answer or "")  # the reply as it came: no float in between
     assert row.attempts == 1 and row.last_error is None and row.finished_at == T0
     assert row.review_state == "unmatched" and row.po_id is None  # PO 4521 is not in this database (PD-4.3)

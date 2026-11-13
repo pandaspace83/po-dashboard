@@ -46,9 +46,7 @@ PENDING_ALLOWED = frozenset(
 )
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 MAX_FORM = 64 * 1024
-CSP = (
-    "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
-)
+CSP = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
 HEADERS = {
     b"content-security-policy": CSP.encode(),
     b"x-content-type-options": b"nosniff",
@@ -99,12 +97,17 @@ class Gate:
             if message["type"] == "http.response.start":
                 status_seen = int(message["status"])
                 ms = (time.perf_counter() - started) * 1000
-                message = {**message, "headers": [
-                    *message.get("headers", []), (b"x-request-id", rid.encode()),
-                    (b"server-timing", f"app;dur={ms:.0f}".encode()),
-                ]}
-                log.info("request id=%s %s %s status=%s ms=%.0f", rid, scope["method"], logs.route_of(path),
-                         status_seen, ms)
+                message = {
+                    **message,
+                    "headers": [
+                        *message.get("headers", []),
+                        (b"x-request-id", rid.encode()),
+                        (b"server-timing", f"app;dur={ms:.0f}".encode()),
+                    ],
+                }
+                log.info(
+                    "request id=%s %s %s status=%s ms=%.0f", rid, scope["method"], logs.route_of(path), status_seen, ms
+                )
             await send_plain(message)
 
         send = send_logged

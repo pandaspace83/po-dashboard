@@ -43,8 +43,9 @@ def big(tmp_path_factory: pytest.TempPathFactory):  # noqa: ANN201
         db.add_all(orders)
         db.flush()
         db.add_all(
-            L.POLine(po_id=o.id, line_no=k, item=f"Part {o.id}-{k}", ordered_qty=D("10"), unit="EA",
-                     unit_price=D("2.5"))
+            L.POLine(
+                po_id=o.id, line_no=k, item=f"Part {o.id}-{k}", ordered_qty=D("10"), unit="EA", unit_price=D("2.5")
+            )
             for o in orders
             for k in range(1, 6)
         )

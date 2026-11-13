@@ -44,8 +44,12 @@ def mailbox(db: Session) -> Mailbox:
     return db.scalars(select(Mailbox)).one()
 
 
-def mail(subject: str = "Hello", body: str = "Body text", date: str | None = "Mon, 02 Nov 2026 09:30:00 +0000",
-         files: tuple[tuple[str, str, bytes], ...] = ()) -> bytes:
+def mail(
+    subject: str = "Hello",
+    body: str = "Body text",
+    date: str | None = "Mon, 02 Nov 2026 09:30:00 +0000",
+    files: tuple[tuple[str, str, bytes], ...] = (),
+) -> bytes:
     msg = EmailMessage()
     msg["From"], msg["To"] = "V <v@vendor.test>", "p@example-buyer.test"
     msg["Subject"], msg["Message-ID"] = subject, "<m1@vendor.test>"
@@ -118,16 +122,32 @@ def test_two_messages_with_the_same_words_each_keep_their_body(db: Session, stor
 def test_the_database_itself_refuses_a_second_copy_of_an_attachment(db: Session, store: FileStore) -> None:
     put(db, store, mail(files=(("a.pdf", "application/pdf", b"%PDF x"),)))
     first = db.scalars(select(SourceDocument).where(SourceDocument.kind == "pdf")).one()
-    db.add(SourceDocument(message_id=first.message_id, filename="b.pdf", kind="pdf", stored_path=first.stored_path,
-                          content_hash=first.content_hash, size=1))
+    db.add(
+        SourceDocument(
+            message_id=first.message_id,
+            filename="b.pdf",
+            kind="pdf",
+            stored_path=first.stored_path,
+            content_hash=first.content_hash,
+            size=1,
+        )
+    )
     with pytest.raises(IntegrityError):
         db.commit()
 
 
-@pytest.mark.parametrize("name", [
-    "../../etc/passwd", "..\\..\\windows\\system32\\evil.pdf", "/etc/shadow", "x" * 1000 + ".pdf",
-    "\u202egnp.exe", "a%00b%0Ac%0D.pdf", "%2E%2E%2F%2E%2E%2Fetc%2Fpasswd",
-])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "../../etc/passwd",
+        "..\\..\\windows\\system32\\evil.pdf",
+        "/etc/shadow",
+        "x" * 1000 + ".pdf",
+        "\u202egnp.exe",
+        "a%00b%0Ac%0D.pdf",
+        "%2E%2E%2F%2E%2E%2Fetc%2Fpasswd",
+    ],
+)
 def test_a_hostile_file_name_never_becomes_a_path(db: Session, store: FileStore, tmp_path: Path, name: str) -> None:
     raw = mail(files=(("PLACEHOLDER.pdf", "application/pdf", b"%PDF hostile"),))
     # a name the mail library refuses to write (a line break, a NUL) is sent in RFC 2231 form, as an attacker would
@@ -144,8 +164,16 @@ def test_a_hostile_file_name_never_becomes_a_path(db: Session, store: FileStore,
 
 
 def test_files_the_app_does_not_read_are_stored_and_say_so(db: Session, store: FileStore) -> None:
-    put(db, store, mail(files=(("tool.exe", "application/octet-stream", b"MZ"),
-                               ("macro.xlsm", "application/vnd.ms-excel.sheet.macroEnabled.12", b"PK"))))
+    put(
+        db,
+        store,
+        mail(
+            files=(
+                ("tool.exe", "application/octet-stream", b"MZ"),
+                ("macro.xlsm", "application/vnd.ms-excel.sheet.macroEnabled.12", b"PK"),
+            )
+        ),
+    )
     docs = db.scalars(select(SourceDocument).where(SourceDocument.kind != "body")).all()
     assert {d.state for d in docs} == {"not_read"} and all(d.not_read_reason for d in docs)
     assert all(store.read(d.stored_path) for d in docs)
@@ -166,8 +194,16 @@ def test_attachments_past_the_25th_are_stored_and_not_read(db: Session, store: F
     assert [d.state for d in docs].count("stored") == 25 and docs[-1].state == "not_read"
 
 
-@pytest.mark.parametrize("raw", [b"", b"\x00\x01\x02 not mail at all", b"Subject: only\n", b"\xff" * 5000,
-                                 b"Content-Type: multipart/mixed; boundary=zz\n\n--zz\nContent-Type: \x00\n\n--zz--"])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"",
+        b"\x00\x01\x02 not mail at all",
+        b"Subject: only\n",
+        b"\xff" * 5000,
+        b"Content-Type: multipart/mixed; boundary=zz\n\n--zz\nContent-Type: \x00\n\n--zz--",
+    ],
+)
 def test_a_broken_message_is_stored_and_does_not_stop_intake(db: Session, store: FileStore, raw: bytes) -> None:
     outcome = put(db, store, raw)
     assert outcome.result == STORED
@@ -210,7 +246,9 @@ def test_the_store_is_owner_only_and_never_half_written(db: Session, store: File
 
 
 def test_a_failure_while_writing_rows_leaves_nothing_in_the_database_and_the_retry_works(
-    db: Session, store: FileStore, monkeypatch,  # noqa: ANN001
+    db: Session,
+    store: FileStore,
+    monkeypatch,  # noqa: ANN001
 ) -> None:
     raw = mail(files=(("a.pdf", "application/pdf", b"%PDF z"),))
     real = messages.kind_of
@@ -231,8 +269,15 @@ def test_the_store_refuses_a_path_it_did_not_make(store: FileStore) -> None:
 
 def test_no_message_text_reaches_the_logs(db: Session, store: FileStore, caplog) -> None:  # noqa: ANN001
     caplog.set_level(logging.DEBUG)
-    put(db, store, mail(subject="Secret subject 998877", body="Secret body 998877",
-                        files=(("secret-998877.pdf", "application/pdf", b"%PDF 998877"),)))
+    put(
+        db,
+        store,
+        mail(
+            subject="Secret subject 998877",
+            body="Secret body 998877",
+            files=(("secret-998877.pdf", "application/pdf", b"%PDF 998877"),),
+        ),
+    )
     assert "998877" not in caplog.text
 
 
@@ -250,8 +295,11 @@ def test_every_golden_email_is_stored_and_the_originals_are_unchanged(db: Sessio
 
 def test_attachments_in_the_golden_set_come_through(db: Session, store: FileStore) -> None:
     """The golden PDFs, scans and spreadsheets, sent as attachments, are each stored once with the right kind."""
-    kinds = {"document.pdf": ("application/pdf", "pdf"), "document.png": ("image/png", "image"),
-             "document.xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "spreadsheet")}
+    kinds = {
+        "document.pdf": ("application/pdf", "pdf"),
+        "document.png": ("image/png", "image"),
+        "document.xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "spreadsheet"),
+    }
     seen: dict[str, int] = {}
     for name, (content_type, kind) in kinds.items():
         for path in sorted(GOLDEN.glob(f"*/{name}"))[:5]:

@@ -16,7 +16,7 @@ def run_setup(tmp_path: Path, ollama_list: str, answer: str) -> tuple[subprocess
     bin_dir.mkdir()
     pulled = tmp_path / "pulled"
     stubs = {
-        "uname": 'echo Darwin',
+        "uname": "echo Darwin",
         "uv": "exit 0",
         "tesseract": "exit 0",
         "ollama": f'[ "$1" = pull ] && {{ echo "$2" > "{pulled}"; exit 0; }}\ncat <<OUT\n{ollama_list}\nOUT',

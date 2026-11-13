@@ -19,8 +19,18 @@ _NUMBER = {"type": ["number", "null"]}
 
 LINE_FIELDS = ("line_no", "item", "qty", "unit", "unit_price", "promised_date", "arrival_date", "requested_date")
 TOP_FIELDS = (
-    "doc_type", "po_number", "vendor_order_number", "invoice_number", "invoice_date", "carrier",
-    "tracking_numbers", "ship_date", "arrival_date", "lines", "charges", "total",
+    "doc_type",
+    "po_number",
+    "vendor_order_number",
+    "invoice_number",
+    "invoice_date",
+    "carrier",
+    "tracking_numbers",
+    "ship_date",
+    "arrival_date",
+    "lines",
+    "charges",
+    "total",
 )
 
 EXTRACTION_SCHEMA: dict[str, Any] = {

@@ -52,7 +52,9 @@ def upgrade() -> None:
         sa.Column("text_path", sa.String(200), nullable=True),
         sa.Column("pages", sa.Integer(), nullable=True),
         sa.ForeignKeyConstraint(
-            ["message_id"], ["source_message.id"], name="fk_source_document_message_id_source_message",
+            ["message_id"],
+            ["source_message.id"],
+            name="fk_source_document_message_id_source_message",
             ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id", name="pk_source_document"),
@@ -60,13 +62,14 @@ def upgrade() -> None:
             "kind in ('body', 'pdf', 'image', 'spreadsheet', 'word', 'text', 'email', 'other')",
             name="ck_source_document_kind_known",
         ),
-        sa.CheckConstraint(
-            "state in ('stored', 'not_read', 'read', 'failed')", name="ck_source_document_state_known"
-        ),
+        sa.CheckConstraint("state in ('stored', 'not_read', 'read', 'failed')", name="ck_source_document_state_known"),
     )
     op.create_index("ix_source_document_message_id", "source_document", ["message_id"])
     op.create_index(
-        "uq_source_document_attachment_hash", "source_document", ["content_hash"], unique=True,
+        "uq_source_document_attachment_hash",
+        "source_document",
+        ["content_hash"],
+        unique=True,
         sqlite_where=sa.text("kind != 'body'"),
     )
 

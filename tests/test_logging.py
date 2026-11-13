@@ -51,8 +51,11 @@ def test_no_password_or_token_reaches_the_log(env, log_file: Path, caplog) -> No
     caplog.set_level(logging.DEBUG)
     client = new_client(env[0])
     form = client.get("/sign-in")
-    client.post("/sign-in", data={"email": "boss@example.com", "password": "SENTINEL-WRONG-PASSWORD-77",
-                                  "csrf_token": token_in(form.text)}, headers=ORIGIN)
+    client.post(
+        "/sign-in",
+        data={"email": "boss@example.com", "password": "SENTINEL-WRONG-PASSWORD-77", "csrf_token": token_in(form.text)},
+        headers=ORIGIN,
+    )
     assert sign_in(client, "boss@example.com").status_code in (200, 303)
     cookie = client.cookies.get("po_session") or ""
     text = "\n".join(lines(log_file)) + caplog.text

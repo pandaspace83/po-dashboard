@@ -224,6 +224,6 @@ def test_the_po_form_and_filters_use_the_search_box_not_a_long_list(client: Test
     vendor_id = make_vendor(client)
     for path in ("/orders/new", "/orders", "/reports/open-items"):
         page = client.get(path).text
-        assert "data-picker" in page and "<select id=\"vendor" not in page, path
+        assert "data-picker" in page and '<select id="vendor' not in page, path
     shown = client.get(f"/orders?vendor={vendor_id}").text
     assert 'value="Acme Fasteners"' in shown and f'name="vendor" value="{vendor_id}"' in shown

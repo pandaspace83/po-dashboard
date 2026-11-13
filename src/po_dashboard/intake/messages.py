@@ -38,11 +38,18 @@ TOO_MANY_PARTS = "the message has too many parts to be a normal message; it is s
 STORED, DUPLICATE, TOO_OLD = "stored", "duplicate", "too_old"
 
 EXTENSIONS = {
-    "pdf": {"pdf"}, "image": {"png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "heic", "webp"},
-    "spreadsheet": {"xlsx", "xlsm", "csv", "tsv"}, "word": {"docx"}, "text": {"txt"}, "email": {"eml"},
+    "pdf": {"pdf"},
+    "image": {"png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "heic", "webp"},
+    "spreadsheet": {"xlsx", "xlsm", "csv", "tsv"},
+    "word": {"docx"},
+    "text": {"txt"},
+    "email": {"eml"},
 }
 TYPES = {
-    "application/pdf": "pdf", "text/csv": "spreadsheet", "text/plain": "text", "message/rfc822": "email",
+    "application/pdf": "pdf",
+    "text/csv": "spreadsheet",
+    "text/plain": "text",
+    "message/rfc822": "email",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "spreadsheet",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "word",
 }
@@ -154,27 +161,47 @@ def store_message(db: Session, store: FileStore, mailbox: Mailbox, message: RawM
     _, raw_path = store.put(message.raw)
     recipients = ", ".join(v for v in (header(msg, "To"), header(msg, "Cc")) if v)
     row = SourceMessage(
-        mailbox_id=mailbox.id, folder=message.folder, provider_id=message.provider_id[:200],
-        sender=clean(header(msg, "From"), 500), recipients=recipients[:4000] or None, subject=header(msg, "Subject"),
-        received_at=when, message_id_header=clean(header(msg, "Message-ID"), 500), raw_path=raw_path,
-        content_hash=digest, size=len(message.raw),
+        mailbox_id=mailbox.id,
+        folder=message.folder,
+        provider_id=message.provider_id[:200],
+        sender=clean(header(msg, "From"), 500),
+        recipients=recipients[:4000] or None,
+        subject=header(msg, "Subject"),
+        received_at=when,
+        message_id_header=clean(header(msg, "Message-ID"), 500),
+        raw_path=raw_path,
+        content_hash=digest,
+        size=len(message.raw),
     )
     db.add(row)
     db.flush()
     jumbled = too_many_parts(message.raw)
-    db.add(SourceDocument(
-        message_id=row.id, filename="Message body", kind="body", content_type="message/rfc822",
-        stored_path=raw_path, content_hash=digest, size=len(message.raw),
-        state="not_read" if jumbled else "stored", not_read_reason=TOO_MANY_PARTS if jumbled else None,
-    ))
+    db.add(
+        SourceDocument(
+            message_id=row.id,
+            filename="Message body",
+            kind="body",
+            content_type="message/rfc822",
+            stored_path=raw_path,
+            content_hash=digest,
+            size=len(message.raw),
+            state="not_read" if jumbled else "stored",
+            not_read_reason=TOO_MANY_PARTS if jumbled else None,
+        )
+    )
     if jumbled:
         return Outcome(STORED, row.id, 1, 0, 1)
     written, duplicates, unread = 1, 0, 0
     for n, (name, content_type, data) in enumerate(attachments(msg), 1):
         file_digest = store.digest(data)
-        if db.scalar(select(SourceDocument.id).where(
-            SourceDocument.content_hash == file_digest, SourceDocument.kind != "body"
-        )) is not None:
+        if (
+            db.scalar(
+                select(SourceDocument.id).where(
+                    SourceDocument.content_hash == file_digest, SourceDocument.kind != "body"
+                )
+            )
+            is not None
+        ):
             duplicates += 1
             continue
         shown = display_name(name, n)
@@ -190,10 +217,19 @@ def store_message(db: Session, store: FileStore, mailbox: Mailbox, message: RawM
             state, reason = "not_read", "a kind of file the app does not read"
         if state == "not_read":
             unread += 1
-        db.add(SourceDocument(
-            message_id=row.id, filename=shown, kind=kind, content_type=clean(content_type, 200),
-            stored_path=path, content_hash=file_digest, size=len(data), state=state, not_read_reason=reason,
-        ))
+        db.add(
+            SourceDocument(
+                message_id=row.id,
+                filename=shown,
+                kind=kind,
+                content_type=clean(content_type, 200),
+                stored_path=path,
+                content_hash=file_digest,
+                size=len(data),
+                state=state,
+                not_read_reason=reason,
+            )
+        )
         db.flush()
         written += 1
     return Outcome(STORED, row.id, written, duplicates, unread)

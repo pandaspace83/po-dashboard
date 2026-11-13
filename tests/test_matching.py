@@ -48,7 +48,10 @@ World = dict[str, Any]
 
 def answer(**changes: Any) -> dict[str, Any]:
     base: dict[str, Any] = {field: None for field in schema.TOP_FIELDS} | {
-        "doc_type": "order_acknowledgement", "tracking_numbers": [], "charges": [], "lines": [],
+        "doc_type": "order_acknowledgement",
+        "tracking_numbers": [],
+        "charges": [],
+        "lines": [],
     }
     return base | changes
 
@@ -82,8 +85,9 @@ def po_line(db: Session, order: PurchaseOrder, no: int) -> POLine:
     return db.scalars(select(POLine).where(POLine.po_id == order.id, POLine.line_no == no)).one()
 
 
-def message(db: Session, sender: str = "Dana <dana@acme.test>", folder: str = INBOX, recipients: str = OWN) -> tuple[
-    SourceMessage, SourceDocument]:
+def message(
+    db: Session, sender: str = "Dana <dana@acme.test>", folder: str = INBOX, recipients: str = OWN
+) -> tuple[SourceMessage, SourceDocument]:
     n = next(_ids)
     box = db.scalars(select(Mailbox)).one()
     msg = SourceMessage(
@@ -430,4 +434,3 @@ def test_a_bug_in_matching_fails_the_document_once_with_fixed_words(
     (row,) = rows(db)
     assert row.state == "failed" and row.last_error == "could not be matched (KeyError)"
     assert "secret" not in (row.last_error or "")
-
