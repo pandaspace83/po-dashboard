@@ -462,11 +462,17 @@
   "question": "Draft a note about PO-1012",
   "expect": {
    "kinds": [
-    "insufficient"
+    "answer"
    ],
    "includes": [
-    "quantity the vendor confirmed"
+    "Quantity differs: ask them to confirm (PO-1012 line 1, Northwind Metals)",
+    "states 10 KG. We ordered 12.5 KG.",
+    "Not filled in: no contact on file"
    ],
+   "excludes": [
+    "cannot read yet"
+   ],
+   "draft_to": null,
    "calls": 0
   }
  },
@@ -1743,6 +1749,56 @@
     "Acme Fasteners has 3 open lines.",
     "Name the PO",
     "Searching the text of emails is not available yet"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q105",
+  "category": "draft",
+  "question": "Draft a note to Fabrikam Electric about the invoice on PO-1020",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "Invoice differs: ask them to check it (PO-1020 invoice FE-5512, Fabrikam Electric)",
+    "Hello Dana,",
+    "line 1, Relay 24V: invoiced at 13.50, the PO price is 12.00.",
+    "Other lines also need a message: PO-1020 line 1"
+   ],
+   "draft_to": "service@fabrikam.example.com",
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q106",
+  "category": "draft",
+  "question": "Write a note to the vendor about PO-1020",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "new delivery date needed",
+    "Hello Dana,",
+    "Other lines also need a message: PO-1020 invoice FE-5512"
+   ],
+   "draft_to": "service@fabrikam.example.com",
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q107",
+  "category": "draft",
+  "question": "Draft a note about the invoice for PO-1005",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "No invoice on record differs from its PO here",
+    "new delivery date needed"
    ],
    "calls": 0
   }

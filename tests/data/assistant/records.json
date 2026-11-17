@@ -46,7 +46,7 @@
         {
           "line_no": 1, "item": "Steel plate 5mm", "unit": "KG",
           "ordered": "12.5", "open_qty": "12.5", "status": "Acknowledged",
-          "promised_history": ["2026-11-25"], "needs_update": true
+          "promised_history": ["2026-11-25"], "needs_update": true, "confirmed": "10"
         }
       ]
     },
@@ -75,6 +75,11 @@
           "unit": "EA", "ordered": "40", "open_qty": "40", "status": "Acknowledged",
           "promised_history": ["2026-11-11"], "days_late": 2
         }
+      ],
+      "vendor_contact_name": "Dana",
+      "invoice_differences": [
+        {"invoice": "FE-5512", "line_no": 1, "item": "Relay 24V", "unit": "EA", "kind": "price", "invoiced": "13.50",
+         "on_po": "12.00"}
       ]
     }
   ],

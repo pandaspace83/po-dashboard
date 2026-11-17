@@ -217,12 +217,15 @@ def test_a_draft_with_no_contact_on_record_says_so_and_never_takes_an_address_fr
     assert "Not filled in: no contact on file" in part.text and "(no contact on file)" in part.text
 
 
-def test_a_draft_for_a_line_that_needs_nothing_or_whose_quantity_is_unknown_is_insufficient(fixtures: Fixtures) -> None:
+def test_a_draft_for_a_line_that_needs_nothing_is_insufficient_and_a_quantity_draft_uses_the_confirmed_quantity(
+    fixtures: Fixtures,
+) -> None:
     closed = ask(fixtures, "Draft a note about PO-1015").parts[0]
     assert closed.kind is AnswerKind.INSUFFICIENT and closed.draft is None
     assert "has no line that needs the vendor" in closed.text
-    quantity = ask(fixtures, "Draft a note about PO-1012").parts[0]
-    assert quantity.kind is AnswerKind.INSUFFICIENT and "quantity the vendor confirmed" in quantity.text
+    quantity = ask(fixtures, "Draft a note about PO-1012").parts[0]  # PD-9.11: the confirmed quantity is on record
+    assert quantity.kind is AnswerKind.ANSWER and quantity.draft is not None
+    assert "states 10 KG. We ordered 12.5 KG." in quantity.draft.body and quantity.draft.to is None
     missing = ask(fixtures, "Draft a note about PO-9999").parts[0]
     assert missing.kind is AnswerKind.INSUFFICIENT and "PO-9999 is not in the records" in missing.text
 

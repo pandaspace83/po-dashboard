@@ -68,6 +68,8 @@ class LineRow(_Row):
     def _consistent(self) -> Self:
         if self.done and (self.open_qty != 0 or self.days_late or self.no_ack or self.needs_update):
             raise ValueError("a closed or cancelled line has nothing open and no flag")
+        if self.needs_update and (self.confirmed is None or self.confirmed == self.ordered):
+            raise ValueError("the original PO needs updating only when the vendor confirmed a different quantity")
         if self.days_late and self.expected is None:
             raise ValueError("a line is late only against a date")
         return self
@@ -141,6 +143,24 @@ class EntryRow(_Row):
         return self
 
 
+class InvoiceDifferenceRow(_Row):
+    """How a vendor's invoice differs from the PO (`ledger/drafts.invoice_differences`, the PO page's own checks)."""
+
+    invoice: str
+    line_no: int = Field(ge=1)
+    item: str
+    unit: str
+    kind: Literal["price", "quantity"]
+    invoiced: Decimal
+    on_po: Decimal
+
+    @model_validator(mode="after")
+    def _differs(self) -> Self:
+        if self.invoiced <= self.on_po:
+            raise ValueError("an invoice difference is a price above the PO's, or more invoiced than ordered")
+        return self
+
+
 class PoStatus(_Row):
     po_number: str
     vendor: str
@@ -149,6 +169,14 @@ class PoStatus(_Row):
     date_sent: date | None = None
     lines: tuple[LineRow, ...] = Field(min_length=1)
     entries: tuple[EntryRow, ...] = ()  # oldest first
+    invoice_differences: tuple[InvoiceDifferenceRow, ...] = ()
+
+    @model_validator(mode="after")
+    def _differences_on_its_lines(self) -> Self:
+        numbers = {line.line_no for line in self.lines}
+        if any(d.line_no not in numbers for d in self.invoice_differences):
+            raise ValueError("an invoice difference is on one of the PO's lines")
+        return self
 
     @property
     def status(self) -> Literal["Open", "Closed"]:

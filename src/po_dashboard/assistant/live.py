@@ -25,6 +25,7 @@ from po_dashboard.assistant.backend import (
     EntryRow,
     ExceptionLevel,
     ExceptionRow,
+    InvoiceDifferenceRow,
     LineRow,
     Names,
     OpenItemRow,
@@ -49,6 +50,7 @@ from po_dashboard.db.ledger import (
 )
 from po_dashboard.db.mail import SourceDocument, SourceMessage
 from po_dashboard.ledger import performance, reports, thresholds
+from po_dashboard.ledger.drafts import invoice_differences
 from po_dashboard.ledger.expected import line_expectations
 from po_dashboard.ledger.status import line_states
 from po_dashboard.quickbooks.reconciliation import views
@@ -136,9 +138,14 @@ class LiveBackend:
                 ))  # fmt: skip
             if not lines:
                 return None  # a PO with no lines yet has nothing to say; the page shows it as empty
+            differences = tuple(
+                InvoiceDifferenceRow(invoice=d.invoice, line_no=d.line_no, item=d.item, unit=d.unit,
+                                     kind=d.kind, invoiced=d.invoiced, on_po=d.on_po)  # type: ignore[arg-type]
+                for d in invoice_differences(db, po.id)
+            )  # fmt: skip
             return PoStatus(po_number=po.po_number, vendor=vendor.name, vendor_contact=vendor.contact_email,
                             vendor_contact_name=vendor.contact_name, date_sent=po.date_sent, lines=tuple(lines),
-                            entries=tuple(_entries(db, po.id)))  # fmt: skip
+                            entries=tuple(_entries(db, po.id)), invoice_differences=differences)  # fmt: skip
 
     def open_items(self, show: Show = "all", vendor: str | None = None) -> list[OpenItemRow]:
         today = self._today()

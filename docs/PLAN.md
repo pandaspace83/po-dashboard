@@ -541,8 +541,12 @@ overnight (owner, 2026-11-16). No text search. Design: DEC-77.**
   more, but the app files an order as revision 0, so the live adapter would have failed on every original order.
   Noted for the owner: a line shipped in full but not yet invoiced stays late under DEC-75 (8), so its drafted note
   says the goods have not arrived.
-- [ ] PD-9.11 Drafts on live records: the PD-5.3 templates with the confirmed quantity (so quantity queries work), and
+- [x] PD-9.11 Drafts on live records: the PD-5.3 templates with the confirmed quantity (so quantity queries work), and
   a new fixed template for a vendor invoice difference (OPEN-29 (a)).
+  **Done 2026-11-16 (TC-AS-14).** Each line carries the vendor's confirmed quantity and the PO its contact's name, so
+  the quantity query is drafted and the greeting is "Hello Sam,". `ledger/drafts.invoice_differences` (the PO page's
+  two invoice checks, tested to agree with `line_warnings`) and `invoice_drafts`, one per invoice that differs. A
+  draft naming an invoice gets that template first (Q105 to Q107; Q030 now drafts the quantity query; 107 of 107).
 - [ ] PD-9.12 The `/assistant` page (§17.8): behind the sign-in gate, a form post with the security token, HTMX, sources
   and email links as links, one audit row per question (OPEN-30); Chrome evidence (`@case`) and an accessibility check.
 - [ ] PD-9.13 Security review on Opus before the page is used: planted instructions through accepted records, roles,

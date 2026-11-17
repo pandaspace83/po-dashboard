@@ -14,13 +14,13 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from po_dashboard.db.ledger import POLine, PromisedDateHistory, PurchaseOrder, Vendor
+from po_dashboard.db.ledger import Invoice, InvoiceLine, POLine, PromisedDateHistory, PurchaseOrder, Vendor
 from po_dashboard.display import day
 from po_dashboard.ledger.reports import OpenItem, open_items
 from po_dashboard.ledger.status import line_states
 
 NO_CONTACT = "no contact on file: add one on the Vendors page"
-KINDS = ("late", "no_ack", "slipped", "quantity")
+KINDS = ("late", "no_ack", "slipped", "quantity", "invoice")
 
 
 @dataclass(frozen=True)
@@ -50,6 +50,12 @@ def _one_line(value: str) -> str:
 
 def _qty(value: Decimal) -> str:
     return format(value.normalize(), "f")
+
+
+def _money(value: Decimal) -> str:
+    """A price as a person writes it: two decimals, or more only when the cent is not enough."""
+    cents = value.quantize(Decimal("0.01"))
+    return f"{cents:f}" if cents == value else f"{value.normalize():f}"
 
 
 def _line(item: OpenItem) -> str:
@@ -100,6 +106,75 @@ def drafts_for(item: OpenItem, facts: DraftFacts) -> list[Draft]:
         Draft(kind, title, to, bool(facts.contact_email), subject, _wrap(item, facts, lines))
         for kind, title, subject, lines in found
     ]
+
+
+@dataclass(frozen=True)
+class InvoiceDifference:
+    """One way a vendor's invoice differs from the PO, by the two invoice checks the PO page shows next to the line
+    (`ledger/events.line_warnings`): a price above the PO price, or more invoiced than ordered."""
+
+    invoice: str
+    line_no: int
+    item: str
+    unit: str
+    kind: str  # "price" or "quantity"
+    invoiced: Decimal  # the invoice's price, or the quantity invoiced on the line in all
+    on_po: Decimal  # the PO's price, or the quantity ordered
+
+
+def invoice_differences(db: Session, po_id: int) -> list[InvoiceDifference]:
+    """The PO's invoice differences, by line. A quantity over the order is put on the invoice that took it over."""
+    lines = {line.id: line for line in db.scalars(select(POLine).where(POLine.po_id == po_id))}
+    found: list[InvoiceDifference] = []
+    billed: dict[int, Decimal] = {}
+    over: dict[int, str] = {}  # line id -> the invoice that took it over the ordered quantity
+    rows = db.execute(
+        select(InvoiceLine.po_line_id, InvoiceLine.qty, InvoiceLine.price, Invoice.invoice_number)
+        .join(Invoice, Invoice.id == InvoiceLine.invoice_id)
+        .where(Invoice.po_id == po_id)
+        .order_by(Invoice.accepted_at, Invoice.id, InvoiceLine.id)
+    )
+    for line_id, qty, price, number in rows:
+        line = lines[line_id]
+        if price > line.unit_price:
+            found.append(InvoiceDifference(number, line.line_no, line.item, line.unit, "price", price, line.unit_price))
+        billed[line_id] = billed.get(line_id, Decimal(0)) + qty
+        if billed[line_id] > line.ordered_qty:
+            over.setdefault(line_id, number)
+    for line_id, number in over.items():
+        line = lines[line_id]
+        found.append(InvoiceDifference(number, line.line_no, line.item, line.unit, "quantity", billed[line_id],
+                                       line.ordered_qty))  # fmt: skip
+    return sorted(found, key=lambda d: (d.invoice.lower(), d.line_no, d.kind))
+
+
+def invoice_drafts(po_number: str, differences: list[InvoiceDifference], facts: DraftFacts) -> list[Draft]:
+    """One draft for each invoice that differs from the PO, asking the vendor to check it (OPEN-29 (a), DEC-77 (6))."""
+    po = _one_line(po_number)
+    by_invoice: dict[str, list[InvoiceDifference]] = {}
+    for difference in differences:
+        by_invoice.setdefault(difference.invoice, []).append(difference)
+    made = []
+    for number, found in by_invoice.items():
+        invoice = _one_line(number)
+        said = []
+        for d in found:
+            unit, item = _one_line(d.unit), _one_line(d.item)
+            if d.kind == "price":
+                said.append(f"- line {d.line_no}, {item}: invoiced at {_money(d.invoiced)}, the PO price is "
+                            f"{_money(d.on_po)}.")  # fmt: skip
+            else:
+                said.append(f"- line {d.line_no}, {item}: invoiced {_qty(d.invoiced)} {unit}, we ordered "
+                            f"{_qty(d.on_po)} {unit}.")  # fmt: skip
+        hello = f"Hello {_one_line(facts.contact_name)}," if facts.contact_name else "Hello,"
+        body = "\n".join([
+            hello, "", f"Your invoice {invoice} for our purchase order {po} differs from the order:", *said, "",
+            "Could you check it and send a corrected invoice, or tell us why it differs?", "", "Thank you,", "",
+        ])  # fmt: skip
+        subject = f"PO {po}: invoice {invoice} differs from the order"
+        made.append(Draft("invoice", "Invoice differs: ask them to check it", facts.contact_email or NO_CONTACT,
+                          bool(facts.contact_email), subject, body))  # fmt: skip
+    return made
 
 
 def facts_for(db: Session, po_id: int, line_no: int) -> DraftFacts | None:

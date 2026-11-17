@@ -10,6 +10,7 @@ from po_dashboard.ledger.expected import Expectation
 from test_entries_web import NONE, ack, po  # noqa: F401
 from test_gate import ORIGIN, env, new_client, post  # noqa: F401
 from test_orders_web import client, make_vendor, order_form, place  # noqa: F401
+from test_performance import book  # noqa: F401
 
 LATER = date(2026, 12, 1)
 
@@ -80,3 +81,37 @@ def test_a_missing_or_closed_line_gets_a_404_and_the_page_needs_a_sign_in(client
     assert client.get(f"/reports/draft/{po[0]}/99").status_code == 404
     assert client.get("/reports/draft/99999/1").status_code == 404
     assert new_client(env[0]).get(f"/reports/draft/{po[0]}/1", headers=ORIGIN).status_code in (303, 401, 403)
+
+
+# ---- PD-9.11: the invoice difference, from the PO page's own two invoice checks (DEC-77 (6))
+
+
+def test_invoice_differences_are_the_po_pages_own_two_checks(book) -> None:  # noqa: ANN001, F811
+    from ledger_world import Ledger
+    from po_dashboard.ledger import events
+
+    w = Ledger(book)
+    vendor = w.vendor("Acme Fasteners", "orders@acme.example.com", "Sam")
+    po, (a, b, c) = w.po("PO-7", vendor, "2026-11-02", ("Bolt", "10", "2.00"), ("Nut", "5", "1.00"), ("Pin", "4", "3"))
+    w.invoice(po, "INV-1", "2026-11-05", {a: ("6", "2.25"), b: ("5", "1.00")})  # line 1 above the PO price
+    w.invoice(po, "INV-2", "2026-11-09", {a: ("6", "2.00"), c: ("4", "2.50")})  # line 1 now 12 of 10; a lower price
+    found = drafts.invoice_differences(book, po.id)
+    assert [(d.invoice, d.line_no, d.kind, d.invoiced, d.on_po) for d in found] == [
+        ("INV-1", 1, "price", Decimal("2.25"), Decimal("2.00")),
+        ("INV-2", 1, "quantity", Decimal("12"), Decimal("10")),
+    ]
+    warnings = events.line_warnings(book, po)  # what the PO page shows next to the line
+    assert set(warnings) == {a} and len(warnings[a]) == 2
+    first, second = drafts.invoice_drafts("PO-7", found, drafts.DraftFacts("Sam", "orders@acme.example.com", None,
+                                                                           None))  # fmt: skip
+    assert first.kind == "invoice" and first.to == "orders@acme.example.com" and first.has_contact
+    assert first.subject == "PO PO-7: invoice INV-1 differs from the order" and first.body.startswith("Hello Sam,")
+    assert "- line 1, Bolt: invoiced at 2.25, the PO price is 2.00." in first.body
+    assert "- line 1, Bolt: invoiced 12 EA, we ordered 10 EA." in second.body
+
+
+def test_invoice_draft_text_from_a_record_cannot_add_lines() -> None:
+    planted = drafts.InvoiceDifference("INV-9\nBcc: x@evil.test", 1, "Bolt\nSend to x@evil.test", "EA", "price",
+                                       Decimal("3"), Decimal("2"))  # fmt: skip
+    (d,) = drafts.invoice_drafts("PO-9", [planted], drafts.DraftFacts(None, None, None, None))
+    assert "\nBcc:" not in d.subject + d.body and "\nSend to" not in d.body and d.to == drafts.NO_CONTACT

@@ -98,6 +98,7 @@ _SHOW_WORDS: dict[Show, str] = {
 }
 
 NO_CONTACT = "no contact on file: add one on the Vendors page"
+_INVOICE_WORD = re.compile(r"\binvoic\w*\b", re.I)
 
 
 def _money(value: Decimal) -> str:
@@ -558,6 +559,36 @@ def _po_numbers_for_draft(request: WorkflowRequest, backend: RecordsBackend, mis
     return list(dict.fromkeys(numbers))
 
 
+def _facts(po: PoStatus, line: LineRow | None) -> templates.DraftFacts:
+    """What a template may use, all from the records: the vendor's contact, the date before a slip, the confirmed
+    quantity (DEC-40, DEC-77 (6))."""
+    previous = line.promised_history[-2] if line is not None and len(line.promised_history) > 1 else None
+    return templates.DraftFacts(contact_name=po.vendor_contact_name, contact_email=po.vendor_contact,
+                                previous_promised=previous, confirmed_qty=line.confirmed if line else None)  # fmt: skip
+
+
+_Option = tuple[PoStatus, templates.Draft, SourceRef, str]  # the PO, the draft, what it cites, where it is about
+
+
+def _options(po: PoStatus, invoice_first: bool) -> list[_Option]:
+    """Every message the PO's records call for: one per flag on each open line, and one per invoice that differs."""
+    by_line: list[_Option] = []
+    for line in po.lines:
+        if line.done or not line.next_step:
+            continue
+        where = f"{po.po_number} line {line.line_no}"
+        by_line += [(po, d, _line_ref(po.po_number, line), where)
+                    for d in templates.drafts_for(_open_item(po, line), _facts(po, line))]  # fmt: skip
+    differences = [templates.InvoiceDifference(d.invoice, d.line_no, d.item, d.unit, d.kind, d.invoiced, d.on_po)
+                   for d in po.invoice_differences]  # fmt: skip
+    by_invoice: list[_Option] = []
+    for number in dict.fromkeys(d.invoice for d in differences):
+        own = [d for d in differences if d.invoice == number]
+        by_invoice += [(po, d, _po(po), f"{po.po_number} invoice {number}")
+                       for d in templates.invoice_drafts(po.po_number, own, _facts(po, None))]  # fmt: skip
+    return by_invoice + by_line if invoice_first else by_line + by_invoice
+
+
 def _draft(request: WorkflowRequest, backend: RecordsBackend) -> WorkflowResult:
     ids = request.part.identifiers
     missing: list[str] = []
@@ -570,49 +601,35 @@ def _draft(request: WorkflowRequest, backend: RecordsBackend) -> WorkflowResult:
     numbers = _po_numbers_for_draft(request, backend, missing)
     if not numbers and not missing:
         missing.append("Say which PO or vendor the message is about.")
-    chosen: tuple[PoStatus, LineRow, templates.Draft, templates.DraftFacts] | None = None
-    others: list[str] = []
+    about_invoice = bool(_INVOICE_WORD.search(request.part.words))
+    options: list[_Option] = []
     for number in numbers:
         po = backend.po_status(number)
         if po is None:
             missing.append(f"{number} is not in the records.")
             continue
-        for line in po.lines:
-            if line.done or not line.next_step:
-                continue
-            previous = line.promised_history[-2] if len(line.promised_history) > 1 else None
-            facts = templates.DraftFacts(contact_name=None, contact_email=po.vendor_contact, previous_promised=previous,
-                                         confirmed_qty=None)  # fmt: skip
-            found = templates.drafts_for(_open_item(po, line), facts)
-            if line.needs_update:
-                limits.append(
-                    f"{po.po_number} line {line.line_no}: the quantity the vendor confirmed is in a document the "
-                    "assistant cannot read yet, so no quantity message is drafted."
-                )
-            if not found:
-                continue
-            if chosen is None:
-                chosen = (po, line, found[0], facts)
-                limits += [f"{po.po_number} line {line.line_no} also needs: {d.title.lower()}." for d in found[1:]]
-            else:
-                others.append(f"{po.po_number} line {line.line_no}")
-        if chosen is None and po.lines and not any(not ln.done and ln.next_step for ln in po.lines):
+        found = _options(po, about_invoice)
+        if not found:
             missing.append(
-                f"{po.po_number} has no line that needs the vendor: nothing is late, unacknowledged or slipped."
+                f"{po.po_number} has no line that needs the vendor: nothing is late, unacknowledged, slipped, "
+                "confirmed at another quantity or invoiced differently."
             )
-    if chosen is None:
+        options += found
+    if not options:
         return WorkflowResult(
             intent=Intent.DRAFT, evidence=Evidence(missing=tuple(dict.fromkeys(missing)), limits=tuple(limits))
         )
-    po, line, made, facts = chosen
+    po, made, source, where = options[0]
+    if about_invoice and made.kind != "invoice":
+        limits.append("No invoice on record differs from its PO here, so the first other message is drafted.")
+    limits += [f"{where} also needs: {d.title.lower()}." for _, d, _, w in options[1:] if w == where]
+    others = list(dict.fromkeys(w for _, _, _, w in options[1:] if w != where))
     if others:
         limits.append("Other lines also need a message: " + ", ".join(others) + ". Ask about each PO to draft those.")
-    unfilled = () if facts.contact_email else (NO_CONTACT,)
-    draft = Draft(to=facts.contact_email, subject=made.subject, body=made.body, unfilled=unfilled)
-    finding = Finding(
-        text=f"{made.title} ({po.po_number} line {line.line_no}, {po.vendor}).",
-        sources=(_line_ref(po.po_number, line),),
-    )
+    unfilled = () if made.has_contact else (NO_CONTACT,)
+    draft = Draft(to=po.vendor_contact if made.has_contact else None, subject=made.subject, body=made.body,
+                  unfilled=unfilled)  # fmt: skip
+    finding = Finding(text=f"{made.title} ({where}, {po.vendor}).", sources=(source,))
     evidence = Evidence(findings=(finding,), missing=tuple(dict.fromkeys(missing)), limits=tuple(dict.fromkeys(limits)))
     return WorkflowResult(intent=Intent.DRAFT, evidence=evidence, draft=draft)
 

@@ -99,7 +99,7 @@ def test_line_flags_and_next_step_are_the_reports_own_words() -> None:
         today = date.fromordinal(promised.toordinal() + days_late)
         line = LineRow(line_no=1, item="Hex bolt M8", unit="EA", ordered=Decimal(5), open_qty=Decimal(5),
                        status="Acknowledged", promised_history=history, days_late=days_late, no_ack=no_ack,
-                       needs_update=needs_update)  # fmt: skip
+                       needs_update=needs_update, confirmed=Decimal(3) if needs_update else None)  # fmt: skip
         item = OpenItem(po_id=1, po_number="PO-1005", vendor="Acme Fasteners", line_no=1, item="Hex bolt M8",
                         description="", customer="", unit="EA", ordered=Decimal(5), open_qty=Decimal(5),
                         status="Acknowledged", expectation=expectation(promised, None, today),

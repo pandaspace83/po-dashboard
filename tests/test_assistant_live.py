@@ -206,6 +206,10 @@ def test_the_assistant_answers_from_live_records_with_email_links_and_no_model_c
     assert "No acknowledgement, to do since" in bot.ask("List the follow-ups").text
     draft = bot.ask("Draft a note to Acme Fasteners.", Role.BUYER)
     assert draft.parts[0].draft is not None and draft.parts[0].draft.to == "orders@acme.example.com"
+    assert "Hello Sam," in draft.parts[0].draft.body  # the contact's name on the vendor record (PD-9.11)
+    quantity = bot.ask("Draft a note about PO-2").parts[0]  # line 1 confirmed at 6 of 10: a quantity query too
+    assert quantity.draft is not None
+    assert "PO-2 line 1 also needs: quantity differs: ask them to confirm" in quantity.text
 
 
 def test_a_live_run_makes_no_network_connection(world: Any, monkeypatch: pytest.MonkeyPatch) -> None:
