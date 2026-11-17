@@ -42,7 +42,7 @@ and status: [docs/PLAN.md](docs/PLAN.md). Audit: [docs/AUDIT.md](docs/AUDIT.md).
 - Set up: `scripts/setup.sh` (asks before the 9 GB model pull; installs the pre-commit guard)
 - Run: `uv run po-dashboard serve` (http://127.0.0.1:8000)
 - Check: `uv run ruff check . && uv run mypy && uv run pytest`
-- Chrome evidence: `uv run --with playwright==1.64.1 python scripts/browser_evidence.py` (about 6 minutes; then
+- Chrome evidence: `uv run --with playwright==1.64.1 --with axe-playwright-python==0.1.8 python scripts/browser_evidence.py` (about 6 minutes; then
   `uv run python scripts/test_record.py`, and `--workbook` for a test cycle)
 
 ## Things learned the hard way

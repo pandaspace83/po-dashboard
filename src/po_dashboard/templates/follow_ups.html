@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_table.html" import pager with context %}
+{% block title %}Follow-ups · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Follow-ups</h1><span class="muted">Lines that need a call or an email to the vendor. The app sends nothing.</span></div>
+{% if error %}<p class="error" role="alert">{{ icon("alert") }}<span>{{ error }}</span></p>{% endif %}
+<nav class="tabs" aria-label="Follow-up views">
+  {% for key, label in tabs.items() %}<a class="button{{ ' primary' if view == key }}" href="/follow-ups?view={{ key }}" {% if view == key %}aria-current="page"{% endif %}>{{ label }} <span class="pill">{{ counts[key] }}</span></a> {% endfor %}
+</nav>
+<div id="results">
+{% if rows %}
+<div class="table-wrap table-scroll"><table>
+  <thead><tr><th scope="col">Alert</th><th scope="col">PO</th><th scope="col">Vendor</th><th scope="col">Line</th><th scope="col">Raised</th><th scope="col">What to do</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  {% set a = r.alert %}
+  <tr>
+    <td><span class="pill bad">{{ icon("alert") }}{{ r.title }}</span><br><span class="muted">{{ a.basis }}</span></td>
+    <td class="nowrap"><a href="/orders/{{ a.po_id }}">{{ r.po_number }}</a></td>
+    <td>{{ r.vendor }}</td>
+    <td>{% if r.line_no %}{{ r.line_no }} · {{ r.item }}{% else %}<span class="muted">whole PO</span>{% endif %}</td>
+    <td>{{ a.first_seen|day }}{% if a.state in ('contacted', 'snoozed') %}<br><span class="muted">{{ a.state }}, back {{ a.quiet_until|day }}</span>{% endif %}{% if a.note %}<br><span class="muted">“{{ a.note }}”</span>{% endif %}</td>
+    <td>
+      <div class="actions">
+      {% if a.state in ('open', 'contacted', 'snoozed') %}
+      <form method="post" action="/follow-ups/{{ a.id }}/contacted" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ a.version }}"><input type="hidden" name="view" value="{{ view }}">
+        <input name="note" aria-label="Note for {{ r.po_number }}" placeholder="Note: who and what" maxlength="500" required>
+        <button class="small" type="submit" title="Quiet for {{ quiet_days }} business days">{{ icon("check") }}Contacted</button>
+      </form>
+      <form method="post" action="/follow-ups/{{ a.id }}/snooze" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ a.version }}"><input type="hidden" name="view" value="{{ view }}">
+        <input name="until" type="date" aria-label="Snooze {{ r.po_number }} until" min="{{ today.isoformat() }}" required>
+        <button class="small" type="submit">{{ icon("clock") }}Snooze</button>
+      </form>
+      {% endif %}
+      {% if a.state != 'dismissed' %}
+      <form method="post" action="/follow-ups/{{ a.id }}/dismiss" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ a.version }}"><input type="hidden" name="view" value="{{ view }}">
+        <button class="small" type="submit" title="Stays dismissed until the line changes">{{ icon("ban") }}Dismiss</button>
+      </form>
+      {% endif %}
+      {% if a.state != 'open' %}
+      <form method="post" action="/follow-ups/{{ a.id }}/reopen" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ a.version }}"><input type="hidden" name="view" value="{{ view }}">
+        <button class="small" type="submit">{{ icon("refresh") }}Reopen</button>
+      </form>
+      {% endif %}
+      {% if r.draft_line %}<a class="button small" href="/reports/draft/{{ a.po_id }}/{{ r.draft_line }}">Draft message</a>{% endif %}
+      </div>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{{ pager(page, "alert") }}
+{% else %}
+<div class="card empty">{{ icon("check-circle") }}<p><strong>{{ "All clear." if view == "open" else "Nothing here." }}</strong></p><p>{{ "No vendor follow-ups are waiting." if view == "open" else "No alerts in this view." }}</p></div>
+{% endif %}
+</div>
+{% endblock %}

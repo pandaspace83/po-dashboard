@@ -1,7 +1,8 @@
 """The dashboard counts and the open-items report (REQ-DB-01, REQ-DB-03, DEC-42).
 
 Every figure is computed from accepted facts, so the dashboard and the report can never disagree: the dashboard counts
-are the lengths of the same lists the report shows. Nothing here changes data.
+are the lengths of the same lists the report shows. The alert rules (`rules/alerts.py`) read the same list, so an alert
+and the page cannot disagree either (DEC-75 (1)). Nothing here changes data.
 """
 
 from __future__ import annotations
@@ -29,10 +30,10 @@ from po_dashboard.db.ledger import (
     Vendor,
 )
 from po_dashboard.display import day, moment
+from po_dashboard.ledger import thresholds
 from po_dashboard.ledger.expected import Expectation, line_expectations
-from po_dashboard.ledger.status import LineState, LineStatus, line_states
+from po_dashboard.ledger.status import ZERO, LineState, LineStatus, line_states
 
-NO_ACK_BUSINESS_DAYS = 2  # DEC-22: a sent PO with no acknowledgement for more than this is flagged
 SHOWS = {
     "all": "All open lines",
     "attention": "Needs attention (any of the below)",
@@ -78,6 +79,12 @@ class OpenItem:
     no_ack: bool
     needs_update: bool
     last_activity: datetime | None
+    # For the alert rules (DEC-75 (8)); kept off the page's flags because no draft exists for them.
+    line_id: int = 0
+    date_sent: date | None = None
+    confirmed: Decimal | None = None  # the latest quantity the vendor stated
+    no_date: bool = False  # acknowledged, but no promised date and no shipment estimate
+    due_soon: bool = False  # nothing shipped, not late, and the promised date is within the due-soon days
 
     @property
     def flags(self) -> list[str]:
@@ -152,10 +159,17 @@ def _last_activity(db: Session) -> dict[int, datetime]:
     return latest
 
 
-def open_items(db: Session, today: date, show: str = "all", vendor_id: int | None = None) -> list[OpenItem]:
+def open_items(
+    db: Session,
+    today: date,
+    show: str = "all",
+    vendor_id: int | None = None,
+    chosen: thresholds.Thresholds | None = None,
+) -> list[OpenItem]:
     """Every open line, oldest PO first, optionally narrowed to one kind of trouble or one vendor."""
+    chosen = thresholds.load(db) if chosen is None else chosen
     states: dict[int, LineState] = line_states(db)
-    expectations = line_expectations(db, today, states=states)
+    expectations = line_expectations(db, today, states=states, chosen=chosen)
     slipped = _slipped_lines(db)
     activity = _last_activity(db)
     # Plain columns, not whole objects: the report reads thousands of lines and needs only these (DEC-45 item 14).
@@ -181,8 +195,10 @@ def open_items(db: Session, today: date, show: str = "all", vendor_id: int | Non
         waiting = (
             state.status is LineStatus.SENT
             and date_sent is not None
-            and business_days_since(date_sent, today) > NO_ACK_BUSINESS_DAYS
+            and business_days_since(date_sent, today) > chosen.no_ack_business_days
         )
+        expected = expectations[line_id]
+        nothing_moved = state.facts.shipped == ZERO and state.facts.invoiced == ZERO
         item = OpenItem(
             po_id=po_id,
             po_number=po_number,
@@ -195,11 +211,22 @@ def open_items(db: Session, today: date, show: str = "all", vendor_id: int | Non
             ordered=ordered,
             open_qty=state.open_qty,
             status=state.status.value,
-            expectation=expectations[line_id],
+            expectation=expected,
             slipped=line_id in slipped,
             no_ack=waiting,
             needs_update=state.po_needs_update,
             last_activity=activity.get(line_id),
+            line_id=line_id,
+            date_sent=date_sent,
+            confirmed=state.facts.confirmed,
+            no_date=state.facts.acknowledged and expected.promised is None and expected.eta is None,
+            due_soon=(
+                nothing_moved
+                and not expected.late
+                and expected.source == "promised"
+                and expected.promised is not None
+                and (expected.promised - today).days <= chosen.due_soon_days
+            ),
         )
         keep = {
             "all": True,

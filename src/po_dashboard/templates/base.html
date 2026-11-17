@@ -30,13 +30,16 @@
   <a class="navlink" href="/review" {% if request.url.path.startswith('/review') %}aria-current="page"{% endif %}>{{ icon("mail") }}Review</a>
   <a class="navlink" href="/vendors" {% if request.url.path.startswith('/vendors') %}aria-current="page"{% endif %}>{{ icon("truck") }}Vendors</a>
   <a class="navlink" href="/customer-orders" {% if request.url.path.startswith('/customer-orders') or request.url.path.startswith('/customers') %}aria-current="page"{% endif %}title="Customer orders">{{ icon("users") }}Customers</a>
-  {% if me.role == 'admin' %}<a class="navlink" href="/admin/audit" {% if request.url.path.startswith('/admin/audit') %}aria-current="page"{% endif %}>{{ icon("clipboard") }}Audit</a>
-  <a class="navlink" href="/mailboxes" {% if request.url.path.startswith('/mailboxes') %}aria-current="page"{% endif %}>{{ icon("mail") }}Mailboxes</a>
+  <a class="navlink" href="/follow-ups" {% if request.url.path.startswith('/follow-ups') %}aria-current="page"{% endif %}>{{ icon("bell") }}Follow-ups</a>
+  {% if me.role == 'admin' %}<a class="navlink" href="/mailboxes" {% if request.url.path.startswith('/mailboxes') %}aria-current="page"{% endif %}>{{ icon("mail") }}Mailboxes</a>
   <a class="navlink" href="/admin/users" {% if request.url.path.startswith('/admin/users') %}aria-current="page"{% endif %}>{{ icon("users") }}People</a>{% endif %}
   <span class="spacer"></span>
   <details class="account">
     <summary class="navlink" title="Signed in as {{ me.email }}" {% if request.url.path == '/change-password' %}aria-current="page"{% endif %}>{{ icon("user") }}<span class="who-name">{{ me.email }}</span></summary>
     <div class="menu">
+      {% if me.role == 'admin' %}<a class="navlink" href="/admin/audit">{{ icon("clipboard") }}Audit trail</a>
+      <a class="navlink" href="/admin/settings">{{ icon("clipboard") }}Settings</a>{% endif %}
+      <a class="navlink" href="/system">{{ icon("chip") }}Health</a>
       <a class="navlink" href="/change-password">{{ icon("key") }}Change password</a>
       <form method="post" action="/sign-out" class="inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -48,6 +51,11 @@
 </header>
 {% endif %}
 {% endblock %}
+{% if me %}{% set unhealthy = health_banner() %}{% if unhealthy %}
+<div class="banner" role="alert">{{ icon("alert") }}<div><strong>Mail is not being read normally.</strong>
+  {% for line in unhealthy %}<div>{{ line }}</div>{% endfor %}
+  <a href="/system">See the health page</a></div></div>
+{% endif %}{% endif %}
 <main id="main" tabindex="-1">
 {% block content %}{% endblock %}
 </main>

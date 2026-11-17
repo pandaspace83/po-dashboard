@@ -2,8 +2,8 @@
 save a screenshot of each result in test-evidence/screenshots/. The results go to test-evidence/chrome_run.json, which
 scripts/test_record.py reads.
 
-    uv run --with playwright==1.64.1 python scripts/browser_evidence.py            # every browser case, in order
-    uv run --with playwright==1.64.1 python scripts/browser_evidence.py --headed   # watch it
+    uv run --with playwright==1.64.1 --with axe-playwright-python==0.1.8 python scripts/browser_evidence.py
+    ... the same with --headed to watch it, or --only TC-NAME to try one case
 
 It starts the app on a free port with a new, empty data folder in the system's temporary folder, and deletes that
 folder at the end: the real data folder is never opened. Made-up data only. It uses the Google Chrome installed on this
@@ -1011,8 +1011,10 @@ def timeline(r: Run) -> None:
 @case("TC-HOME-01")
 def home_counts(r: Run) -> None:
     r.go(r.a, "/")
-    tiles = r.a.locator("#live a.tile")  # the six purchasing counts; the health strip above them is separate (DEF-012)
-    check(tiles.count() == 6, f"{tiles.count()} tiles, not six")
+    tiles = r.a.locator(
+        "#live a.tile"
+    )  # the seven purchasing counts (PD-5.4 added follow-ups); the health strip above them is separate (DEF-012)
+    check(tiles.count() == 7, f"{tiles.count()} tiles, not seven")
     check("Ask the vendor for a new date" in r.a.inner_text("#live"), "Needs attention has no next step")
     r.shot(r.a, full=True)
 
@@ -1059,6 +1061,80 @@ def draft_message(r: Run) -> None:
     r.shot(r.a)
 
 
+@case("TC-ALERT-07")
+def settings_page(r: Run) -> None:
+    r.go(r.a, "/")
+    r.a.click("nav details.account summary")
+    r.a.click("nav a[href='/admin/settings']")
+    r.a.wait_for_url(re.compile(r".*/admin/settings$"))
+    r.settle(r.a, 300)
+    check(r.focus_id(r.a) == "no_ack_business_days", "the cursor is not in the first box")
+    r.a.fill("#overdue_grace_days", "3")
+    r.a.click("button.primary")
+    r.a.wait_for_url(re.compile(r".*/admin/settings\?saved=1$"))
+    check("Saved" in r.main(r.a) and r.a.input_value("#overdue_grace_days") == "3", "the save was not shown")
+    r.shot(r.a)
+    r.a.fill("#due_soon_days", "400")  # passes the browser's own check, so the server's answer is what is seen
+    r.a.click("button.primary")
+    r.a.wait_for_selector("#due_soon_days-error")
+    check("Nothing was saved" in r.main(r.a), "a bad number was not refused")
+    check(r.a.input_value("#overdue_grace_days") == "3", "the typed values were lost")
+    r.shot(r.a)
+    r.go(r.a, "/admin/settings")
+    r.a.fill("#overdue_grace_days", "1")  # put the default back for the cases that follow
+    r.a.click("button.primary")
+    r.a.wait_for_url(re.compile(r".*/admin/settings\?saved=1$"))
+    r.go(r.b, "/")
+    if r.b.locator("input[name=password]").count():  # the buyer's window may have been signed out by an earlier case
+        r.sign_in(r.b, BUYER, BUYER_PASSWORD)
+        r.go(r.b, "/")
+    check(r.b.locator("nav a[href='/reports/open-items']").count() == 1, "the buyer is not signed in")
+    check(r.b.locator("nav a[href='/admin/settings']").count() == 0, "a buyer has a Settings link")
+    r.go(r.b, "/admin/settings")
+    check("Admins only" in r.main(r.b), "a buyer can open Settings: " + r.main(r.b)[:80].replace("\n", " "))
+
+
+@case("TC-FU-04")
+def follow_ups(r: Run) -> None:
+    r.new_po(r.a, "PO-FU-1", "Acme", "Bolt", "5", "EA", "1", sent=date.today() - timedelta(days=14))
+    r.go(r.a, "/follow-ups")
+    check("No acknowledgement" in r.main(r.a) and "PO-FU-1" in r.main(r.a), "the new PO has no alert in the queue")
+    check(r.a.locator("a:has-text('Draft message')").count() >= 1, "the alert has no Draft message link")
+    r.shot(r.a)
+    row = "tr:has-text('PO-FU-1')"
+    r.a.click(f"{row} button:has-text('Contacted')")  # the browser holds back an empty note
+    check("/follow-ups" in r.a.url and "PO-FU-1" in r.main(r.a), "Contacted went through with no note")
+    r.a.fill(f"{row} input[name=note]", "Spoke to Sam, ships Friday")
+    r.a.click(f"{row} button:has-text('Contacted')")
+    r.a.wait_for_load_state()
+    r.go(r.a, "/follow-ups")
+    check("PO-FU-1" not in r.main(r.a), "it stayed under To do")
+    r.go(r.a, "/follow-ups?view=quiet")
+    check("Spoke to Sam, ships Friday" in r.main(r.a), "the note is not shown under Waiting")
+    r.shot(r.a)
+    r.a.click(f"{row} button:has-text('Reopen')")
+    r.a.wait_for_load_state()
+    r.go(r.a, "/follow-ups")
+    check("PO-FU-1" in r.main(r.a), "Reopen did not put it back under To do")
+
+
+@case("TC-HEALTH-03")
+def health_page(r: Run) -> None:
+    r.go(r.a, "/")
+    r.a.click("nav details.account summary")
+    r.a.click("nav a[href='/system']")
+    r.a.wait_for_url(re.compile(r".*/system$"))
+    check(
+        "Health" in r.main(r.a) and "Mailboxes" in r.main(r.a) and "Model" in r.main(r.a),
+        "the health page is incomplete",
+    )
+    r.shot(r.a)
+    r.go(r.a, "/")
+    check("Vendor follow-ups to do" in r.main(r.a), "Home has no follow-ups tile")
+    r.a.click("a.tile:has-text('Vendor follow-ups to do')")
+    r.a.wait_for_url(re.compile(r".*/follow-ups$"))
+
+
 @case("TC-HOME-04")
 def csv_download(r: Run) -> None:
     r.new_po(r.a, "PO-1003", "Acme", "=1+1", "2", "EA", "1")
@@ -1085,6 +1161,7 @@ def csv_download(r: Run) -> None:
 @case("TC-AUD-01")
 def audit(r: Run) -> None:
     r.go(r.a, "/")
+    r.a.click("nav details.account summary")
     r.a.click("nav a[href='/admin/audit']")
     r.a.wait_for_url(re.compile(r".*/admin/audit$"))
     r.settle(r.a, 500)
@@ -1143,7 +1220,7 @@ def phone_width(r: Run) -> None:
 
 
 @case("TC-WEB-03")
-def keyboard(r: Run) -> None:
+def keyboard_use(r: Run) -> None:
     r.go(r.a, "/")
     r.a.reload()
     r.settle(r.a, 500)
@@ -1383,8 +1460,10 @@ def accept_screens(r: Run) -> None:
     r.shot(r.a)
     r.a.click("form.accept-form button:has-text('Accept')")
     r.a.wait_for_selector("text=Accepted")
-    check(r.a.locator("form.accept-form").count() == 1 and r.a.locator("button:has-text('Accept')").count() == 0,
-          "the document can still be accepted")
+    check(
+        r.a.locator("form.accept-form").count() == 1 and r.a.locator("button:has-text('Accept')").count() == 0,
+        "the document can still be accepted",
+    )
     check(r.a.input_value("input[name='line_0_unit_price']") == "15.25", "the price typed is not what was kept")
     r.shot(r.a)
     r.a.click("a:has-text('PO AC-4521')")
@@ -1636,6 +1715,79 @@ def reconciliation_screens(r: Run) -> None:
         "the review did not clear",
     )
     r.shot(r.a)
+
+
+A11Y_SCREENS = (
+    "/",
+    "/orders",
+    "/orders/new",
+    "/reports/open-items",
+    "/follow-ups",
+    "/review",
+    "/vendors",
+    "/vendors/new",
+    "/customer-orders",
+    "/sales-invoices",
+    "/system",
+    "/admin/settings",
+    "/admin/users",
+    "/admin/audit",
+    "/mailboxes",
+    "/change-password",
+)  # the main screens (NFR-12); the sign-in page is checked on its own
+
+
+def _axe_problems(page: Page) -> list[str]:
+    from axe_playwright_python.sync_playwright import Axe  # noqa: PLC0415 (only this case needs it)
+
+    result = Axe().run(page).response
+    if not result.get("passes"):
+        raise RuntimeError("axe-core did not run")  # a check that ran nothing must not pass
+    found = result.get("violations", [])
+    return [f"{v['id']} ({v['impact']}, {len(v['nodes'])} places)" for v in found]
+
+
+@case("TC-ACCESS-01")
+def accessibility(r: Run) -> None:
+    problems = []
+    for path in A11Y_SCREENS:
+        r.go(r.a, path)
+        if "/sign-in" in r.a.url:
+            r.sign_in(r.a, ADMIN, PASSWORD)
+            r.go(r.a, path)
+        problems += [f"{path}: {p}" for p in _axe_problems(r.a)]
+    page = r.admin_ctx.new_page()
+    page.goto(r.base + "/sign-in")
+    problems += [f"/sign-in: {p}" for p in _axe_problems(page)]
+    page.close()
+    check(not problems, "accessibility violations: " + "; ".join(problems))
+    r.go(r.a, "/")
+
+
+@case("TC-ACCESS-02")
+def keyboard_and_skip_link(r: Run) -> None:
+    r.go(r.a, "/")
+    r.a.keyboard.press("Tab")
+    check(r.a.evaluate("document.activeElement.className") == "skip", "the first Tab does not reach the skip link")
+    r.a.keyboard.press("Enter")
+    check(r.a.evaluate("document.activeElement.id") == "main", "the skip link does not move to the page")
+    r.go(r.a, "/follow-ups")
+    seen = set()
+    for _ in range(40):  # every control on a screen can be reached by keyboard and shows where the focus is
+        r.a.keyboard.press("Tab")
+        seen.add(r.a.evaluate("document.activeElement.tagName"))
+        if r.a.evaluate("document.activeElement === document.body"):
+            break  # Tab has gone past the last control
+        if not r.a.evaluate("document.activeElement.matches(':focus')"):
+            continue  # focus is inside a built-in part (a date box's calendar button), which draws its own mark
+        outline = r.a.evaluate("getComputedStyle(document.activeElement).outlineStyle")
+        shadow = r.a.evaluate("getComputedStyle(document.activeElement).boxShadow")
+        check(
+            outline != "none" or shadow != "none",
+            "a focused control shows no focus mark: "
+            + str(r.a.evaluate("document.activeElement.outerHTML.slice(0, 120)")),
+        )
+    check({"A", "BUTTON"} <= seen or "A" in seen, "Tab did not reach links")
 
 
 @case("TC-WEB-06")

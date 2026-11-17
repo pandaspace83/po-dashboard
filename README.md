@@ -56,7 +56,7 @@ would notice on their own. It is judged by whether it helps with that, not by wh
 | 2 | The golden set and the scoring code | Done (the full model score comes with Phase 4) |
 | 3 | Mail sources, storing and reading documents, the scanner, Gmail, the Mailboxes screen | Built; the Gmail check with the real account is the owner's last step |
 | 4 | Reading documents with the model, matching, validation, the review queue | Built and tested with a stub model, including one that obeys planted instructions (PD-4.6, DEC-73). The accuracy score on the 14b model (PD-4.7) waits until the build is finished |
-| 5 | Alerts and follow-up | Not started |
+| 5 | Alerts and follow-up | Built (PD-5.0 to PD-5.5): the rules engine is built (PD-5.1: six vendor rules kept as stored alerts, one late test shared with Open items, run after each accept or entry and hourly) and drafted messages (PD-5.3). The thresholds page is built (PD-5.1b, admin Settings). The Follow-ups screen is built (PD-5.2). The dashboard strip, health banner and accessibility tests are built (PD-5.4, PD-5.5). Phase 5 is complete |
 | 6 | The company's mail system, the office Mac, running for real | Not started |
 | 7 | A second machine, the final audit, release | Not started |
 | 8 | Customer orders: customer POs reconciled against QuickBooks sales invoices (asked for 2026-11-12, built before Phase 4 resumes) | Built on synthetic records (PD-8.0 to 8.7): customers, customer POs, the QuickBooks sales import, the matching engine, the screens and exception queue. Not yet tried on a real export (OPEN-22); customer POs by email wait for Phase 4 (PD-8.8) |

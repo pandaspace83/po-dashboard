@@ -23,6 +23,7 @@ from po_dashboard.ledger.status import LineState, line_states, po_state
 from po_dashboard.pages import quickbooks as qb_page
 from po_dashboard.pages import tables
 from po_dashboard.pages.common import CurrentUser, Db, client_address, render
+from po_dashboard.rules import alerts
 
 router = APIRouter(prefix="/orders")
 ORDER_SORTS: dict[str, Callable[[listing.OrderRow], Any]] = {
@@ -115,7 +116,9 @@ async def create(request: Request, db: Db, user: CurrentUser, po_number: Annotat
         try:
             order = rules.create_po(db, lines=lines, actor=user, client_address=client_address(request), **fields)  # type: ignore[arg-type]
             db.commit()
-            return RedirectResponse(f"/orders/{order.id}", status_code=303)
+            order_id = order.id
+            alerts.refresh_quietly(db)  # a PO entered with an old date sent may already wait for its acknowledgement
+            return RedirectResponse(f"/orders/{order_id}", status_code=303)
         except LedgerError as problem:
             db.rollback()
             errors.append(str(problem))
@@ -156,6 +159,7 @@ async def import_file(request: Request, db: Db, user: CurrentUser) -> Response:
             result = rules.import_csv(db, raw, filename=upload.filename, actor=user,
                                       client_address=client_address(request))  # fmt: skip
             db.commit()
+            alerts.refresh_quietly(db)
             return len(result.po_numbers), len(result.ignored_columns)
         except Exception:
             db.rollback()

@@ -22,9 +22,12 @@
   <a class="tile" href="/reports/open-items">{{ icon("truck") }}<div><span class="label">Open lines</span><span class="value">{{ counts.open_lines }}</span></div></a>
   <a class="tile {{ 'alert-tile' if counts.late }}" href="/reports/open-items?show=late">{{ icon("alert") }}<div><span class="label">Late lines</span><span class="value {{ 'bad' if counts.late }}">{{ counts.late }}</span></div></a>
   <a class="tile {{ 'alert-tile' if counts.no_ack }}" href="/reports/open-items?show=no_ack">{{ icon("clock") }}<div><span class="label">Waiting for an acknowledgement</span><span class="value {{ 'bad' if counts.no_ack }}">{{ counts.no_ack }}</span></div></a>
+  <a class="tile {{ 'alert-tile' if follow_total }}" href="/follow-ups">{{ icon("bell") }}<div><span class="label">Vendor follow-ups to do</span><span class="value {{ 'bad' if follow_total }}">{{ follow_total }}</span></div></a>
   <a class="tile" href="/reports/open-items?show=slipped">{{ icon("refresh") }}<div><span class="label">Promised date slipped</span><span class="value {{ 'bad' if counts.slipped }}">{{ counts.slipped }}</span></div></a>
   <a class="tile" href="/reports/open-items?show=needs_update">{{ icon("key") }}<div><span class="label">Original PO needs updating</span><span class="value {{ 'bad' if counts.needs_update }}">{{ counts.needs_update }}</span></div></a>
 </div>
+{% if follow_rules %}<p class="strip" aria-label="Today's alerts"><strong>Today's alerts:</strong>
+  {% for title, n in follow_rules %}<a class="pill bad" href="/follow-ups">{{ title }} · {{ n }}</a> {% endfor %}</p>{% endif %}
 <h2>Needs attention</h2>
 {% if needing %}
 <div class="table-wrap"><table class="todo">

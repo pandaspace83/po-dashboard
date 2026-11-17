@@ -15,6 +15,7 @@ from po_dashboard.ledger.errors import LedgerError, parse_seen
 from po_dashboard.ledger.status import line_states
 from po_dashboard.pages.common import CurrentUser, Db, client_address, render
 from po_dashboard.pages.orders import missing_order, order_view
+from po_dashboard.rules import alerts
 
 router = APIRouter(prefix="/orders/{po_id}")
 
@@ -139,6 +140,7 @@ async def _submit(request: Request, db: Db, user: CurrentUser, po_id: int, kind:
                                       invoice_date=header["invoice_date"], total=header["total"], actor=actor,
                                       client_address=where)  # fmt: skip
             db.commit()
+            alerts.refresh_quietly(db)
             return RedirectResponse(f"/orders/{po_id}", status_code=303)
         except LedgerError as problem:
             db.rollback()
@@ -174,6 +176,7 @@ async def remove_entry(request: Request, db: Db, user: CurrentUser, po_id: int, 
     except LedgerError as problem:
         db.rollback()
         return order_view(request, db, user, order, error=str(problem), status=400)
+    alerts.refresh_quietly(db)
     return RedirectResponse(f"/orders/{po_id}", status_code=303)
 
 
@@ -199,6 +202,7 @@ async def close_lines(request: Request, db: Db, user: CurrentUser, po_id: int) -
     except LedgerError as problem:
         db.rollback()
         return order_view(request, db, user, order, error=str(problem), status=400)
+    alerts.refresh_quietly(db)
     return RedirectResponse(f"/orders/{po_id}", status_code=303)
 
 
@@ -216,4 +220,5 @@ async def reopen_line(request: Request, db: Db, user: CurrentUser, po_id: int, l
     except LedgerError as problem:
         db.rollback()
         return order_view(request, db, user, order, error=str(problem), status=400)
+    alerts.refresh_quietly(db)
     return RedirectResponse(f"/orders/{po_id}", status_code=303)

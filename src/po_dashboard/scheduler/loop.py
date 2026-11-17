@@ -8,7 +8,10 @@ from __future__ import annotations
 import asyncio
 import logging
 
+from sqlalchemy import Engine
+
 from po_dashboard.extraction.runner import Extractor
+from po_dashboard.rules import alerts
 from po_dashboard.scheduler.scanner import Scanner
 
 log = logging.getLogger("po_dashboard.scanner")
@@ -49,4 +52,24 @@ async def run_extractor(extractor: Extractor, idle: float = IDLE_SECONDS, down: 
         except Exception as problem:
             log.warning("extractor crashed: %s", type(problem).__name__)
             wait = idle
+        await asyncio.sleep(wait)
+
+
+# The alert rules' pace (ARCHITECTURE §8): once an hour, so a date passing raises its alert; a person's change runs them
+# at once (rules/alerts.refresh_quietly). A run that fails, for a busy database say, is tried again in a minute.
+RULES_SECONDS, RULES_RETRY_SECONDS = 3600.0, 60.0
+
+
+async def run_rules(engine: Engine, interval: float = RULES_SECONDS, retry: float = RULES_RETRY_SECONDS) -> None:
+    """Run the rules at start, then every `interval` until cancelled. Only counts are logged."""
+    while True:
+        try:
+            outcome = await asyncio.to_thread(alerts.refresh_in, engine)
+            if outcome.changed:
+                log.info("alerts: %s raised, %s back, %s cleared, %s open", outcome.raised, outcome.reopened,
+                         outcome.cleared, outcome.open)  # fmt: skip
+            wait = interval
+        except Exception as problem:
+            log.warning("alert rules failed: %s", type(problem).__name__)
+            wait = retry
         await asyncio.sleep(wait)

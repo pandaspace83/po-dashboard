@@ -2313,6 +2313,185 @@ expected = "The draft page says DRAFT and that the app sends nothing, shows the 
 tests = []
 
 # ---------------------------------------------------------------------------------------------------------------------
+# Alerts (Phase 5). PD-5.1, the rules engine: stored alerts, no screen yet (the Follow-ups screen is PD-5.2).
+
+[[case]]
+id = "TC-ALERT-01"
+area = "Alerts"
+title = "Each of the six vendor rules raises its alert, only once its threshold has passed"
+priority = "High"
+kind = "automated"
+refs = ["PD-5.1", "ARCHITECTURE §8", "DEC-75 (2)", "DEC-22"]
+steps = ["Covered by the tests named."]
+expected = "No acknowledgement after more than 2 business days gives one alert for the PO; a promised date more than 1 day past gives overdue; a shipment estimate more than 2 days past gives shipment late; a later promised date gives a slip; a different confirmed quantity or no date gives unconfirmed balance; a promised date within 3 days with nothing shipped gives due soon. Each alert stores the fact it rests on."
+tests = ["test_alerts.py::test_no_ack_is_raised_once_for_the_po_after_two_business_days", "test_alerts.py::test_a_po_with_no_date_sent_never_waits_for_an_acknowledgement", "test_alerts.py::test_overdue_waits_out_the_grace_and_open_items_says_late_at_the_same_moment", "test_alerts.py::test_shipment_late_waits_two_days_after_the_estimate", "test_alerts.py::test_date_slip_is_raised_when_a_promised_date_moves_later", "test_alerts.py::test_unconfirmed_balance_for_a_different_quantity_and_for_no_date", "test_alerts.py::test_due_soon_three_days_ahead_while_nothing_has_shipped"]
+
+[[case]]
+id = "TC-ALERT-02"
+area = "Alerts"
+title = "Each alert clears itself when its condition clears"
+priority = "High"
+kind = "automated"
+refs = ["PD-5.1", "ARCHITECTURE §8", "DEC-75 (8)", "DEC-36"]
+steps = ["Covered by the tests named."]
+expected = "No acknowledgement clears when no line is still waiting; overdue clears when a shipment estimate takes over or a full invoice closes the line; shipment late stays after a partial invoice and clears with a full one or a hand close; a slip clears when the line closes; unconfirmed balance clears on a full confirmation with a date or a hand close; due soon clears when something ships and hands over to overdue once the line is late."
+tests = ["test_alerts.py::test_no_ack_clears_only_when_no_line_is_still_waiting", "test_alerts.py::test_overdue_clears_when_a_shipment_estimate_takes_over", "test_alerts.py::test_overdue_clears_when_a_full_invoice_closes_the_line", "test_alerts.py::test_shipment_late_stays_after_a_partial_invoice_and_clears_with_a_full_one", "test_alerts.py::test_shipment_late_clears_when_the_line_is_closed_by_hand", "test_alerts.py::test_an_earlier_date_is_not_a_slip_and_a_slip_clears_when_the_line_closes", "test_alerts.py::test_unconfirmed_balance_clears_when_the_vendor_confirms_in_full_with_a_date", "test_alerts.py::test_unconfirmed_balance_clears_when_a_short_line_is_closed_by_hand", "test_alerts.py::test_due_soon_clears_when_something_ships", "test_alerts.py::test_due_soon_hands_over_to_overdue_once_the_line_is_late"]
+
+[[case]]
+id = "TC-ALERT-03"
+area = "Alerts"
+title = "One late test: Open items and the alerts agree, with the grace from the settings"
+priority = "High"
+kind = "automated"
+refs = ["PD-5.1", "DEC-75 (1), (4) and (8)", "DEC-42"]
+steps = ["Covered by the tests named."]
+expected = "A line turns Late on Open items on the same day its alert is raised, and its days late count from the date itself; the requested date is never used; the late, slipped and no-acknowledgement lines on Open items are exactly the ones with alerts; a threshold changed in the settings changes the page and the alert together, and a damaged value falls back to the default."
+tests = ["test_alerts.py::test_overdue_waits_out_the_grace_and_open_items_says_late_at_the_same_moment", "test_alerts.py::test_the_requested_date_is_never_used_for_lateness", "test_alerts.py::test_alerts_and_open_items_name_the_same_lines", "test_alerts.py::test_the_defaults_are_dec_22s_and_a_setting_row_changes_the_page_and_the_alert_together", "test_alerts.py::test_a_damaged_setting_falls_back_to_the_default", "test_alerts.py::test_grace_is_by_where_the_date_came_from_and_days_late_count_from_the_date"]
+
+[[case]]
+id = "TC-ALERT-04"
+area = "Alerts"
+title = "One row per condition; a quiet alert comes back on its day or when what it rests on changes"
+priority = "High"
+kind = "automated"
+refs = ["PD-5.1", "DEC-75 (3) and (9)"]
+steps = ["Covered by the tests named."]
+expected = "Running the rules again changes nothing and the database refuses a second row for the same line or PO and rule; a snoozed or contacted alert stays quiet until its day; a dismissed alert stays dismissed through an unrelated entry and comes back when the date it rests on changes; a contacted alert comes back at once when its date changes; a cleared alert opens again as new."
+tests = ["test_alerts.py::test_running_again_changes_nothing_and_the_database_refuses_a_second_row", "test_alerts.py::test_a_snoozed_or_contacted_alert_comes_back_on_its_day", "test_alerts.py::test_a_dismissed_alert_stays_dismissed_until_what_it_rests_on_changes", "test_alerts.py::test_a_contacted_alert_comes_back_at_once_when_its_date_changes", "test_alerts.py::test_a_cleared_alert_opens_again_as_new_when_its_condition_returns"]
+
+[[case]]
+id = "TC-ALERT-05"
+area = "Alerts"
+title = "The rules run after each accept or entry by hand and once an hour, and a failure never refuses a person's change"
+priority = "High"
+kind = "automated"
+refs = ["PD-5.1", "DEC-75 (1)", "DEC-01", "DEC-07"]
+steps = ["Covered by the tests named."]
+expected = "An entry through the PO page and an accepted document update the alerts at once; the hourly clock runs at start and tries again a minute after a failure; a failed run is logged by its type only and the person's change stands; the engine imports no model, no mail and no network code and writes no audit rows."
+tests = ["test_alerts.py::test_entries_through_the_pages_bring_the_alerts_up_to_date_at_once", "test_alerts.py::test_accepting_a_document_brings_the_alerts_up_to_date_at_once", "test_alerts.py::test_the_hourly_clock_runs_at_start_and_tries_again_soon_after_a_failure", "test_alerts.py::test_a_failed_refresh_never_refuses_the_persons_change", "test_alerts.py::test_the_engine_reads_and_writes_nothing_but_the_ledger_and_its_own_table"]
+
+[[case]]
+id = "TC-ALERT-06"
+area = "Alerts"
+title = "The admin Settings page edits the five thresholds, audited, and the alerts follow at once"
+priority = "High"
+kind = "automated"
+refs = ["PD-5.1b", "DEC-75 (4)", "DEC-22", "NFR-03"]
+steps = ["Covered by the tests named."]
+expected = "Only an admin can open or save the page and a post needs the CSRF token; it shows the values in force, with the cursor in the first box; a changed value is saved with who and when and an audit row holding the old and new number; a save with no change writes nothing; a value that is not a whole number from 0 to 365 saves nothing at all (the good boxes too) and names the box; 0 and 365 are allowed."
+tests = ["test_settings_page.py::test_the_page_shows_the_defaults_and_the_cursor_starts_in_the_first_box", "test_settings_page.py::test_a_buyer_and_a_stranger_are_refused", "test_settings_page.py::test_a_change_is_saved_audited_with_before_and_after_and_applies_at_once", "test_settings_page.py::test_saving_without_a_change_writes_nothing", "test_settings_page.py::test_a_bad_number_saves_nothing_and_says_which_box", "test_settings_page.py::test_zero_and_the_largest_are_allowed", "test_settings_page.py::test_a_post_without_the_csrf_token_is_refused"]
+
+[[case]]
+id = "TC-ALERT-07"
+area = "Alerts"
+title = "Settings page in Chrome: change a threshold, a bad number is refused, a buyer cannot reach it"
+priority = "High"
+kind = "browser"
+refs = ["PD-5.1b", "DEC-75 (4)"]
+steps = ["Sign in as the admin and click Settings.", "Change Overdue grace to 3 and save.", "Type 400 in Due soon and save.", "Put Overdue grace back to 1 and save.", "As the buyer, look for a Settings link and open /admin/settings."]
+expected = "The cursor starts in the first box; the save says Saved and shows 3; 400 saves nothing, marks the box and keeps what was typed; the buyer has no link and is refused."
+tests = []
+
+[[case]]
+id = "TC-FU-01"
+area = "Follow-ups"
+title = "The Follow-ups queue lists the alerts by tab, with a draft link"
+priority = "High"
+kind = "automated"
+refs = ["PD-5.2", "REQ-FU-02", "DEC-75 (3), (6), (7) and (9)"]
+steps = ["Covered by the tests named."]
+expected = "The To do tab lists an open alert with its PO, vendor and line, the tab counts are right, a whole-PO alert links to the draft of its first waiting line, an unknown tab shows the first, and a signed-out visitor is refused."
+tests = ["test_followups.py::test_the_queue_shows_the_alert_with_its_draft_and_the_tabs_count", "test_followups.py::test_a_stranger_is_sent_to_sign_in"]
+
+[[case]]
+id = "TC-FU-02"
+area = "Follow-ups"
+title = "Contacted needs a note and is quiet for five business days; Snooze and Dismiss; Reopen"
+priority = "High"
+kind = "automated"
+refs = ["PD-5.2", "REQ-FU-02", "DEC-75 (3), (6), (7) and (9)"]
+steps = ["Covered by the tests named."]
+expected = "Contacted with no note is refused; with a note it is quiet for 5 business days (weekends only) and shows in Waiting with the note; Snooze needs a day after today and within a year; Dismiss stays dismissed through a refresh and comes back when what it rests on changes; Reopen works; every action is audited with the person."
+tests = ["test_followups.py::test_business_days_skip_weekends_only", "test_followups.py::test_contacted_needs_a_note_then_is_quiet_five_business_days_and_audited", "test_followups.py::test_the_note_has_a_limit", "test_followups.py::test_snooze_needs_a_future_day_within_a_year", "test_followups.py::test_dismiss_then_reopen_and_the_engine_keeps_a_dismissed_alert_quiet", "test_followups.py::test_a_dismissed_alert_comes_back_when_what_it_rests_on_changes"]
+
+[[case]]
+id = "TC-FU-03"
+area = "Follow-ups"
+title = "Stale forms, cleared alerts, unknown actions, CSRF, markup in a note"
+priority = "High"
+kind = "automated"
+refs = ["PD-5.2", "REQ-FU-02", "DEC-75 (3), (6), (7) and (9)"]
+steps = ["Covered by the tests named."]
+expected = "A stale form is refused and changes nothing; a cleared alert cannot be acted on; an unknown alert is a 404 and an unknown action a 400; a post without the token is refused; every signed-in person can act; a note is shown as text, never markup."
+tests = ["test_followups.py::test_a_stale_form_is_refused_and_changes_nothing", "test_followups.py::test_a_cleared_alert_cannot_be_acted_on_and_an_unknown_one_is_a_404", "test_followups.py::test_the_actions_need_the_csrf_token", "test_followups.py::test_every_signed_in_person_can_act", "test_followups.py::test_a_note_is_shown_as_text_never_as_markup"]
+
+[[case]]
+id = "TC-FU-04"
+area = "Follow-ups"
+title = "Follow-ups in Chrome: the queue, Contacted with a note, Waiting tab, Reopen"
+priority = "High"
+kind = "browser"
+refs = ["PD-5.2", "REQ-FU-02"]
+steps = ["Place a PO sent long ago.", "Open Follow-ups.", "Type a note and click Contacted.", "Open Waiting.", "Click Reopen."]
+expected = "The alert shows under To do with a Draft message link; Contacted without a note is blocked by the browser; with a note it moves to Waiting showing the note; Reopen puts it back under To do."
+tests = []
+
+[[case]]
+id = "TC-HEALTH-01"
+area = "Health"
+title = "The banner appears on every page when a mailbox has not been scanned for 30 minutes, or has an error"
+priority = "High"
+kind = "automated"
+refs = ["PD-5.4", "NFR-05", "DEC-75 (2)"]
+steps = ["Covered by the tests named."]
+expected = "No mailbox set up gives no banner; a scan within 30 minutes gives none; older than 30 minutes, never scanned, a scan error (with its fixed reason) or a mailbox that needs reconnecting raises the banner on every page with a link to the health page; a disconnected mailbox is ignored; a failure working it out never stops a page."
+tests = ["test_health.py::test_no_mailbox_is_not_a_problem_and_the_page_says_nothing_is_connected", "test_health.py::test_a_recent_scan_shows_no_banner", "test_health.py::test_a_scan_older_than_thirty_minutes_raises_the_banner_on_every_page", "test_health.py::test_exactly_the_limit_is_still_fine_and_a_mailbox_never_scanned_is_flagged", "test_health.py::test_a_mailbox_never_scanned", "test_health.py::test_a_scan_error_is_shown_with_its_fixed_reason_though_the_last_success_is_recent", "test_health.py::test_a_mailbox_needing_reconnection_says_so_and_a_disconnected_one_is_ignored", "test_health.py::test_a_failure_to_work_it_out_never_stops_a_page"]
+
+[[case]]
+id = "TC-HEALTH-02"
+area = "Health"
+title = "Home shows the follow-up count and a strip of today's alerts by rule; the health page needs a sign-in"
+priority = "Medium"
+kind = "automated"
+refs = ["PD-5.4"]
+steps = ["Covered by the tests named."]
+expected = "Home shows the number of open alerts linking to Follow-ups and a strip naming each rule with its count; the health page is refused to a signed-out visitor."
+tests = ["test_health.py::test_home_shows_the_alert_count_and_a_strip_by_rule", "test_health.py::test_the_health_page_needs_a_sign_in"]
+
+[[case]]
+id = "TC-HEALTH-03"
+area = "Health"
+title = "Health page and the Home alert tile in Chrome"
+priority = "Medium"
+kind = "browser"
+refs = ["PD-5.4", "NFR-05"]
+steps = ["Open the account menu and click Health.", "Open Home."]
+expected = "The Health page shows the model and the mailboxes; Home shows the Vendor follow-ups tile, which opens Follow-ups."
+tests = []
+
+[[case]]
+id = "TC-ACCESS-01"
+area = "Accessibility"
+title = "No automated accessibility violations (axe-core) on the main screens"
+priority = "High"
+kind = "browser"
+refs = ["PD-5.5", "NFR-12"]
+steps = ["Open each main screen in Chrome (Home, Purchase orders, new PO, Open items, Follow-ups, Review, Vendors, Customers, Sales invoices, Health, Settings, People, Audit, Mailboxes, Change password) and the sign-in page.", "Run axe-core on each."]
+expected = "axe-core reports no violations on any of them."
+tests = []
+
+[[case]]
+id = "TC-ACCESS-02"
+area = "Accessibility"
+title = "The keyboard reaches the skip link and every control, and the focus is visible"
+priority = "High"
+kind = "browser"
+refs = ["PD-5.5", "NFR-12"]
+steps = ["Press Tab on Home, then Enter on the skip link.", "Press Tab 40 times on Follow-ups."]
+expected = "The first Tab lands on Skip to the page and Enter moves to the main area; each focused control shows an outline or ring."
+tests = []
+
+# ---------------------------------------------------------------------------------------------------------------------
 # The assistant (Phase 9). PD-9.1's cases come first; PD-9.6's list follows from TC-AS-04.
 
 [[case]]
@@ -3051,5 +3230,22 @@ actual = "date_sent is None. The no-acknowledgement rule needs a date sent, so a
 cause = "extraction/accept.py creates the PO with date_sent=None. The stored email has its folder and received_at (the send time for a message in Sent Items), but Accept does not use them. Not part of this defect: a PO from the QuickBooks starting load also has no date sent, on purpose (DEC-46 keeps the QuickBooks PO date apart); whether such a PO should ever be flagged is a question for PD-5.0."
 fix = "Planned as PD-4.9: a PO accepted from an email in Sent Items takes its date sent from that email's received_at (the office's local date); an emailed PO that is not from Sent Items keeps none and the Review page says so. A test that an accepted emailed PO is flagged after 2 business days with no acknowledgement."
 retest = "TC-ACC-07 passes (2026-11-13): the date is set from Sent Items, the flag appears after 2 business days, and a PO from elsewhere gets none with a note on the Review page. Not a browser case, so no screenshot."
+status = "Fixed and retested"
+
+
+[[defect]]
+id = "DEF-027"
+found = "11/16/2026"
+found_by = "Claude, in the full Chrome run while building PD-5.1b"
+case = "TC-CO-08"
+browser = "Chrome"
+severity = "Low"
+title = "The top bar wraps onto two rows for an admin once a tenth link is added"
+steps = ["Add a Settings link to the admin's top bar, then run TC-CO-08, TC-CO-09 and TC-CO-17 in Chrome."]
+expected = "The top bar stays on one row (DEF-014)."
+actual = "Three cases failed: the bar wrapped onto two rows."
+cause = "An admin already had nine links; a tenth (and later the wider Follow-ups label) did not fit in 76rem."
+fix = "Settings and the Audit trail moved into the account menu (admins only); Follow-ups took Audit's place in the bar; the crowded bar's link padding went from 5px to 3px. TC-ALERT-07 and TC-AUD-01 open the menu first."
+retest = "The full Chrome run passed 70 of 70 on 2026-11-16, including TC-CO-08, TC-CO-09 and TC-CO-17."
 status = "Fixed and retested"
 

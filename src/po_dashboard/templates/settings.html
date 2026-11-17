@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Settings · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Follow-up settings</h1><span class="muted">When a line needs a follow-up. Every change is recorded in the audit trail.</span></div>
+{% if saved %}<p class="notice" role="status">{{ icon("check-circle") }}<span>Saved. The alerts have been brought up to date.</span></p>{% endif %}
+{% if errors %}<p class="error" role="alert">{{ icon("alert") }}<span>Nothing was saved. Fix the numbers marked below.</span></p>{% endif %}
+<form method="post" action="/admin/settings" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% for name, (label, help) in labels.items() %}
+  <div class="form-row">
+    <div class="shrink"><label for="{{ name }}">{{ label }}</label>
+      <input id="{{ name }}" name="{{ name }}" type="text" inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" value="{{ values[name] }}" required {% if loop.first %}autofocus{% endif %}
+             aria-describedby="{{ name }}-help{% if errors[name] %} {{ name }}-error{% endif %}" {% if errors[name] %}aria-invalid="true"{% endif %}></div>
+    <div class="wide"><p class="muted" id="{{ name }}-help">{{ help }}. Default {{ defaults[name] }}.</p>
+      {% if errors[name] %}<p class="error" id="{{ name }}-error">{{ errors[name] }}</p>{% endif %}</div>
+  </div>
+  {% endfor %}
+  <p><button class="primary" type="submit">{{ icon("check") }}Save settings</button></p>
+</form>
+{% endblock %}

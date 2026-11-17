@@ -1,21 +1,26 @@
-"""Admin: people. Every route here needs the admin role, read from the database on each request."""
+"""Admin: people and the follow-up thresholds. Every route needs the admin role, read from the database each time."""
 
 from __future__ import annotations
 
 import threading
 import time
 from collections.abc import Callable
+from datetime import UTC
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
+from sqlalchemy import text as sql
 
 from po_dashboard.auth import passwords, service
+from po_dashboard.db.base import utcnow
 from po_dashboard.db.models import AppUser
+from po_dashboard.ledger import thresholds
 from po_dashboard.pages import tables
-from po_dashboard.pages.common import Admin, Db, context, require_admin
+from po_dashboard.pages.common import Admin, Db, client_address, context, render, require_admin
+from po_dashboard.rules import alerts
 
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
 
@@ -98,3 +103,58 @@ def act(
     except service.AuthError as problem:
         return _render(request, db, admin, error=str(problem), status=400)
     return RedirectResponse("/admin/users", status_code=303)
+
+
+# ---- the follow-up thresholds (DEC-75 (4), PD-5.1b)
+
+LABELS: dict[str, tuple[str, str]] = {
+    "no_ack_business_days": ("No acknowledgement", "business days after a PO is sent before it is flagged"),
+    "overdue_grace_days": ("Overdue grace", "days past the promised date before a line is late"),
+    "shipment_grace_days": ("Shipment late grace", "days past the latest shipment estimate before a line is late"),
+    "due_soon_days": ("Due soon", "days before the promised date to nudge, if nothing has shipped"),
+    "contacted_quiet_business_days": ("Contacted stays quiet", "business days an alert is quiet after Contacted"),
+}
+
+
+def _settings_page(
+    request: Request, db: Db, admin: AppUser, values: dict[str, str] | None = None,
+    errors: dict[str, str] | None = None, saved: bool = False, status: int = 200,
+) -> HTMLResponse:  # fmt: skip
+    current = thresholds.load(db)
+    shown = values or {name: str(getattr(current, name)) for name in thresholds.NAMES}
+    return render(request, "settings.html", admin, status=status, labels=LABELS, values=shown, errors=errors or {},
+                  defaults=thresholds.DEFAULTS, largest=thresholds.LARGEST, saved=saved)  # fmt: skip
+
+
+@router.get("/settings", response_class=HTMLResponse)
+def settings_page(request: Request, db: Db, admin: Admin) -> HTMLResponse:
+    return _settings_page(request, db, admin, saved=request.query_params.get("saved") == "1")
+
+
+@router.post("/settings", response_class=HTMLResponse, response_model=None)
+async def save_settings(request: Request, db: Db, admin: Admin) -> HTMLResponse | RedirectResponse:
+    form = await request.form()
+    values = {name: str(form.get(name, "")).strip() for name in thresholds.NAMES}
+    errors = {name: f"Enter a whole number from 0 to {thresholds.LARGEST}." for name, raw in values.items()
+              if thresholds.whole(raw) is None}  # fmt: skip
+    if errors:
+        return _settings_page(request, db, admin, values=values, errors=errors, status=400)
+    before = thresholds.load(db)
+    changed = False
+    stamp = utcnow().astimezone(UTC).replace(tzinfo=None).isoformat(sep=" ")  # as the DateTime column stores it
+    for name, raw in values.items():
+        new, old = int(raw), getattr(before, name)
+        if new == old:
+            continue
+        changed = True
+        db.execute(
+            sql("insert into setting (key, value, updated_at, updated_by) values (:k, :v, :t, :u) "
+                "on conflict(key) do update set value = :v, updated_at = :t, updated_by = :u"),
+            {"k": thresholds.key(name), "v": str(new), "t": stamp, "u": admin.id},
+        )  # fmt: skip
+        service.audit(db, "setting.update", admin, obj=thresholds.key(name), before=old, after=new,
+                      client_address=client_address(request))  # fmt: skip
+    db.commit()
+    if changed:
+        alerts.refresh_quietly(db)  # the new thresholds apply to the alerts at once
+    return RedirectResponse("/admin/settings?saved=1", status_code=303)

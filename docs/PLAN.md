@@ -4,7 +4,7 @@
 > (DEF-026, emailed POs get a date sent) is done. Gmail end to end on synthetic mail (PD-4.8) and drafted follow-ups (PD-5.3) are done. **Phase 8** is built
 > except PD-8.8. **Phase 9, the assistant: Stage 1 is built and reviewed** (PD-9.0 to PD-9.7); Stage 2 waits for the
 > core. **Order (owner, PD-9.7 review, 2026-11-13, DEC-74), replacing the order of 2026-11-12:** (1) PD-4.9, emailed POs
-> get their date sent (done). (2) Phase 5, alerts and follow-ups (PD-5.0 to PD-5.5). (3) PD-4.7, the 14b model measured on the
+> get their date sent (done). (2) Phase 5, alerts and follow-ups (PD-5.0 to PD-5.5, all done 2026-11-16). (3) PD-4.7, the 14b model measured on the
 > golden set. (4) The assistant's Stage 2 on live records (PD-9.8.0 to PD-9.13). (5) Phase 6 (Outlook, the production
 > laptop) and PD-8.8. **Gate:** PD-4.7 must run before any real mail is read or Outlook is connected (DEC-13). The
 > deferred list below waits until the front end, backend and AI layer are finished; PD-4.7 is taken out of it by the
@@ -311,9 +311,10 @@ already downloaded).*
 
 *Thresholds: the defaults in DEC-22, which the owner will finalise later.*
 
-- [ ] PD-5.0 Documentation pass (DEC-25).
-- [ ] PD-5.1 The rules engine (§8), one test per rule and per clear condition.
-- [ ] PD-5.2 Follow-ups screen: Contacted with a note, Snooze, Dismiss, reopen on change (REQ-FU-02).
+- [x] PD-5.0 Documentation pass (DEC-25). **Done 2026-11-13.** Questions asked and answered; design in DEC-75 (stored alerts, six vendor rules, Contacted quiet 5 business days, admin Settings page, weekends only). OPEN-14 answered (Microsoft 365) and OPEN-31 clarified the same day. Opus suits PD-5.1 (rules design); the rest suits Sonnet.
+- [x] PD-5.1 The rules engine (§8, DEC-75 (8) and (9)), one test per rule and per clear condition. Also: the one late test with its grace on Open items, the thresholds read from `setting` rows (defaults DEC-22), and the engine run after each accept or entry by hand and hourly. **Done 2026-11-16 (TC-ALERT-01 to 05; Chrome 68 of 68).** `rules/alerts.py`, the `alert` table (migration 0011), `ledger/thresholds.py`. The real server's first run on made-up data raised all six rules. The assistant's PO-1020 moved from 1 to 2 days late, because 1 day is now inside the grace.
+- [x] PD-5.1b Admin Settings page for the thresholds (DEC-75 (4)), audited, with tests. **Done 2026-11-16 (TC-ALERT-06).** `/admin/settings` in `pages/admin.py`, `settings.html`; saving refreshes the alerts at once.
+- [x] PD-5.2 Follow-ups screen: Contacted with a note, Snooze, Dismiss, reopen on change (REQ-FU-02). **Done 2026-11-16 (TC-FU-01 to 04; DEF-027 found and fixed; Chrome 70 of 70).** `/follow-ups` with To do, Waiting and Dismissed tabs; `ledger/followups.py`, `pages/followups.py`, migration 0012 (a note on the alert). Reopen is also a button. The top bar got Follow-ups; Settings and Audit moved into the account menu.
 - [x] PD-5.3 Drafted follow-up message (REQ-FU-03), reviewed for tone and accuracy with the owner. **Done 2026-11-13 (TC-DRAFT-01 to 03; tone approved by the owner).** **Pulled forward
   (owner, 2026-11-13); answers:** (1) it lives on the Open items row, a "Draft message" button on a flagged line that opens
   a draft page with Copy; no alert queue, Contacted or Snooze (those stay PD-5.1/5.2). (2) Fixed templates, no model
@@ -324,15 +325,15 @@ already downloaded).*
   is still shown; an address is never taken from document text. (5) A draft lists PO number, lines, quantities and
   dates only from accepted records. Steps: PD-5.3.0 docs and test cases in the test record; PD-5.3.1 `ledger/drafts.py`
   (templates and the checks, tests); PD-5.3.2 the button and draft page, Chrome evidence (`@case`).
-- [ ] PD-5.4 Dashboard strip of today's alerts; `scan_stale` and the health banner (NFR-05).
-- [ ] PD-5.5 Browser tests with an accessibility check on the main screens (NFR-12).
+- [x] PD-5.4 Dashboard strip of today's alerts; `scan_stale` and the health banner (NFR-05). **Done 2026-11-16 (TC-HEALTH-01 to 03; Chrome 71 of 71).** `scheduler/health.py` (banner on every page when a mailbox has an error or no good scan for 30 minutes), `/system` health page (reached from the account menu), a Vendor follow-ups tile and a strip by rule on Home.
+- [x] PD-5.5 Browser tests with an accessibility check on the main screens (NFR-12). **Done 2026-11-16 (TC-ACCESS-01, 02; Chrome 73 of 73).** axe-core (the `axe-playwright-python` package, run locally) finds no violations on 16 screens and the sign-in page; Tab reaches the skip link and every control with a visible focus mark. The check was shown to fail on a deliberately bad page. **Phase 5 is complete.**
 
 **Demo:** a late line produces an alert; marking it contacted quiets it; a new acknowledgement with a later date
 reopens it as a slip.
 
 ## Phase 6: The company's mail system, the office Mac, running for real
 
-*Needs: OPEN-13(a) and OPEN-14, then the mailbox access from the company's admin; the mailbox is read whole, Inbox and Sent Items (DEC-30). Opus for the access check. This phase comes before the demo on real laptops.*
+*Needs: OPEN-13(a) (OPEN-14 answered 2026-11-13: Microsoft 365), then the mailbox access from the company's admin; the mailbox is read whole, Inbox and Sent Items (DEC-30). Opus for the access check. This phase comes before the demo on real laptops.*
 
 - [ ] PD-6.0 Documentation pass (DEC-25). Verify against the provider's current docs: how a shared mailbox is granted, and whether its sign-in accepts the office Mac's name as a return address. Neither is confirmed.
 - [ ] PD-6.1 The company's mail provider (Microsoft Graph expected): access to the one shared mailbox (DEC-33), the token in the Keychain, folder delta, attachments.

@@ -18,7 +18,7 @@ from po_dashboard.auth.gate import SESSION_COOKIE, SIGN_IN_COOKIE, cookie_value
 from po_dashboard.db.base import utcnow
 from po_dashboard.db.models import AppUser, SignInSession
 from po_dashboard.extraction import queue, review
-from po_dashboard.ledger import reports
+from po_dashboard.ledger import followups, reports
 from po_dashboard.models import llm
 from po_dashboard.pages.common import (
     CurrentUser,
@@ -140,4 +140,5 @@ def home(request: Request, db: Db, user: CurrentUser) -> HTMLResponse:
     items = reports.open_items(db, today)
     needing, needing_total = reports.attention(items)
     return _page(request, "home.html", me=user, health=health, version=__version__,
-                 counts=reports.counts(db, today, items), needing=needing, needing_total=needing_total)  # fmt: skip
+                 counts=reports.counts(db, today, items), needing=needing, needing_total=needing_total,
+                 follow_total=followups.counts(db)["open"], follow_rules=followups.open_by_rule(db))  # fmt: skip

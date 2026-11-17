@@ -32,6 +32,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-024](#def-024) | 11/12/2026 | [TC-INJ-03](TEST_CASES.md#tc-inj-03) | High | An email from outside the company that the model read as a PO was offered as a new PO | Fixed, not committed yet |
 | [DEF-025](#def-025) | 11/12/2026 | [TC-GMAIL-01](TEST_CASES.md#tc-gmail-01) | Low | A reference code in a covering note's subject was read as a PO number, so the note sat in Unmatched | Open |
 | [DEF-026](#def-026) | 11/13/2026 | [TC-ACC-05](TEST_CASES.md#tc-acc-05) | Medium | A PO accepted from an email gets no date sent, so it is never flagged 'no acknowledgement' | Fixed and retested |
+| [DEF-027](#def-027) | 11/16/2026 | [TC-CO-08](TEST_CASES.md#tc-co-08) | Low | The top bar wraps onto two rows for an admin once a tenth link is added | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -659,3 +660,24 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** Planned as PD-4.9: a PO accepted from an email in Sent Items takes its date sent from that email's received_at (the office's local date); an emailed PO that is not from Sent Items keeps none and the Review page says so. A test that an accepted emailed PO is flagged after 2 business days with no acknowledgement. Not committed yet.
 
 **Retest:** TC-ACC-07 passes (2026-11-13): the date is set from Sent Items, the flag appears after 2 business days, and a PO from elsewhere gets none with a note on the Review page. Not a browser case, so no screenshot.
+
+
+<a id="def-027"></a>
+
+## DEF-027: The top bar wraps onto two rows for an admin once a tenth link is added
+
+**Found:** 11/16/2026 by Claude, in the full Chrome run while building PD-5.1b · **Case:** TC-CO-08 · **Browser:** Chrome · **Severity:** Low · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Add a Settings link to the admin's top bar, then run TC-CO-08, TC-CO-09 and TC-CO-17 in Chrome.
+
+**Expected:** The top bar stays on one row (DEF-014).
+
+**Actual:** Three cases failed: the bar wrapped onto two rows.
+
+**Cause:** An admin already had nine links; a tenth (and later the wider Follow-ups label) did not fit in 76rem.
+
+**Fix:** Settings and the Audit trail moved into the account menu (admins only); Follow-ups took Audit's place in the bar; the crowded bar's link padding went from 5px to 3px. TC-ALERT-07 and TC-AUD-01 open the menu first. Not committed yet.
+
+**Retest:** The full Chrome run passed 70 of 70 on 2026-11-16, including TC-CO-08, TC-CO-09 and TC-CO-17.

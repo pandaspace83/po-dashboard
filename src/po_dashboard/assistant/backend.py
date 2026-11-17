@@ -19,8 +19,12 @@ from typing import Literal, Protocol, Self, runtime_checkable
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from po_dashboard.customers.keys import name_key, po_key
+from po_dashboard.ledger.expected import Grace, expectation
+from po_dashboard.ledger.thresholds import DEFAULTS
 from po_dashboard.quickbooks.reconciliation.engine import CODES, first_gap, merged
 from po_dashboard.quickbooks.reconciliation.views import LEVELS, STATUS_WORDS
+
+DEFAULT_GRACE = Grace.from_thresholds(DEFAULTS)
 
 # The Open items page's choices (ledger/reports.SHOWS); a test keeps the two the same.
 Show = Literal["all", "attention", "late", "no_ack", "slipped", "needs_update"]
@@ -281,8 +285,8 @@ class Fixtures(_Row):
         if len(set(orders)) != len(orders):
             raise ValueError("a customer PO number is unique within its customer")
         for po in self.pos:
-            for line in po.lines:
-                late = 0 if line.done or line.expected is None else max((self.as_of - line.expected).days, 0)
+            for line in po.lines:  # the live late test, with the default grace (DEC-75 (8))
+                late = expectation(line.promised, line.eta, self.as_of, line.done, DEFAULT_GRACE).days_late
                 if line.days_late != late:
                     raise ValueError(f"{po.po_number} line {line.line_no}: days late is {late} on {self.as_of}")
         return self

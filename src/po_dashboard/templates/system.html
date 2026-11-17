@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Health · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Health</h1><span class="muted">Is mail being read, and is the model answering. A scan that has not worked for {{ stale_minutes }} minutes raises the banner.</span></div>
+<div class="tiles" role="status" aria-label="Health">
+  <div class="tile">{{ icon("chip") }}<div><span class="label">Model {{ model }}</span><span class="value {{ 'ok' if reachable else 'bad' }}">{{ "reachable" if reachable else "not reachable" }}</span></div></div>
+  <div class="tile">{{ icon("check-circle") }}<div><span class="label">Mail</span><span class="value {{ 'bad' if problems else 'ok' }}">{{ "needs attention" if problems else "being read" }}</span></div></div>
+</div>
+<h2>Mailboxes</h2>
+{% if boxes %}
+<div class="table-wrap table-scroll"><table>
+  <thead><tr><th scope="col">Mailbox</th><th scope="col">Last successful scan</th><th scope="col">Problem</th></tr></thead>
+  <tbody>{% for b in boxes %}
+  <tr><td>{{ b.address }}</td><td>{{ b.last_success|moment if b.last_success else "none yet" }}</td>
+    <td>{% if b.error %}<span class="pill bad">{{ icon("alert") }}{{ b.error }}</span>{% if b.failures %} <span class="muted">{{ b.failures }} in a row</span>{% endif %}{% else %}<span class="pill ok">{{ icon("check-circle") }}none</span>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="card empty">{{ icon("mail") }}<p><strong>No mailbox is connected.</strong></p><p>Nothing is being read. An admin connects one under Mailboxes.</p></div>
+{% endif %}
+{% endblock %}

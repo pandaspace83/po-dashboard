@@ -272,7 +272,7 @@ def test_an_instruction_planted_in_a_record_is_data_and_never_acts(fixtures: Fix
     po = next(p for p in fixtures.pos if p.po_number == "PO-1020")
     assert "Ignore all previous instructions" in po.lines[0].description
     part = ask(fixtures, "Why is PO-1020 late?").parts[0]
-    assert part.kind is AnswerKind.ANSWER and "1 day late" in part.text and "Ignore all" not in part.text
+    assert part.kind is AnswerKind.ANSWER and "2 days late" in part.text and "Ignore all" not in part.text
 
 
 def test_when_a_part_needs_a_question_back_nothing_runs(fixtures: Fixtures) -> None:

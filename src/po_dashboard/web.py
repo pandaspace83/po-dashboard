@@ -34,17 +34,20 @@ from po_dashboard.pages import (
     documents,
     entries,
     errors,
+    followups,
     mailboxes,
     orders,
     quickbooks,
     reports,
     review,
     sales_invoices,
+    system,
     vendors,
 )
 from po_dashboard.pages.formats import money, quantity
 from po_dashboard.pages.tables import with_query
-from po_dashboard.scheduler.loop import run_extractor, run_forever
+from po_dashboard.scheduler.health import banner as health_banner
+from po_dashboard.scheduler.loop import run_extractor, run_forever, run_rules
 from po_dashboard.scheduler.scanner import Scanner
 
 HERE = Path(__file__).parent
@@ -61,10 +64,11 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         tasks: list[asyncio.Task[None]] = []
-        if start_scanner:  # the two clocks: mail comes in, and the model reads (DEC-54)
+        if start_scanner:  # the clocks: mail comes in, the model reads (DEC-54), and the alert rules run hourly
             store = FileStore(settings.data_dir / "originals")
             tasks.append(asyncio.create_task(run_forever(Scanner(engine, store, model=settings.model))))
             tasks.append(asyncio.create_task(run_extractor(Extractor(engine, store, settings, extract=llm.extract))))
+            tasks.append(asyncio.create_task(run_rules(engine)))
         try:
             yield
         finally:
@@ -80,7 +84,10 @@ def create_app(
     app.state.google_http = None  # the HTTP client for Google's calls; tests put a pretend Google here
     app.state.templates = Jinja2Templates(directory=HERE / "templates")
     app.state.templates.env.globals.update(
-        app_name=APP_NAME, has_logo=(HERE / "static" / "brand" / "logo.png").is_file(), with_query=with_query
+        app_name=APP_NAME,
+        has_logo=(HERE / "static" / "brand" / "logo.png").is_file(),
+        with_query=with_query,
+        health_banner=lambda: health_banner(engine),
     )
 
     app.state.templates.env.filters.update(
@@ -112,6 +119,8 @@ def create_app(
     app.include_router(orders.router)
     app.include_router(entries.router)
     app.include_router(reports.router)
+    app.include_router(followups.router)
+    app.include_router(system.router)
     app.add_exception_handler(HTTPException, errors.http_error)
     app.add_exception_handler(RequestValidationError, errors.validation_error)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")

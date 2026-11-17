@@ -17,6 +17,7 @@ from po_dashboard.intake.store import FileStore
 from po_dashboard.ledger.errors import LedgerError, parse_seen
 from po_dashboard.pages import tables
 from po_dashboard.pages.common import CurrentUser, Db, render
+from po_dashboard.rules import alerts
 
 router = APIRouter(prefix="/review")
 
@@ -63,8 +64,10 @@ def _then(
     extraction_id: int,
     act: Callable[[], object],
     where: Callable[[int], str],
+    changes_ledger: bool = False,
 ) -> Response:
-    """Run one action; on a refusal show the message's page again with the reason, otherwise go on to `where`."""
+    """Run one action; on a refusal show the message's page again with the reason, otherwise go on to `where`. An
+    action that changed the ledger brings the alerts up to date afterwards (DEC-75 (1))."""
     row = db.get(Extraction, extraction_id)
     document = db.get(SourceDocument, row.document_id) if row else None
     if document is None:
@@ -75,7 +78,10 @@ def _then(
     except LedgerError as problem:
         db.rollback()
         return _message_page(request, db, user, document.message_id, str(problem), 400)
-    return RedirectResponse(where(document.message_id), status_code=303)
+    message_id = document.message_id
+    if changes_ledger:
+        alerts.refresh_quietly(db)
+    return RedirectResponse(where(message_id), status_code=303)
 
 
 @router.post("/{extraction_id}/accept", response_class=HTMLResponse, response_model=None)
@@ -88,7 +94,8 @@ async def accept(request: Request, db: Db, user: CurrentUser, extraction_id: int
     def act() -> None:
         accepting.accept(db, extraction_id, parse_seen(form.get("version")), form, user, client)
 
-    return _then(db, request, user, extraction_id, act, lambda message_id: f"/review/message/{message_id}")
+    return _then(db, request, user, extraction_id, act, lambda message_id: f"/review/message/{message_id}",
+                 changes_ledger=True)  # fmt: skip
 
 
 @router.post("/{extraction_id}/reject", response_class=HTMLResponse, response_model=None)

@@ -73,7 +73,7 @@ flowchart LR
 | Extraction model | `qwen2.5:14b-instruct` (9 GB), temperature 0, fixed seed | Decided | DEC-05 |
 | PDF text | `pypdf` (text PDFs); Tesseract OCR for scans, images and scanned PDFs (DEC-51) | Decided | Tesseract 5 was already on the owner's Mac; Pillow reads the images |
 | Spreadsheets, Word | openpyxl, csv, python-docx | Assumed | |
-| Mail: Microsoft 365 | Microsoft Graph, read-only, message delta query per folder. Access to the one shared mailbox is verified at PD-6.0 (§7) | Expected, confirmed at the switch (OPEN-14) | DEC-06, DEC-30, DEC-31. Delta tracking is per folder and returns a saved delta link for the next round. How attachments come back through delta is **to verify in Phase 6** |
+| Mail: Microsoft 365 | Microsoft Graph, read-only, message delta query per folder. Access to the one shared mailbox is verified at PD-6.0 (§7) | Confirmed by the owner, 2026-11-13 (OPEN-14); access verified at PD-6.0 | DEC-06, DEC-30, DEC-31. Delta tracking is per folder and returns a saved delta link for the next round. How attachments come back through delta is **to verify in Phase 6** |
 | Mail: Gmail | The Gmail API with Google's sign-in page, or IMAP with an app password. Used for the build and the demo until the switch | Open | DEC-31, OPEN-04 |
 | Mail: files | Folder of `.eml` files | Decided | DEC-06 |
 | Secrets | macOS Keychain through `keyring`; never a file in the repo | Assumed | NFR-08 |
@@ -102,7 +102,7 @@ Tables, with the fields that matter. Every table has `id`, `created_at`; accepte
 | `invoice` / `invoice_line` | invoice_number, invoice_date, total; line_id, qty, price |
 | `invoice_charge` | invoice_id, kind (freight, tariff, tax, other), label as printed, amount: charges that are not goods (DEC-48, Phase 4) |
 | `shipment_tracking` | shipment_id, tracking_number, carrier: every tracking number of a shipment notice (a notice can list several boxes); `shipment.tracking_number` keeps the first for display (Phase 4) |
-| `alert` | po_line_id (or po_id), rule, state (open, snoozed, dismissed, cleared), snoozed_until, first_seen, last_changed |
+| `alert` | rule, po_id, po_line_id (empty for `no_ack`, which is per PO), state (open, contacted, snoozed, dismissed, cleared), basis (the fact it rests on, DEC-75 (9)), quiet_until, first_seen, last_changed, cleared_at. Built in PD-5.1 (migration 0011) |
 | `contact_log` | alert_id, user_id, note, contacted_at: "marked contacted" entries |
 | `app_user` | email (lower case, unique), password hash, role, sealed TOTP secret, totp_confirmed_at, last_totp_step, failed attempts, locked_until, must_change_password, temp_password_expires_at, disabled_at |
 | `session` | user_id, token hash, stage (pending, full), csrf_token (stored in clear on purpose: useless without the session cookie), created_at, last_seen_at, expires_at |
@@ -440,22 +440,22 @@ first line does not hold and the read-only line rests on our code, so the wordin
 
 ## 8. Alert rules
 
-Evaluated after every accepted document and once an hour. An alert is keyed by (line or PO, rule), so the same
+*Phase 5 design: DEC-75 (stored alerts; v1 raises the six vendor rules; `mismatch` stays a Review flag; `scan_stale` is the health banner; Contacted is quiet for 5 business days; thresholds on an admin Settings page; one late test for Open items and the alerts, DEC-75 (8); what an alert rests on, DEC-75 (9)).* Evaluated after every accepted document or entry by hand and once an hour (`rules/alerts.py`). The rules read the same open-items flags as the Open items page (`ledger/reports.py`), so the two cannot disagree. An alert is keyed by (line or PO, rule), so the same
 condition never creates two. It clears itself when the condition clears. Defaults are settings (DEC-22).
 
 | Rule | Raised when | Default |
 |---|---|---|
-| `no_ack` | PO sent more than N days ago and no accepted acknowledgement | 2 business days |
-| `overdue` | line open, promised date (else requested date) passed, not fully shipped | 1 day grace |
+| `no_ack` | PO sent more than N business days ago and a line has no accepted acknowledgement. One alert per PO | 2 business days |
+| `overdue` | line open, no shipment estimate, and more than the grace has passed since its promised date. The requested date is never used (DEC-75 (8)) | 1 day grace (calendar) |
 | `date_slip` | an accepted ack moved a promised date later | any slip |
 | `unconfirmed_balance` | an ack confirmed a different quantity from the PO (including 0), or gave no date. A different quantity tells the purchaser the original PO needs updating, outside this app (DEC-36) | immediately |
-| `shipment_late` | shipped, ETA passed, not invoiced | 2 days grace |
+| `shipment_late` | line open and more than the grace has passed since its latest shipment estimate. Clears when the line closes: a full invoice (DEC-36), by hand, or per QuickBooks | 2 days grace (calendar) |
 | `due_soon` | promised date within N days and nothing shipped (a nudge before it is late) | 3 days |
 | `mismatch` | accepted ack or invoice differs from the PO in price, or bills more than ordered | immediately; a review flag, not a vendor follow-up |
 | `scan_stale` | no successful scan for 30 minutes | system alert, NFR-05 |
 
-Actions: **Contacted** (note, stored in `contact_log`; the alert is quiet until its next trigger date or a change),
-**Snooze until** a date, **Dismiss**. A change in the line's state reopens a snoozed or dismissed alert.
+Actions: **Contacted** (note, stored in `contact_log`; the alert is quiet for 5 business days, a setting, or until the line changes),
+**Snooze until** a date, **Dismiss**. A change in the fact the alert rests on (DEC-75 (9)) reopens a contacted, snoozed or dismissed alert.
 Each alert page offers a drafted message (REQ-FU-03) listing the lines, quantities, PO number and dates. The app does
 not send it.
 
@@ -737,7 +737,7 @@ po-dashboard/
     extraction/  prompts.py (versioned), schema.py, extractor.py
     validation/  validator.py
     ledger/      status.py, accept.py (the tables are in db/ledger.py)
-    rules/       alerts.py, drafts.py
+    rules/       alerts.py (the rules engine, PD-5.1; the thresholds are ledger/thresholds.py, drafts ledger/drafts.py)
     models/      llm.py (the only module that calls Ollama)
     scheduler/   scanner loop
     db/ ops/     migrations, backup, health
@@ -905,9 +905,9 @@ that a page already uses.
 | QuickBooks uploads, the periods they cover, the latest one | `sales_import`, `views.last_uploads`, the engine's `covers` and `first_gap` | Built |
 | Email and attachment text | `source_message` and `source_document`, as the text step stored it (DEC-51) | Built; nothing has been read by the model yet (Phase 4) |
 | What kind of document an email is | The extractor's `doc_type` (`extraction/schema.DOC_TYPES`, plus `customer_purchase_order` in PD-8.8) and the review state in `extraction` | Queue built; answers from PD-4.1 on. **The assistant never classifies mail itself** |
-| Alerts with Contacted, Snooze and Dismiss | `rules/` (§8, Phase 5) | Not built. Until then "alerts" means the open-items flags and the reconciliation exceptions |
+| Alerts with Contacted, Snooze and Dismiss | `rules/alerts.py` and the `alert` table (§8, Phase 5) | The rules engine and the stored alerts are built (PD-5.1); Contacted, Snooze, Dismiss and the Follow-ups screen are PD-5.2. Until the assistant reads the table, "alerts" means the open-items flags and the reconciliation exceptions |
 | A drafted follow-up | `ledger/drafts.py` (PD-5.3, DEC-40) | Built (fixed templates, OPEN-29 (a)). DRAFT uses it |
-| Vendor performance | nothing | Not built. Defined (OPEN-31): on-time share and average days late against the first promised date, business days to acknowledge, slips per PO, short shipments; plain code in `ledger/` (PD-9.9) |
+| Vendor performance | nothing | Not built. Defined (OPEN-31): on-time share and average days late against the first promised date, business days to acknowledge, slips per PO (times a PO's promised dates moved), short shipments (lines shipped short of the ordered quantity); plain code in `ledger/` (PD-9.9) |
 | Model calls | `models/llm.py` | `extract` only; gains one structured call (PD-9.2) |
 | Who is asking, and their role | `auth/` (`AppUser.role`: admin or buyer) | Built |
 

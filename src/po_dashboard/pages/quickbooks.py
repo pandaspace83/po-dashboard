@@ -24,6 +24,7 @@ from po_dashboard.ledger import quickbooks as qb
 from po_dashboard.ledger.errors import LedgerError, when
 from po_dashboard.ledger.sheets import MAX_BYTES
 from po_dashboard.pages.common import CurrentUser, Db, client_address, render
+from po_dashboard.rules import alerts
 
 router = APIRouter(prefix="/orders/quickbooks")
 HOLD_SECONDS = 15 * 60
@@ -112,5 +113,6 @@ def create(request: Request, db: Db, user: CurrentUser, token: Annotated[str, Fo
     except (LedgerError, qb.QuickBooksRejected) as problem:
         db.rollback()
         return _page(request, user, 400, error=f"Nothing was created. {problem}")
+    alerts.refresh_quietly(db)
     return RedirectResponse(f"/orders?imported={len(result.created)}&waiting={result.waiting}&source=quickbooks",
                             status_code=303)  # fmt: skip
