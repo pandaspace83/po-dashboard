@@ -4,8 +4,9 @@
 > (DEF-026, emailed POs get a date sent) is done. Gmail end to end on synthetic mail (PD-4.8) and drafted follow-ups (PD-5.3) are done. **Phase 8** is built
 > except PD-8.8. **Phase 9, the assistant: Stage 1 is built and reviewed** (PD-9.0 to PD-9.7); Stage 2 waits for the
 > core. **Order (owner, PD-9.7 review, 2026-11-13, DEC-74), replacing the order of 2026-11-12:** (1) PD-4.9, emailed POs
-> get their date sent (done). (2) Phase 5, alerts and follow-ups (PD-5.0 to PD-5.5, all done 2026-11-16). (3) PD-4.7, the 14b model measured on the
-> golden set. (4) The assistant's Stage 2 on live records (PD-9.8.0 to PD-9.13). (5) Phase 6 (Outlook, the production
+> get their date sent (done). (2) Phase 5, alerts and follow-ups (PD-5.0 to PD-5.5, all done 2026-11-16). (3) The
+> assistant's Stage 2 on live records (PD-9.8.0 to PD-9.13), code first, its 14b runs overnight (owner, 2026-11-16).
+> (4) PD-4.7, the 14b model measured on the golden set. (5) Phase 6 (Outlook, the production
 > laptop) and PD-8.8. **Gate:** PD-4.7 must run before any real mail is read or Outlook is connected (DEC-13). The
 > deferred list below waits until the front end, backend and AI layer are finished; PD-4.7 is taken out of it by the
 > order above.
@@ -29,7 +30,7 @@ The rest is following this plan, which suits Sonnet. I will say before each swit
 this list gathers what the plan already marks as skipped or waiting for the owner.*
 
 - PD-4.7: the golden set through the whole pipeline on the 14b model, with PD-2.5's first score. **Moved back into the
-  order at PD-9.7 (DEC-74): after Phase 5, before the assistant's Stage 2.** Until it runs, the
+  order at PD-9.7 (DEC-74): after Phase 5; since 2026-11-16 straight after the assistant's Stage 2.** Until it runs, the
   model's accuracy is not measured; a person accepting every document (DEC-08) is the safeguard.
 - TC-MAIL-28 (PD-3.7): the owner's check of the Mailboxes screen with the real Google account.
 - PD-1.10a.4: the owner's check of the QuickBooks load ([BROWSER_CHECK_QUICKBOOKS.md](../test-evidence/BROWSER_CHECK_QUICKBOOKS.md)).
@@ -282,7 +283,8 @@ already downloaded).*
 - [~] PD-4.7 The golden set through the whole pipeline: each PDF, scan and spreadsheet inside an email from its vendor's
   domain (a "please see attached" body, which must land in No order facts); a database built from each case's
   `po_context`; T-1 to T-5 and seconds per document (NFR-11) on the 14b model (Opus). **Skipped by the owner,
-  2026-11-12;** back in the order at PD-9.7 (DEC-74): after Phase 5, before the assistant's Stage 2.
+  2026-11-12;** back in the order at PD-9.7 (DEC-74): after Phase 5; moved to straight after the assistant's Stage 2 by
+  the owner on 2026-11-16. Its whole-pipeline script is not written yet (`evals/score.py` scores document text only).
 
 - [x] PD-4.8 Gmail end to end on synthetic mail (owner's order, 2026-11-12). **Done 2026-11-13: run on the real 14b model through a folder mailbox (TC-GMAIL-01) and through the real Gmail test account (TC-GMAIL-02, owner confirmed Gmail untouched): 23 of 25 documents as expected both times; the two that differ are DEF-025 (open) and a wording difference.** `scripts/gmail_e2e.py` (build, folder, seed, report) and `scripts/gmail_e2e_send.py` (sends the made-up set into the test account with an app password typed at a prompt).
   Real Gmail test account (synthetic mail only, DEC-13, DEC-31), real scanner, real `qwen2.5:14b-instruct`, Review and
@@ -503,13 +505,23 @@ every test.*
   from unreviewed text with models of 0.3 to 1.2 GB beside the 14b. **Order changed:** PD-4.9, Phase 5 and PD-4.7 come
   before Stage 2, because the assistant reads what they produce.
 
-**Stage 2: the assistant on live records (§17.6, §17.8). After Phase 5 and PD-4.7 (DEC-74). No text search.**
+**Stage 2: the assistant on live records (§17.6, §17.8). After Phase 5 (DEC-74); built before PD-4.7, with its 14b runs
+overnight (owner, 2026-11-16). No text search. Design: DEC-77.**
 
-- [ ] PD-9.8.0 Documentation pass (DEC-25): the vendor-performance period and where it shows besides the assistant
+- [x] PD-9.8.0 Documentation pass (DEC-25): the vendor-performance period and where it shows besides the assistant
   (OPEN-31); the page's design; Phase 5's alerts read in place of the open-items flags; the test cases.
-- [ ] PD-9.8 Names on record found by code (DEC-66): a read method for the vendor and customer names, an exact match
+  **Done 2026-11-16.** The owner: Stage 2's code now, the 14b overnight when the Mac is idle (DEC-74 changed; PD-4.7
+  straight after Stage 2); vendor performance over all time, shown on each vendor's page (OPEN-31). Phase 5 committed
+  first (10e38b1). Design in DEC-77: names on record found by code, the five measures counted, the live adapter on its
+  own `query_only` engine, alerts from the Phase 5 queue, email-wording questions answered with links, the quantity and
+  invoice-difference drafts, the page and its audit row. Test cases are added with each task's tests (TC-AS-11 on).
+- [x] PD-9.8 Names on record found by code (DEC-66): a read method for the vendor and customer names, an exact match
   (`name_key`) in the question's words, the model still asked only when the rules cannot decide; the evaluation set
   re-run (the Acme Fasteners miss).
+  **Done 2026-11-16 (TC-AS-11), on the stub model; the 14b re-run is overnight.** `RecordsBackend.names()`;
+  `classify.find_identifiers` finds a whole name on record, the longer winning across vendors and customers (a bug the
+  first test run found: the customer "Acme" was taken inside the vendor "Acme Fasteners"). Q011, Q012 and Q034 now need
+  no model call; four new cases (Q090 to Q093), 93 of 93 on the stub.
 - [ ] PD-9.9 Vendor performance (OPEN-31): `ledger/performance.py`, plain code tested like the status engine; the
   assistant reports it and never works it out.
 - [ ] PD-9.10 The live adapter: `RecordsBackend` over the functions in §17.1 on a connection with `PRAGMA query_only =

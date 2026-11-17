@@ -881,7 +881,8 @@ service of §16.2. Until then customer POs come in by hand or by file.
 
 *Proposed 2026-11-12 from the owner's brief; approved by the owner on 2026-11-13. Stage 1 (PD-9.1 to PD-9.6) is built
 and was reviewed by the owner at PD-9.7 (2026-11-13): DEC-64 to DEC-69 are Decided, OPEN-29 and OPEN-31 are answered, and
-retrieval over email text is PO Dashboard 2.0 (DEC-74). Stage 2 (§17.6, §17.8) is built after Phase 5 and PD-4.7.*
+retrieval over email text is PO Dashboard 2.0 (DEC-74). Stage 2 (§17.6, §17.8) is built after Phase 5, before PD-4.7
+(owner, 2026-11-16); its design is DEC-77.*
 
 A chat in which a signed-in person asks about the app's records in their own words ("Why is PO-1005 flagged?",
 "Summarise the overdue supplier orders", "Draft a note asking the vendor for an update") and gets an answer that names
@@ -905,9 +906,9 @@ that a page already uses.
 | QuickBooks uploads, the periods they cover, the latest one | `sales_import`, `views.last_uploads`, the engine's `covers` and `first_gap` | Built |
 | Email and attachment text | `source_message` and `source_document`, as the text step stored it (DEC-51) | Built; nothing has been read by the model yet (Phase 4) |
 | What kind of document an email is | The extractor's `doc_type` (`extraction/schema.DOC_TYPES`, plus `customer_purchase_order` in PD-8.8) and the review state in `extraction` | Queue built; answers from PD-4.1 on. **The assistant never classifies mail itself** |
-| Alerts with Contacted, Snooze and Dismiss | `rules/alerts.py` and the `alert` table (§8, Phase 5) | The rules engine and the stored alerts are built (PD-5.1); Contacted, Snooze, Dismiss and the Follow-ups screen are PD-5.2. Until the assistant reads the table, "alerts" means the open-items flags and the reconciliation exceptions |
+| Alerts with Contacted, Snooze and Dismiss | `rules/alerts.py`, the `alert` table and `ledger/followups` (§8, Phase 5) | Built (Phase 5). Stage 2 reads the stored alerts for "alerts" and "follow-ups" on the purchasing side (DEC-77 (4)); "preliminary" and "confirmed" stay the reconciliation's |
 | A drafted follow-up | `ledger/drafts.py` (PD-5.3, DEC-40) | Built (fixed templates, OPEN-29 (a)). DRAFT uses it |
-| Vendor performance | nothing | Not built. Defined (OPEN-31): on-time share and average days late against the first promised date, business days to acknowledge, slips per PO (times a PO's promised dates moved), short shipments (lines shipped short of the ordered quantity); plain code in `ledger/` (PD-9.9) |
+| Vendor performance | `ledger/performance.py` (PD-9.9) | Defined (OPEN-31, counted as DEC-77 (2)): on-time share and average days late against the first promised date, business days to acknowledge, slips per PO (times a PO's promised dates moved later), short shipments; all time; shown on each vendor's page too |
 | Model calls | `models/llm.py` | `extract` only; gains one structured call (PD-9.2) |
 | Who is asking, and their role | `auth/` (`AppUser.role`: admin or buyer) | Built |
 
@@ -1000,7 +1001,7 @@ document is being read or the Mac is short of memory (PD-2.5 saw 3 tokens a seco
   is busy.
 - **Measured.** Every call keeps its seconds and Ollama's token counts in the turn's trace.
 
-### 17.6 Stage 2: the workflows (reviewed at PD-9.7; built after Phase 5 and PD-4.7)
+### 17.6 Stage 2: the workflows (reviewed at PD-9.7; designed in DEC-77; built after Phase 5)
 
 **ASK.** (1) Structured only (DEC-74): an identifier, a name on record or a filter goes to the fixed read function for
 it, and the answer is that result in words, with a link to the record and, for a fact from an accepted document, to
@@ -1057,3 +1058,9 @@ seconds per question, and memory beside the 14b model. The 20 to 25 and 5 to 10 
 A page `/assistant` behind the sign-in gate: a form post with the security token, answered in place by HTMX (DEC-45),
 each source a link to its existing page, and one audit row per question (who, when, the intents, which records were
 read). Nothing is joined until Stage 1 has been reviewed and Stage 2 approved.
+
+*As designed at PD-9.8.0 (DEC-77 (7)):* "Assistant" in the top bar for everyone signed in. The answer goes to the top
+of the list; a post without HTMX gets a redirect, so Reload never asks again. The server keeps the session's last 10
+answers and the records they cited in memory (never on disk; gone at sign-out or restart). The live records come
+through `assistant/live.py`, whose engine sets `PRAGMA query_only = ON` on every connection. The audit row
+(`assistant.ask`) holds the intents, the kinds of answer and the records cited, never the question's words.

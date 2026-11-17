@@ -178,23 +178,8 @@
    "sources": [
     "Vendor Acme Fasteners"
    ],
-   "calls": 1
-  },
-  "model": [
-   {
-    "parts": [
-     {
-      "intent": "ask",
-      "words": "Which POs has Acme Fasteners got open?",
-      "identifiers": {
-       "vendors": [
-        "Acme Fasteners"
-       ]
-      }
-     }
-    ]
-   }
-  ]
+   "calls": 0
+  }
  },
  {
   "id": "Q012",
@@ -207,23 +192,8 @@
    "includes": [
     "Customer PO CP-2001"
    ],
-   "calls": 1
-  },
-  "model": [
-   {
-    "parts": [
-     {
-      "intent": "ask",
-      "words": "What does Northwind Racing owe us?",
-      "identifiers": {
-       "customers": [
-        "Northwind Racing"
-       ]
-      }
-     }
-    ]
-   }
-  ]
+   "calls": 0
+  }
  },
  {
   "id": "Q013",
@@ -567,23 +537,8 @@
    "includes": [
     "PO-1007 line 1"
    ],
-   "calls": 1
-  },
-  "model": [
-   {
-    "parts": [
-     {
-      "intent": "draft",
-      "words": "Draft a note to Acme Fasteners.",
-      "identifiers": {
-       "vendors": [
-        "Acme Fasteners"
-       ]
-      }
-     }
-    ]
-   }
-  ]
+   "calls": 0
+  }
  },
  {
   "id": "Q035",
@@ -1511,6 +1466,85 @@
       "intent": "unsupported",
       "words": "What is the weather in Paris?",
       "identifiers": {}
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "Q090",
+  "category": "names",
+  "question": "Draft a note to acme   FASTENERS.",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "PO-1005 line 1",
+    "DRAFT"
+   ],
+   "draft_to": "orders@acme.example.com",
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q091",
+  "category": "names",
+  "question": "What is open with Northwind Metals?",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "Northwind Metals has 1 open line"
+   ],
+   "sources": [
+    "Vendor Northwind Metals"
+   ],
+   "excludes": [
+    "Northwind Racing"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q092",
+  "category": "names",
+  "question": "Summarize Tailspin Motorsport",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "Tailspin Motorsport"
+   ],
+   "excludes": [
+    "Northwind"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q093",
+  "category": "names",
+  "question": "Is Northwind behind?",
+  "expect": {
+   "kinds": [
+    "clarify"
+   ],
+   "calls": 1
+  },
+  "model": [
+   {
+    "parts": [
+     {
+      "intent": "ask",
+      "words": "Is Northwind behind?",
+      "identifiers": {
+       "vendors": [
+        "Northwind Metals"
+       ]
+      }
      }
     ]
    }

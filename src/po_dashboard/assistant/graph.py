@@ -147,7 +147,8 @@ class AssistantGraph:
         made = state.get("rewrite")
         words = made["question"] if made else state["question"]
         try:
-            found, calls = classify.classify(words, context=_context(state), settings=self.settings, chat=self.chat)
+            found, calls = classify.classify(words, context=_context(state), settings=self.settings, chat=self.chat,
+                                             names=self.backend.names())  # fmt: skip
         except llm.ModelBusy:
             return _early(answers.busy())
         except llm.ModelUnavailable:

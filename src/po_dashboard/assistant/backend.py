@@ -234,12 +234,24 @@ class Uploads(_Row):
         return first_gap(self.periods, start, end)
 
 
+class Names(_Row):
+    """The vendor and customer names on record, as the records write them (DEC-66, DEC-77 (1)): what code looks for in a
+    question's words, so naming one costs no model call."""
+
+    vendors: tuple[str, ...] = ()
+    customers: tuple[str, ...] = ()
+
+
 @runtime_checkable
 class RecordsBackend(Protocol):
     """What the workflows may read. Every method reads; none writes."""
 
     def as_of(self) -> date:
         """The day lateness and the other results are worked out for."""
+        ...
+
+    def names(self) -> Names:
+        """The vendor and customer names on record."""
         ...
 
     def po_status(self, po_number: str) -> PoStatus | None:
@@ -309,6 +321,13 @@ class SyntheticBackend:
 
     def as_of(self) -> date:
         return self._data.as_of
+
+    def names(self) -> Names:
+        customers = [o.customer for o in self._data.customer_orders]
+        customers += [e.customer for e in self._data.exceptions if e.customer]
+        return Names(
+            vendors=tuple(dict.fromkeys(po.vendor for po in self._data.pos)), customers=tuple(dict.fromkeys(customers))
+        )
 
     def po_status(self, po_number: str) -> PoStatus | None:
         wanted = po_number.strip().lower()

@@ -184,7 +184,7 @@ def test_fixtures_that_say_what_the_app_never_would_are_refused() -> None:
 
 
 def test_the_backend_only_reads(backend: SyntheticBackend) -> None:
-    reads = {"as_of", "po_status", "open_items", "customer_orders", "exceptions", "uploads"}
+    reads = {"as_of", "names", "po_status", "open_items", "customer_orders", "exceptions", "uploads"}
     interface = {n for n, _ in inspect.getmembers(RecordsBackend, inspect.isfunction) if not n.startswith("_")}
     assert interface == reads
     public = {n for n, _ in inspect.getmembers(SyntheticBackend) if not n.startswith("_")}
@@ -222,3 +222,9 @@ def test_the_assistant_imports_nothing_that_writes_mails_or_files_documents() ->
             for name in names:
                 bad = [n for n in NEVER_IMPORTED if name == n or name.startswith(n + ".")]
                 assert not bad, f"{path.name} imports {name}"
+
+
+def test_the_names_on_record_are_the_fixtures_vendors_and_customers_once_each(backend: SyntheticBackend) -> None:
+    names = backend.names()
+    assert names.vendors == ("Acme Fasteners", "Northwind Metals", "Contoso Plastics", "Fabrikam Electric")
+    assert names.customers == ("Northwind Racing", "Tailspin Motorsport")

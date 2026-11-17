@@ -255,3 +255,48 @@ def test_a_prompt_file_without_a_version_header_is_refused(tmp_path, monkeypatch
     monkeypatch.setattr(prompting, "PROMPTS", tmp_path)
     with pytest.raises(ValueError):
         prompting.load("x")
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# PD-9.8: names on record found by code (DEC-66, DEC-77 (1))
+
+NAMES = c.Names(
+    vendors=("Acme Fasteners", "Acme", "Northwind Metals", "Café Ünal"), customers=("Northwind Racing", "Acme")
+)
+
+
+def test_a_name_on_record_is_found_whole_ignoring_case_and_spaces_and_kept_as_the_record_writes_it() -> None:
+    assert c.names_in("Draft a note to acme   FASTENERS.", NAMES.vendors) == ("Acme Fasteners",)  # the longer wins
+    assert c.names_in("Is Northwind behind?", NAMES.vendors + NAMES.customers) == ()  # never a near match
+    assert c.names_in("Acmeco and AcmeFasteners", NAMES.vendors) == ()  # whole words only, no near spelling
+    assert c.names_in("Northwind Racing, then Northwind Metals", NAMES.vendors + NAMES.customers) == (
+        "Northwind Racing", "Northwind Metals",
+    )  # fmt: skip
+    assert c.names_in("what about café ünal's order?", NAMES.vendors) == ("Café Ünal",)
+
+
+def test_naming_a_vendor_on_record_lets_the_rules_decide_with_no_model_call() -> None:
+    got, model = run("Draft a note to Acme Fasteners.", names=NAMES)
+    assert got.parts[0].intent is Intent.DRAFT and got.parts[0].identifiers.vendors == ("Acme Fasteners",)
+    assert got.parts[0].identifiers.side is Side.PURCHASING and model.sent == []
+    got, model = run("Which POs has acme fasteners got open?", names=NAMES)
+    assert got.parts[0].intent is Intent.ASK and Reason.IDENTIFIER in got.parts[0].reasons and model.sent == []
+
+
+def test_a_name_that_is_both_a_vendor_and_a_customer_is_both_and_takes_no_side() -> None:
+    ids = c.find_identifiers("What is open for Acme?", NAMES)
+    assert ids.vendors == ("Acme",) and ids.customers == ("Acme",) and ids.side is None
+    ids = c.find_identifiers("What is open for Acme Fasteners?", NAMES)  # the customer Acme is inside a longer name
+    assert ids.vendors == ("Acme Fasteners",) and ids.customers == () and ids.side is Side.PURCHASING
+
+
+def test_without_names_the_rules_still_leave_a_name_to_the_model() -> None:
+    q = "Draft a note to Acme Fasteners."
+    got, model = run(q, Model({"parts": [part("draft", q, vendors=["Acme Fasteners"])]}))
+    assert len(model.sent) == 1 and got.parts[0].intent is Intent.DRAFT
+
+
+def test_a_name_the_model_leaves_out_is_filled_in_from_the_records() -> None:
+    q = "Draft a summary for Northwind Metals"  # a draft word and a summary word: the rules leave it to the model
+    got, model = run(q, Model({"parts": [part("summarize", q)]}), names=NAMES)
+    assert len(model.sent) == 1 and got.parts[0].identifiers.vendors == ("Northwind Metals",)

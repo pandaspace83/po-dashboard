@@ -19,6 +19,7 @@ from typing import Literal
 from pydantic import ValidationError
 
 from po_dashboard.assistant import prompting
+from po_dashboard.assistant.backend import Names
 from po_dashboard.assistant.contracts import (
     MAX_PARTS,
     Classification,
@@ -95,9 +96,39 @@ def sentences(question: str) -> list[str]:
     return [s.strip() for s in _SENTENCES.split(question) if s.strip()]
 
 
-def find_identifiers(words: str) -> Identifiers:
-    """The identifiers and dates the words state, found by pattern, as written. Vendor and customer names are not
-    found here: only the model reads those, and code checks them."""
+def _names_found(words: str, names: Names) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The vendor and customer names on record that stand whole in the words, compared as `name_key` compares them
+    (case and runs of spaces ignored), in the order the words give them, each as the record writes it. Where two
+    overlap ("Acme" inside "Acme Fasteners"), the longer wins, across vendors and customers alike; a name that is both a
+    vendor and a customer is both. Never a near match (DEC-66, DEC-77 (1))."""
+    text = name_key(words)
+    wanted = [(name, 0) for name in names.vendors] + [(name, 1) for name in names.customers]
+    taken: list[tuple[int, int, str, int]] = []
+    for name, kind in sorted(dict.fromkeys(wanted), key=lambda pair: -len(name_key(pair[0]))):
+        key = name_key(name)
+        if not key:
+            continue
+        for m in re.finditer(r"(?<!\w)" + re.escape(key) + r"(?!\w)", text):
+            span = (m.start(), m.end())
+            clash = [t for t in taken if span[0] < t[1] and t[0] < span[1]]
+            if all((t[0], t[1]) == span and name_key(t[2]) == key for t in clash):
+                taken.append((*span, name, kind))
+    taken.sort()
+    vendors = tuple(dict.fromkeys(name for _, _, name, kind in taken if kind == 0))
+    customers = tuple(dict.fromkeys(name for _, _, name, kind in taken if kind == 1))
+    return vendors, customers
+
+
+def names_in(words: str, names: tuple[str, ...]) -> tuple[str, ...]:
+    """The names of one list that stand whole in the words (see `_names_found`)."""
+    return _names_found(words, Names(vendors=names))[0]
+
+
+def find_identifiers(words: str, names: Names | None = None) -> Identifiers:
+    """The identifiers and dates the words state, found by pattern, as written, and the vendor and customer names on
+    record that stand whole in them (`_names_found`). A name not on record is read only by the model, and code checks
+    it."""
+    vendors, customers = _names_found(words, names) if names else ((), ())
     customer_pos = [m.group(1) for m in _CUSTOMER_PO.finditer(words)]
     left = _CUSTOMER_PO.sub(" ", words)
     customer_pos += [m.group(0) for m in _CP.finditer(left) if m.group(0) not in customer_pos]
@@ -110,14 +141,16 @@ def find_identifiers(words: str) -> Identifiers:
     for m in _US.finditer(words):
         dates += _valid(f"{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}")
     side: Side | None = None
-    customer_side = bool(customer_pos or invoices or _CUSTOMER_SIDE.search(words))
-    purchasing_side = bool(pos or _PURCHASING_SIDE.search(words))
+    customer_side = bool(customer_pos or invoices or customers or _CUSTOMER_SIDE.search(words))
+    purchasing_side = bool(pos or vendors or _PURCHASING_SIDE.search(words))
     if customer_side != purchasing_side:
         side = Side.CUSTOMER if customer_side else Side.PURCHASING
     return Identifiers(
         po_numbers=tuple(dict.fromkeys(pos)),
         customer_po_numbers=tuple(dict.fromkeys(customer_pos)),
         invoice_numbers=tuple(dict.fromkeys(invoices)),
+        vendors=vendors,
+        customers=customers,
         dates=tuple(dict.fromkeys(dates)),
         side=side,
     )
@@ -138,8 +171,8 @@ class _Ruled:
     hint: Intent | None = None  # when the rules cannot decide but lean one way
 
 
-def _rule(words: str) -> _Ruled:
-    ids = find_identifiers(words)
+def _rule(words: str, names: Names | None = None) -> _Ruled:
+    ids = find_identifiers(words, names)
     if CHANGE_WORDS.search(words):
         return _Ruled(Part(intent=Intent.UNSUPPORTED, words=words, identifiers=ids,
                            reasons=(Reason.CHANGE_WORDS,), confidence=Confidence.HIGH))  # fmt: skip
@@ -235,8 +268,9 @@ def _norm(text: str) -> str:
 
 
 def _from_model(
-    sentence: str, reply: ModelClassification, hint: Intent | None, context: tuple[SourceRef, ...]
-) -> list[Part]:
+    sentence: str, reply: ModelClassification, hint: Intent | None, context: tuple[SourceRef, ...],
+    names: Names | None = None,
+) -> list[Part]:  # fmt: skip
     one_part = len(reply.parts) == 1
     parts: list[Part] = []
     for given in reply.parts:
@@ -245,19 +279,22 @@ def _from_model(
         words = given.words if in_sentence else sentence
         if not in_sentence and not one_part:
             raise ValueError("a part's words are not in the question")
-        parts.append(_checked_part(given, words, hint if one_part else None, context))
+        parts.append(_checked_part(given, words, hint if one_part else None, context, names))
     return parts
 
 
-def _checked_part(given: ModelPart, words: str, hint: Intent | None, context: tuple[SourceRef, ...]) -> Part:
+def _checked_part(
+    given: ModelPart, words: str, hint: Intent | None, context: tuple[SourceRef, ...], names: Names | None = None
+) -> Part:
     ids, lost = _checked(given.identifiers, words, context)
-    found = find_identifiers(words)  # what the patterns see, so a number the model left out is still used
+    # What the patterns and the names on record see, so a number or a name the model left out is still used.
+    found = find_identifiers(words, names)
     ids = Identifiers(
         po_numbers=ids.po_numbers or found.po_numbers,
         customer_po_numbers=ids.customer_po_numbers or found.customer_po_numbers,
         invoice_numbers=ids.invoice_numbers or found.invoice_numbers,
-        vendors=ids.vendors,
-        customers=ids.customers,
+        vendors=ids.vendors or found.vendors,
+        customers=ids.customers or found.customers,
         dates=ids.dates or found.dates,
         side=ids.side or found.side,
     )
@@ -290,7 +327,7 @@ def _checked_part(given: ModelPart, words: str, hint: Intent | None, context: tu
 
 
 def _ask_model(sentence: str, hint: Intent | None, context: tuple[SourceRef, ...], settings: Settings,
-               chat: Chat) -> tuple[list[Part], ModelCall]:  # fmt: skip
+               chat: Chat, names: Names | None = None) -> tuple[list[Part], ModelCall]:  # fmt: skip
     try:
         got = chat(settings, system=SYSTEM, user=prompting.fence(sentence), json_schema=SCHEMA, max_reply_tokens=400)
     except llm.BadAnswer:
@@ -298,7 +335,7 @@ def _ask_model(sentence: str, hint: Intent | None, context: tuple[SourceRef, ...
                                                       outcome="bad_answer")  # fmt: skip
     try:
         outcome: Literal["ok", "bad_answer"] = "ok"
-        parts = _from_model(sentence, ModelClassification.model_validate(got.answer), hint, context)
+        parts = _from_model(sentence, ModelClassification.model_validate(got.answer), hint, context, names)
     except (ValidationError, ValueError):
         parts, outcome = [_could_not_tell(sentence)], "bad_answer"
     call = ModelCall(step=Step.CLASSIFY, prompt_version=PROMPT_NAME, seconds=got.seconds,
@@ -320,10 +357,11 @@ def classify(
     context: tuple[SourceRef, ...] = (),
     settings: Settings | None = None,
     chat: Chat = llm.chat_json,
+    names: Names | None = None,
 ) -> tuple[Classification, tuple[ModelCall, ...]]:
     """The question's parts in the person's order, and the model calls made (none when the rules decided every
-    sentence). More than 3 parts is `too_many_parts`. `llm.ModelBusy` and `llm.ModelUnavailable` are not caught: the
-    graph answers those."""
+    sentence). `names` are the vendor and customer names on record, which code finds in the words. More than 3 parts
+    is `too_many_parts`. `llm.ModelBusy` and `llm.ModelUnavailable` are not caught: the graph answers those."""
     settings = settings or Settings()
     found = sentences(question)
     if len(found) > MAX_PARTS:
@@ -331,11 +369,11 @@ def classify(
     parts: list[Part] = []
     calls: list[ModelCall] = []
     for sentence in found:
-        ruled = _rule(sentence)
+        ruled = _rule(sentence, names)
         if ruled.part is not None:
             parts.append(ruled.part)
             continue
-        made, call = _ask_model(sentence, ruled.hint, context, settings, chat)
+        made, call = _ask_model(sentence, ruled.hint, context, settings, chat, names)
         parts += made
         calls.append(call)
     if len(parts) > MAX_PARTS:

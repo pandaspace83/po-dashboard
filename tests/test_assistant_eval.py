@@ -102,7 +102,7 @@ def test_the_assistants_one_way_to_the_model_is_the_gateway() -> None:
 
 def test_the_read_interface_has_no_method_that_writes_and_none_that_takes_sql() -> None:
     methods = {n for n in vars(records.RecordsBackend) if not n.startswith("_")}
-    assert methods == {"as_of", "po_status", "open_items", "customer_orders", "exceptions", "uploads"}
+    assert methods == {"as_of", "names", "po_status", "open_items", "customer_orders", "exceptions", "uploads"}
     for name in ("SyntheticBackend",):
         public = {n for n, v in vars(getattr(records, name)).items() if callable(v) and not n.startswith("_")}
         assert public <= methods | {"from_file"}
