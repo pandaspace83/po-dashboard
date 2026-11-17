@@ -308,3 +308,10 @@ ul.plan li { margin: 6px 0; }
 .banner { display: flex; gap: 9px; align-items: flex-start; padding: 10px max(16px, calc((100vw - 76rem) / 2)); background: var(--bad-tint); color: var(--bad); border-bottom: 1px solid #efc5c2; }
 .banner a { color: inherit; text-decoration: underline; }
 .strip { margin: 12px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* A short list of labelled facts: the vendor's performance (PD-9.9). */
+dl.facts { display: grid; gap: 6px 18px; grid-template-columns: max-content 1fr; margin: 0; }
+dl.facts > div { display: contents; }
+dl.facts dt { color: var(--muted); font-weight: 600; }
+dl.facts dd { margin: 0; }
+@media (max-width: 560px) { dl.facts { grid-template-columns: 1fr; } dl.facts dd { margin-bottom: 6px; } }

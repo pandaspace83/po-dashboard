@@ -522,8 +522,12 @@ overnight (owner, 2026-11-16). No text search. Design: DEC-77.**
   `classify.find_identifiers` finds a whole name on record, the longer winning across vendors and customers (a bug the
   first test run found: the customer "Acme" was taken inside the vendor "Acme Fasteners"). Q011, Q012 and Q034 now need
   no model call; four new cases (Q090 to Q093), 93 of 93 on the stub.
-- [ ] PD-9.9 Vendor performance (OPEN-31): `ledger/performance.py`, plain code tested like the status engine; the
+- [x] PD-9.9 Vendor performance (OPEN-31): `ledger/performance.py`, plain code tested like the status engine; the
   assistant reports it and never works it out.
+  **Done 2026-11-16 (TC-AS-12).** The five measures over all time, counted as DEC-77 (2), with a hand-worked ledger in
+  the tests (`tests/ledger_world.py` writes rows with fixed dates). A Performance section on each vendor's page; the
+  read method `vendor_performance`, whose row gives the page's own words; "how is Acme Fasteners doing?", "is Fabrikam
+  Electric reliable?" and "summarize vendor performance" are answered with no model call (Q094 to Q097, 97 of 97).
 - [ ] PD-9.10 The live adapter: `RecordsBackend` over the functions in §17.1 on a connection with `PRAGMA query_only =
   ON`, a test that a write fails in SQLite itself, the synthetic adapter's contract tests run against it, Phase 5's
   alerts, and the email link for each accepted acknowledgement, shipment and invoice (DEC-69).

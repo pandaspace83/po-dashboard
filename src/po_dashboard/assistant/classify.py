@@ -72,7 +72,8 @@ DRAFT_WORDS = re.compile(
 )
 SUMMARY_WORDS = re.compile(
     r"\b(?:summar(?:y|ise|ize|ies)|overview|list|everything|all\s+(?:the\s+)?(?:open|late|pos?|orders|invoices|"
-    r"exceptions|items|lines)|open items|exceptions|needs? attention)\b",
+    r"exceptions|items|lines)|open items|exceptions|needs? attention|(?:vendor|supplier)s?'?\s+performance|"
+    r"scorecards?)\b",
     re.IGNORECASE,
 )
 QUESTION_WORDS = re.compile(

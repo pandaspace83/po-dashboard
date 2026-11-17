@@ -20,6 +20,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from po_dashboard.customers.keys import name_key, po_key
 from po_dashboard.ledger.expected import Grace, expectation
+from po_dashboard.ledger.performance import VendorPerformance
+from po_dashboard.ledger.performance import words as performance_words
 from po_dashboard.ledger.thresholds import DEFAULTS
 from po_dashboard.quickbooks.reconciliation.engine import CODES, first_gap, merged
 from po_dashboard.quickbooks.reconciliation.views import LEVELS, STATUS_WORDS
@@ -234,6 +236,49 @@ class Uploads(_Row):
         return first_gap(self.periods, start, end)
 
 
+class PerformanceRow(_Row):
+    """One vendor's measures as `ledger/performance` works them out, over all time (OPEN-31, DEC-77 (2)). The words
+    come from `performance.words`, the same as the vendor's page; the assistant never works a measure out."""
+
+    vendor: str
+    judged_lines: int = Field(default=0, ge=0)
+    on_time_lines: int = Field(default=0, ge=0)
+    late_days: tuple[int, ...] = ()
+    ack_days: tuple[int, ...] = ()
+    waiting_pos: int = Field(default=0, ge=0)
+    slips: tuple[int, ...] = ()  # one for each PO with a promised date
+    finished_lines: int = Field(default=0, ge=0)
+    short_lines: int = Field(default=0, ge=0)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.on_time_lines > self.judged_lines or len(self.late_days) != self.judged_lines - self.on_time_lines:
+            raise ValueError("every judged line is on time or late")
+        if any(d <= 0 for d in self.late_days) or any(d < 0 for d in self.ack_days + self.slips):
+            raise ValueError("a late line is late by a day or more; days and slips are never negative")
+        if self.short_lines > self.finished_lines:
+            raise ValueError("a short shipment is a finished line")
+        return self
+
+    @classmethod
+    def of(cls, measured: VendorPerformance) -> PerformanceRow:
+        return cls(vendor=measured.vendor, judged_lines=measured.judged_lines, on_time_lines=measured.on_time_lines,
+                   late_days=measured.late_days, ack_days=measured.ack_days, waiting_pos=measured.waiting_pos,
+                   slips=measured.slips, finished_lines=measured.finished_lines,
+                   short_lines=measured.short_lines)  # fmt: skip
+
+    @property
+    def measured(self) -> VendorPerformance:
+        return VendorPerformance(vendor_id=0, vendor=self.vendor, judged_lines=self.judged_lines,
+                                 on_time_lines=self.on_time_lines, late_days=self.late_days, ack_days=self.ack_days,
+                                 waiting_pos=self.waiting_pos, promised_pos=len(self.slips), slips=self.slips,
+                                 finished_lines=self.finished_lines, short_lines=self.short_lines)  # fmt: skip
+
+    @property
+    def words(self) -> list[tuple[str, str]]:
+        return performance_words(self.measured)
+
+
 class Names(_Row):
     """The vendor and customer names on record, as the records write them (DEC-66, DEC-77 (1)): what code looks for in a
     question's words, so naming one costs no model call."""
@@ -276,6 +321,10 @@ class RecordsBackend(Protocol):
         """The QuickBooks sales uploads and the periods they cover."""
         ...
 
+    def vendor_performance(self, vendor: str | None = None) -> list[PerformanceRow]:
+        """Every vendor's measures over all time, or one vendor's by name, by name order."""
+        ...
+
 
 class Fixtures(_Row):
     """The synthetic adapter's records: made-up data only (DEC-13). Checked as they load, so a fixture cannot say
@@ -287,9 +336,13 @@ class Fixtures(_Row):
     customer_orders: tuple[CustomerOrder, ...] = ()
     exceptions: tuple[ExceptionRow, ...] = ()
     uploads: tuple[Upload, ...] = ()
+    performance: tuple[PerformanceRow, ...] = ()
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
+        vendors = [name_key(p.vendor) for p in self.performance]
+        if len(set(vendors)) != len(vendors):
+            raise ValueError("a vendor has one row of measures")
         numbers = [po.po_number.lower() for po in self.pos]
         if len(set(numbers)) != len(numbers):
             raise ValueError("PO numbers are unique, ignoring case")
@@ -365,6 +418,10 @@ class SyntheticBackend:
 
     def uploads(self) -> Uploads:
         return Uploads(uploads=tuple(sorted(self._data.uploads, key=lambda u: u.uploaded, reverse=True)))
+
+    def vendor_performance(self, vendor: str | None = None) -> list[PerformanceRow]:
+        rows = [p for p in self._data.performance if vendor is None or _same_name(p.vendor, vendor)]
+        return sorted(rows, key=lambda p: p.vendor.lower())
 
 
 def _shows(line: LineRow, show: Show) -> bool:

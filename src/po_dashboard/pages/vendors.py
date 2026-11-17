@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, Request
@@ -13,7 +14,7 @@ from starlette.datastructures import UploadFile
 
 from po_dashboard.db.ledger import PurchaseOrder, Vendor, VendorDomain
 from po_dashboard.ledger import orders as order_rules
-from po_dashboard.ledger import vendor_import
+from po_dashboard.ledger import performance, vendor_import
 from po_dashboard.ledger import vendors as rules
 from po_dashboard.ledger.errors import LedgerError, parse_seen
 from po_dashboard.pages import tables
@@ -61,9 +62,10 @@ def _detail(request: Request, db: Db, user: CurrentUser, vendor: Vendor, error: 
     orders = db.scalars(
         select(PurchaseOrder).where(PurchaseOrder.vendor_id == vendor.id).order_by(PurchaseOrder.id.desc())
     )
+    (measured,) = performance.performance(db, date.today(), vendor.id)  # all time (OPEN-31, DEC-77 (2))
     return render(
         request, "vendor_detail.html", user, status, vendor=vendor, domains=domains.all(), orders=orders.all(),
-        error=error, form=form or {}, saved=saved,
+        error=error, form=form or {}, saved=saved, measures=performance.words(measured),
     )  # fmt: skip
 
 

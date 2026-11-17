@@ -43,6 +43,13 @@
     <p class="form-actions"><button class="primary" type="submit">{{ icon("check") }}Save</button></p>
   </form>
 </div>
+<section class="card" aria-labelledby="performance">
+  <div class="card-head">{{ icon("chart") }}<h2 id="performance">Performance</h2></div>
+  <p class="muted">Over all time, from accepted records. On time means finished by the first promised date; a date the vendor moved later does not count.</p>
+  <dl class="facts">
+    {% for label, value in measures %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+  </dl>
+</section>
 <h2>Purchase orders</h2>
 {% if orders %}
 <div class="table-wrap"><table>

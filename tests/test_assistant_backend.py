@@ -184,7 +184,8 @@ def test_fixtures_that_say_what_the_app_never_would_are_refused() -> None:
 
 
 def test_the_backend_only_reads(backend: SyntheticBackend) -> None:
-    reads = {"as_of", "names", "po_status", "open_items", "customer_orders", "exceptions", "uploads"}
+    reads = {"as_of", "names", "po_status", "open_items", "customer_orders", "exceptions", "uploads",
+             "vendor_performance"}
     interface = {n for n, _ in inspect.getmembers(RecordsBackend, inspect.isfunction) if not n.startswith("_")}
     assert interface == reads
     public = {n for n, _ in inspect.getmembers(SyntheticBackend) if not n.startswith("_")}

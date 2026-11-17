@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**213 cases:** 52 Critical, 141 High, 20 Medium; 3 terminal, 133 automated, 73 browser, 4 owner only.
+**214 cases:** 52 Critical, 142 High, 20 Medium; 3 terminal, 134 automated, 73 browser, 4 owner only.
 
 Latest Chrome run: 11/16/2026, Google Chrome 158.0.8127.37, by Claude, scripts/browser_evidence.py, on commit 89ca431 with uncommitted changes: **73 of 73** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -235,6 +235,7 @@ Latest Chrome run: 11/16/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 | [TC-AS-09](#tc-as-09) | The evaluation set of 89 made-up questions is answered as expected, with a stub in place of the model | High | Automated | Automated tests | — |
 | [TC-AS-10](#tc-as-10) | The assistant imports nothing that writes, sends mail or reaches out, and makes no network connection | High | Automated | Automated tests | — |
 | [TC-AS-11](#tc-as-11) | A vendor or customer name on record is found by code, whole, so naming one costs no model call | High | Automated | Automated tests | — |
+| [TC-AS-12](#tc-as-12) | Vendor performance: five measures over all time, on the vendor's page and reported by the assistant | High | Automated | Automated tests | — |
 
 ## Set-up and running
 
@@ -4586,7 +4587,7 @@ Latest Chrome run: 11/16/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 
 1. Covered by the tests named.
 
-**Expected:** No module of the assistant package imports mail, intake, the scheduler, the ledger's or QuickBooks' writers, sign-in code, a network or mail library, or a LangChain model client; its only way to the model is models/llm.py. The read interface has only read methods (seven since PD-9.8), none that writes or takes SQL. A whole run of the evaluation set with every socket connection refused attempts none. With the model stopped, every question the rules can decide is still answered.
+**Expected:** No module of the assistant package imports mail, intake, the scheduler, the ledger's or QuickBooks' writers, sign-in code, a network or mail library, or a LangChain model client; its only way to the model is models/llm.py. The read interface has only read methods (eight since PD-9.9), none that writes or takes SQL. A whole run of the evaluation set with every socket connection refused attempts none. With the model stopped, every question the rules can decide is still answered.
 
 **Automated tests:** `test_assistant_eval.py::test_the_assistant_package_imports_nothing_that_writes_sends_mail_or_reaches_out`, `test_assistant_eval.py::test_the_assistants_one_way_to_the_model_is_the_gateway`, `test_assistant_eval.py::test_the_read_interface_has_no_method_that_writes_and_none_that_takes_sql`, `test_assistant_eval.py::test_a_whole_run_of_the_set_makes_no_network_connection_at_all`, `test_assistant_eval.py::test_a_stopped_model_never_turns_a_question_the_rules_can_decide_into_an_error`
 
@@ -4606,5 +4607,22 @@ Latest Chrome run: 11/16/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 **Expected:** The backend gives the vendor and customer names on record. A name counts only when it stands whole in the words, ignoring case and runs of spaces; the longer of two overlapping names wins, across vendors and customers. Draft a note to Acme Fasteners is a DRAFT decided by the rules with no model call (the PD-9.6 miss on the 14b); Is Northwind behind? names neither Northwind, and a name the model returns that is not in the words is dropped. A name the model leaves out is filled in from the records. The evaluation set passes with these as no-model cases.
 
 **Automated tests:** `test_assistant_classify.py::test_a_name_on_record_is_found_whole_ignoring_case_and_spaces_and_kept_as_the_record_writes_it`, `test_assistant_classify.py::test_naming_a_vendor_on_record_lets_the_rules_decide_with_no_model_call`, `test_assistant_classify.py::test_a_name_that_is_both_a_vendor_and_a_customer_is_both_and_takes_no_side`, `test_assistant_classify.py::test_without_names_the_rules_still_leave_a_name_to_the_model`, `test_assistant_classify.py::test_a_name_the_model_leaves_out_is_filled_in_from_the_records`, `test_assistant_backend.py::test_the_names_on_record_are_the_fixtures_vendors_and_customers_once_each`, `test_assistant_eval.py::test_the_evaluation_set_covers_what_the_brief_lists_and_every_case_is_as_expected`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-as-12"></a>
+
+### TC-AS-12: Vendor performance: five measures over all time, on the vendor's page and reported by the assistant
+
+**Priority:** High · **How:** Automated · **Refs:** PD-9.9, OPEN-31, DEC-77, REQ-AS-10
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** A made-up ledger worked out by hand gives: on time 2 of 5 judged lines (40%; meeting a slipped date is not on time, a line not yet due is not judged, a cancelled line counts nowhere), 3.0 days late on average, 1.7 business days to acknowledge (from the day the email came in, not the day it was accepted) with 1 PO still waiting, 0.3 slips per PO (an earlier date is not a slip), 2 short shipments of 4 finished lines (an invoice with no shipping notice finishes a line). A vendor with nothing to count says so, never 0. The vendor's page shows a Performance section. The assistant's row gives the same words as the page, a fixture cannot hold measures the code would never produce, and doing counts as a performance question only when a vendor is named.
+
+**Automated tests:** `test_performance.py::test_the_five_measures_for_a_vendor_worked_out_by_hand`, `test_performance.py::test_meeting_a_slipped_date_is_not_on_time_and_the_measure_moves_with_today`, `test_performance.py::test_an_invoice_finishes_a_line_on_its_date_and_an_earlier_move_is_not_a_slip`, `test_performance.py::test_one_vendor_alone_and_the_words_say_when_there_is_nothing_to_count`, `test_performance.py::test_the_vendor_page_shows_the_performance_section`, `test_performance.py::test_the_assistant_row_gives_the_same_words_as_the_vendor_page`, `test_performance.py::test_a_fixture_cannot_hold_measures_the_code_would_never_produce`, `test_performance.py::test_doing_counts_as_performance_only_when_a_vendor_is_named`, `test_assistant_eval.py::test_the_evaluation_set_covers_what_the_brief_lists_and_every_case_is_as_expected`
 
 **Latest:** Owner: not recorded.

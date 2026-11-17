@@ -123,5 +123,14 @@
   "uploads": [
     {"file_name": "sales_aug.csv", "uploaded": "2026-09-02", "period_from": "2026-08-01", "period_to": "2026-08-31"},
     {"file_name": "sales_sep15_oct.csv", "uploaded": "2026-11-03", "period_from": "2026-09-15", "period_to": "2026-10-31"}
+  ],
+  "performance": [
+    {"vendor": "Acme Fasteners", "judged_lines": 5, "on_time_lines": 2, "late_days": [1, 3, 5], "ack_days": [1, 2, 2],
+     "waiting_pos": 1, "slips": [0, 0, 0, 1], "finished_lines": 4, "short_lines": 2},
+    {"vendor": "Contoso Plastics", "judged_lines": 4, "on_time_lines": 4, "ack_days": [1, 1], "slips": [0, 0],
+     "finished_lines": 4},
+    {"vendor": "Fabrikam Electric", "judged_lines": 2, "on_time_lines": 0, "late_days": [2, 6], "ack_days": [4],
+     "slips": [2], "finished_lines": 1, "short_lines": 1},
+    {"vendor": "Northwind Metals", "ack_days": [3], "slips": [0]}
   ]
 }

@@ -1549,5 +1549,77 @@
     ]
    }
   ]
+ },
+ {
+  "id": "Q094",
+  "category": "performance",
+  "question": "How is Acme Fasteners doing?",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "On time: 40% (2 of 5 lines finished by the first promised date)",
+    "Days late: 3.0 on average",
+    "Vendor performance covers all time"
+   ],
+   "excludes": [
+    "open line"
+   ],
+   "sources": [
+    "Vendor Acme Fasteners"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q095",
+  "category": "performance",
+  "question": "Summarize vendor performance",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "Acme Fasteners, over all time.",
+    "Contoso Plastics, over all time. On time: 100%",
+    "Fabrikam Electric, over all time. On time: 0%",
+    "Northwind Metals, over all time."
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q096",
+  "category": "performance",
+  "question": "Is Fabrikam Electric reliable?",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "Slips per PO: 2.0 on average over 1 PO",
+    "Short shipments: 1 of 1 finished line"
+   ],
+   "sources": [
+    "Vendor Fabrikam Electric"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q097",
+  "category": "performance",
+  "question": "How is Northwind Metals doing on time?",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "On time: nothing to count yet.",
+    "To acknowledge: 3.0 business days on average, over 1 PO"
+   ],
+   "calls": 0
+  }
  }
 ]

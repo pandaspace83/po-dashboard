@@ -19,6 +19,7 @@ from po_dashboard.assistant.backend import (
     ExceptionRow,
     LineRow,
     OpenItemRow,
+    PerformanceRow,
     PoStatus,
     RecordsBackend,
     Show,
@@ -58,6 +59,14 @@ _UPLOADS = re.compile(r"\b(?:uploads?|uploaded|coverage|covered|quickbooks)\b", 
 _CONFIRMED = re.compile(r"\bconfirmed\b", re.I)
 _PRELIMINARY = re.compile(r"\b(?:preliminary|alerts?)\b", re.I)
 _CLOSED = re.compile(r"\b(?:closed|cancelled|finished|complete[d]?)\b", re.I)
+# How a vendor does over time (OPEN-31): read from ledger/performance, never worked out here. "Doing" and the like count
+# only when the question names a vendor ("How is Acme Fasteners doing?").
+_PERFORMANCE = re.compile(r"\b(?:perform\w*|on[- ]time|reliab\w*|track record|scorecards?)\b", re.I)
+_DOING = re.compile(r"\b(?:doing|how good|how well|how bad(?:ly)?)\b", re.I)
+PERFORMANCE_LIMIT = (
+    "Vendor performance covers all time. On time means finished by the first promised date; a date the vendor moved "
+    "later does not count."
+)
 
 _SHOW_WORDS: dict[Show, str] = {
     "all": "open",
@@ -280,6 +289,30 @@ def _vendors_named(ids: Identifiers, backend: RecordsBackend, got: _Gathered) ->
             got.limits.append(f"Showing the first {MAX_FINDINGS} of {len(rows)} open lines.")
 
 
+def _performance_finding(row: PerformanceRow) -> Finding:
+    said = " ".join(f"{label}: {value}." for label, value in row.words)
+    return Finding(text=f"{row.vendor}, over all time. {said}", sources=(SourceRef(kind=K.VENDOR, key=row.vendor),))
+
+
+def _performance(ids: Identifiers, backend: RecordsBackend, got: _Gathered) -> None:
+    """The measures for each vendor named, or for every vendor with something to count (OPEN-31, DEC-77 (2))."""
+    got.limits.append(PERFORMANCE_LIMIT)
+    if ids.vendors:
+        for name in ids.vendors:
+            rows = backend.vendor_performance(name)
+            if not rows:
+                got.missing.append(f"Vendor {name} is not in the records.")
+            got.add(*(_performance_finding(r) for r in rows))
+        return
+    rows = [r for r in backend.vendor_performance() if not r.measured.empty]
+    if not rows:
+        got.missing.append("No vendor has anything to measure yet: no line is due, finished or acknowledged.")
+        return
+    got.add(*(_performance_finding(r) for r in rows[:MAX_FINDINGS]))
+    if len(rows) > MAX_FINDINGS:
+        got.limits.append(f"Showing the first {MAX_FINDINGS} of {len(rows)} vendors; ask about one by name.")
+
+
 def _customers_named(ids: Identifiers, backend: RecordsBackend, got: _Gathered) -> None:
     for name in ids.customers:
         if ids.customer_po_numbers:
@@ -386,6 +419,11 @@ def _ask(
 ) -> WorkflowResult:
     ids, words = request.part.identifiers, request.part.words
     got = _Gathered()
+    records = ids.po_numbers or ids.customer_po_numbers or ids.invoice_numbers or ids.customers
+    asks_performance = bool(_PERFORMANCE.search(words) or (ids.vendors and _DOING.search(words)))
+    if asks_performance and not records and ids.side is not Side.CUSTOMER:
+        _performance(ids, backend, got)  # "How is Acme Fasteners doing?": the vendor's measures, not its open lines
+        return got.result(intent)
     for number in ids.po_numbers:
         po = backend.po_status(number)
         if po is None:
