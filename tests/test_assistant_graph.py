@@ -97,12 +97,16 @@ def test_a_question_about_a_po_is_read_from_the_records_with_its_sources_and_no_
     part = got.parts[0]
     assert part.intent is Intent.ASK and part.kind is AnswerKind.ANSWER
     assert "3 days late" in part.text and "promised date slipped" in part.text and "11/10/2026" in part.text
-    assert labels(got) == ["PO-1005", "PO-1005 line 1", "PO-1005 line 2"]
-    assert part.text.rstrip().endswith("Sources: PO-1005; PO-1005 line 1; PO-1005 line 2")
+    emails = [
+        "Email for PO-1005 acknowledgement, received 10/21/2026", "Email for PO-1005 shipment, received 11/10/2026",
+    ]  # fmt: skip
+    assert labels(got) == ["PO-1005", "PO-1005 line 1", "PO-1005 line 2", *emails]  # DEC-69: each email linked
+    assert part.text.rstrip().endswith("Sources: PO-1005; PO-1005 line 1; PO-1005 line 2; " + "; ".join(emails))
     assert [s.step for s in got.trace.steps] == [
         Step.REFERENCE_CHECK, Step.CLASSIFY, Step.ROUTE, Step.READ, Step.EVIDENCE_CHECK, Step.ANSWER,
     ]  # fmt: skip
-    assert set(spy.reads) <= {"as_of", "po_status", "open_items", "customer_orders", "exceptions", "uploads"}
+    assert set(spy.reads) <= {"as_of", "names", "po_status", "open_items", "customer_orders", "exceptions", "uploads",
+                              "alerts"}  # fmt: skip
 
 
 def test_a_po_the_records_do_not_hold_is_insufficient_information_and_never_a_guess(fixtures: Fixtures) -> None:
@@ -450,7 +454,7 @@ def test_the_command_answers_from_made_up_records_and_needs_synthetic(
     assert done.value.code == 0 and "PO-1005 line 1, Hex bolt M8" in out and "0 model call(s)" in out
     with pytest.raises(SystemExit) as refused:
         cli.main(["assistant", "ask", "Why is PO-1005 flagged?"])
-    assert refused.value.code == 2 and "made-up records" in capsys.readouterr().err
+    assert refused.value.code == 2 and "--synthetic --live" in capsys.readouterr().err  # one of the two is needed
     monkeypatch.setenv("LANGSMITH_TRACING", "true")
     with pytest.raises(SystemExit) as traced:
         cli.main(["assistant", "ask", "Why is PO-1005 flagged?", "--synthetic"])
@@ -464,6 +468,18 @@ def test_the_command_touches_no_database(monkeypatch: pytest.MonkeyPatch, tmp_pa
     with pytest.raises(SystemExit):
         cli.main(["assistant", "ask", "Why is PO-1005 flagged?", "--synthetic"])
     assert not (tmp_path / "nothing-here").exists()
+
+
+def test_the_command_reads_the_apps_own_database_with_live(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    monkeypatch.setenv("PO_DASHBOARD_DATA", str(tmp_path / "data"))
+    for name in (*guards.FLAGS, *guards.SETTINGS):
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(SystemExit) as done:
+        cli.main(["assistant", "ask", "Why is PO-1005 flagged?", "--live"])
+    out = capsys.readouterr().out
+    assert done.value.code == 0 and "PO-1005 is not in the records" in out and "0 model call(s)" in out
 
 
 def test_a_source_the_answer_cites_is_a_ref_the_next_question_can_lean_on(fixtures: Fixtures) -> None:

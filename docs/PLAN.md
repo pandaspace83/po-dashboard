@@ -528,9 +528,19 @@ overnight (owner, 2026-11-16). No text search. Design: DEC-77.**
   the tests (`tests/ledger_world.py` writes rows with fixed dates). A Performance section on each vendor's page; the
   read method `vendor_performance`, whose row gives the page's own words; "how is Acme Fasteners doing?", "is Fabrikam
   Electric reliable?" and "summarize vendor performance" are answered with no model call (Q094 to Q097, 97 of 97).
-- [ ] PD-9.10 The live adapter: `RecordsBackend` over the functions in §17.1 on a connection with `PRAGMA query_only =
+- [x] PD-9.10 The live adapter: `RecordsBackend` over the functions in §17.1 on a connection with `PRAGMA query_only =
   ON`, a test that a write fails in SQLite itself, the synthetic adapter's contract tests run against it, Phase 5's
   alerts, and the email link for each accepted acknowledgement, shipment and invoice (DEC-69).
+  **Done 2026-11-16 (TC-AS-13).** `assistant/live.py`: `LiveBackend` on its own engine, every connection
+  `query_only`; five kinds of write and an ORM write fail in SQLite itself, and the app's engine still writes. The
+  read method `alerts` (the Phase 5 queue; titles moved to `db/alerts.py` so the assistant never imports the module
+  that acts on alerts); a PO carries its accepted entries with their email links (`SourceKind.EMAIL`, kept out of
+  the next question's context) and the vendor's confirmed quantity and contact. "Alerts" and "follow-ups" read the
+  queue; "what did the vendor say" gets the email links and "not available yet" (Q098 to Q104, 104 of 104).
+  `po-dashboard assistant ask --live`. Found and fixed: the Stage 1 contract wanted a customer PO revision of 1 or
+  more, but the app files an order as revision 0, so the live adapter would have failed on every original order.
+  Noted for the owner: a line shipped in full but not yet invoiced stays late under DEC-75 (8), so its drafted note
+  says the goods have not arrived.
 - [ ] PD-9.11 Drafts on live records: the PD-5.3 templates with the confirmed quantity (so quantity queries work), and
   a new fixed template for a vendor invoice difference (OPEN-29 (a)).
 - [ ] PD-9.12 The `/assistant` page (§17.8): behind the sign-in gate, a form post with the security token, HTMX, sources

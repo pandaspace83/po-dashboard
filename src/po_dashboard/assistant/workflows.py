@@ -14,7 +14,9 @@ from decimal import Decimal
 from typing import Literal
 
 from po_dashboard.assistant.backend import (
+    AlertRow,
     CustomerOrder,
+    EntryRow,
     ExceptionLevel,
     ExceptionRow,
     LineRow,
@@ -57,7 +59,25 @@ _EXCEPTIONS = re.compile(
 )
 _UPLOADS = re.compile(r"\b(?:uploads?|uploaded|coverage|covered|quickbooks)\b", re.I)
 _CONFIRMED = re.compile(r"\bconfirmed\b", re.I)
-_PRELIMINARY = re.compile(r"\b(?:preliminary|alerts?)\b", re.I)
+_PRELIMINARY = re.compile(r"\bpreliminary\b", re.I)
+# The Phase 5 queue (DEC-77 (4)): "alerts" and "follow-ups" on the purchasing side. "Preliminary" and "confirmed" are
+# the reconciliation's levels (DEC-59), so with either of those words "alerts" means the customer side.
+_ALERTS = re.compile(r"\b(?:alerts?|follow[- ]?ups?|to[- ]?do)\b", re.I)
+_ALERT_STATES: dict[str, re.Pattern[str]] = {
+    "contacted": re.compile(r"\bcontacted\b", re.I),
+    "snoozed": re.compile(r"\bsnoozed?\b", re.I),
+    "dismissed": re.compile(r"\bdismiss\w*\b", re.I),
+}
+# What a vendor said or wrote is in the email's text, which v1 does not search (DEC-74, DEC-77 (5)).
+_WORDING = re.compile(
+    r"\b(?:say|says|said|saying|wrote|written|mention\w*|told|tell us|the email|their email|"
+    r"reason (?:given|they gave))\b",
+    re.I,
+)
+NO_TEXT_SEARCH = (
+    "Searching the text of emails is not available yet (PO Dashboard 2.0). Each email a record came from is linked "
+    "here; open it to read what the vendor wrote."
+)
 _CLOSED = re.compile(r"\b(?:closed|cancelled|finished|complete[d]?)\b", re.I)
 # How a vendor does over time (OPEN-31): read from ledger/performance, never worked out here. "Doing" and the like count
 # only when the question names a vendor ("How is Acme Fasteners doing?").
@@ -121,6 +141,34 @@ def _line_words(po_number: str, line: LineRow) -> str:
     return text + "."
 
 
+def _email_ref(po_number: str, entry: EntryRow) -> SourceRef | None:
+    if entry.email_id is None or entry.email_received is None:
+        return None
+    key = f"for {po_number} {entry.kind}, received {day(entry.email_received)}"
+    return SourceRef(kind=K.EMAIL, key=key, record_id=entry.email_id)
+
+
+def _entry_finding(po: PoStatus, entry: EntryRow) -> Finding:
+    """An accepted entry, and a link to the email it came from (DEC-69): no model and no search involved."""
+    text = f"{po.po_number}: {entry.label} accepted {day(entry.accepted)}"
+    email = _email_ref(po.po_number, entry)
+    if email is not None:
+        text += f", from the email received {day(entry.email_received)}"
+    else:
+        text += ", entered by hand"
+    return Finding(text=text + ".", sources=(_po(po),) if email is None else (_po(po), email))
+
+
+def _alert_finding(alert: AlertRow) -> Finding:
+    where = f"{alert.po_number} line {alert.line_no}" if alert.line_no else f"{alert.po_number} (whole PO)"
+    ref = (
+        SourceRef(kind=K.PO_LINE, key=alert.po_number, line_no=alert.line_no)
+        if alert.line_no
+        else SourceRef(kind=K.PO, key=alert.po_number)
+    )
+    return Finding(text=f"Follow-up for {where}, {alert.vendor}: {alert.title}, {alert.state_words}.", sources=(ref,))
+
+
 def _po_findings(po: PoStatus) -> tuple[list[Finding], list[str]]:
     sent = f" (sent {day(po.date_sent)})" if po.date_sent else ""
     open_lines = sum(not line.done for line in po.lines)
@@ -138,7 +186,7 @@ def _po_findings(po: PoStatus) -> tuple[list[Finding], list[str]]:
         for line in po.lines
         if line.needs_update
     ]
-    return [head, *lines], conflicts
+    return [head, *lines, *(_entry_finding(po, e) for e in po.entries)], conflicts
 
 
 def _open_item_finding(row: OpenItemRow) -> Finding:
@@ -389,6 +437,9 @@ def _by_words(words: str, side: Side | None, backend: RecordsBackend, got: _Gath
         show = "slipped"
     elif _NEEDS_UPDATE.search(words):
         show = "needs_update"
+    elif _ALERTS.search(words):
+        _alerts(words, None, backend, got)  # "list the follow-ups": the Phase 5 queue, unless a flag is named
+        return
     elif _ATTENTION.search(words):
         show = "attention"
     elif summarize:
@@ -414,6 +465,23 @@ def _by_words(words: str, side: Side | None, backend: RecordsBackend, got: _Gath
         got.limits.append(f"Showing the first {MAX_FINDINGS} of {len(rows_open)} lines.")
 
 
+def _alerts(words: str, vendor: str | None, backend: RecordsBackend, got: _Gathered) -> None:
+    """The Follow-ups queue (Phase 5): what is to do, or what is contacted, snoozed or dismissed when the words say
+    so."""
+    wanted = [state for state, pattern in _ALERT_STATES.items() if pattern.search(words)] or ["open"]
+    rows = [a for a in backend.alerts(vendor) if a.state in wanted]
+    named = " or ".join("to do" if w == "open" else w for w in wanted)
+    if not rows:
+        got.missing.append(f"No follow-up alerts are {named}" + (f" for {vendor}." if vendor else "."))
+        return
+    pos = tuple(dict.fromkeys(SourceRef(kind=K.PO, key=a.po_number) for a in rows))
+    head = f"{_plural(len(rows), 'follow-up alert')} {'is' if len(rows) == 1 else 'are'} {named}"
+    got.add(Finding(text=head + (f" for {vendor}." if vendor else "."), sources=pos))
+    got.add(*(_alert_finding(a) for a in rows[:MAX_FINDINGS]))
+    if len(rows) > MAX_FINDINGS:
+        got.limits.append(f"Showing the first {MAX_FINDINGS} of {len(rows)} alerts; Follow-ups has them all.")
+
+
 def _ask(
     request: WorkflowRequest, backend: RecordsBackend, intent: Literal[Intent.ASK, Intent.SUMMARIZE]
 ) -> WorkflowResult:
@@ -424,6 +492,12 @@ def _ask(
     if asks_performance and not records and ids.side is not Side.CUSTOMER:
         _performance(ids, backend, got)  # "How is Acme Fasteners doing?": the vendor's measures, not its open lines
         return got.result(intent)
+    levels = _PRELIMINARY.search(words) or _CONFIRMED.search(words)
+    if ids.vendors and not records and _ALERTS.search(words) and not levels and ids.side is not Side.CUSTOMER:
+        for vendor in ids.vendors:  # "What follow-ups does Acme Fasteners have?": its alerts, not its open lines
+            _alerts(words, vendor, backend, got)
+        return got.result(intent)
+    wording = bool(_WORDING.search(words))
     for number in ids.po_numbers:
         po = backend.po_status(number)
         if po is None:
@@ -432,6 +506,11 @@ def _ask(
         findings, conflicts = _po_findings(po)
         got.add(*findings)
         got.conflicts += conflicts
+        got.add(*(_alert_finding(a) for a in backend.alerts() if a.po_number == po.po_number))
+    if wording and ids.side is not Side.CUSTOMER:
+        got.limits.append(NO_TEXT_SEARCH)
+        if not ids.po_numbers:
+            got.missing.append("Name the PO, and each email its accepted records came from is linked.")
     _orders_named(ids, backend, got)
     _invoices_named(ids, backend, got)
     _vendors_named(ids, backend, got)

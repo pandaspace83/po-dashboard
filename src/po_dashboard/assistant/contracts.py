@@ -85,6 +85,7 @@ class SourceKind(StrEnum):
     SALES_INVOICE = "sales_invoice"
     UPLOAD = "upload"
     DOCUMENT = "document"  # stored email or attachment text (Stage 2)
+    EMAIL = "email"  # the email an accepted acknowledgement, shipment or invoice came from (DEC-69): a link, never text
 
 
 class Step(StrEnum):
@@ -121,11 +122,14 @@ class SourceRef(_Contract):
     line_no: int | None = Field(default=None, ge=1)  # for a PO line
     customer: str | None = None  # a customer PO number is unique only within its customer (DEC-57)
     period: tuple[date, date] | None = None  # an upload's period
+    record_id: int | None = Field(default=None, ge=1)  # an email's own number in the app, so the page can link to it
 
     @model_validator(mode="after")
     def _fits_its_kind(self) -> Self:
         if (self.line_no is not None) != (self.kind is SourceKind.PO_LINE):
             raise ValueError("a line number belongs to a PO line, and a PO line needs one")
+        if (self.record_id is not None) != (self.kind is SourceKind.EMAIL):
+            raise ValueError("an email is cited by its number in the app, and only an email is")
         if self.period is not None and self.kind is not SourceKind.UPLOAD:
             raise ValueError("only an upload has a period")
         if self.period is not None and self.period[0] > self.period[1]:
@@ -152,6 +156,8 @@ class SourceRef(_Contract):
                 text = f"Upload {self.key}"
             case SourceKind.DOCUMENT:
                 text = f"Document {self.key}"
+            case SourceKind.EMAIL:
+                text = f"Email {self.key}"
         if self.customer:
             text += f" ({self.customer})"
         if self.period:

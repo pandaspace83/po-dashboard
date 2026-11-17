@@ -19,6 +19,18 @@ RULES = ("no_ack", "overdue", "date_slip", "unconfirmed_balance", "shipment_late
 PER_PO = ("no_ack",)  # one alert for the whole PO; every other rule has one per line
 STATES = ("open", "contacted", "snoozed", "dismissed", "cleared")
 QUIET = ("contacted", "snoozed")  # states that last until a date
+TITLES = {
+    "no_ack": "No acknowledgement",
+    "overdue": "Overdue",
+    "shipment_late": "Shipment late",
+    "date_slip": "Promised date slipped",
+    "unconfirmed_balance": "Quantity or date not confirmed",
+    "due_soon": "Due soon",
+}
+URGENCY = {rule: rank for rank, rule in enumerate(
+    ("overdue", "shipment_late", "no_ack", "unconfirmed_balance", "date_slip", "due_soon"))}  # fmt: skip
+if not set(TITLES) == set(RULES) == set(URGENCY):
+    raise RuntimeError("every alert rule needs a title and an urgency")
 
 
 def _one_of(column: str, values: tuple[str, ...]) -> str:

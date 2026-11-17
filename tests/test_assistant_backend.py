@@ -185,7 +185,7 @@ def test_fixtures_that_say_what_the_app_never_would_are_refused() -> None:
 
 def test_the_backend_only_reads(backend: SyntheticBackend) -> None:
     reads = {"as_of", "names", "po_status", "open_items", "customer_orders", "exceptions", "uploads",
-             "vendor_performance"}
+             "vendor_performance", "alerts"}
     interface = {n for n, _ in inspect.getmembers(RecordsBackend, inspect.isfunction) if not n.startswith("_")}
     assert interface == reads
     public = {n for n, _ in inspect.getmembers(SyntheticBackend) if not n.startswith("_")}
@@ -210,6 +210,9 @@ NEVER_IMPORTED = (
 )  # fmt: skip
 
 
+STORE_CURRENT = {"po_dashboard.quickbooks.reconciliation.store", "po_dashboard.quickbooks.reconciliation.store.current"}
+
+
 def test_the_assistant_imports_nothing_that_writes_mails_or_files_documents() -> None:
     found = sorted(ASSISTANT.rglob("*.py"))
     assert len(found) >= 3
@@ -221,6 +224,8 @@ def test_the_assistant_imports_nothing_that_writes_mails_or_files_documents() ->
             elif isinstance(node, ast.ImportFrom) and node.module:
                 names = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
             for name in names:
+                if path.name == "live.py" and name in STORE_CURRENT:
+                    continue  # reads today's reconciliation without writing (DEC-77 (3)); never `run`
                 bad = [n for n in NEVER_IMPORTED if name == n or name.startswith(n + ".")]
                 assert not bad, f"{path.name} imports {name}"
 

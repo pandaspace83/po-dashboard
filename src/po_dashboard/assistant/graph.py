@@ -37,6 +37,7 @@ from po_dashboard.assistant.contracts import (
     Reason,
     RewriteHow,
     Role,
+    SourceKind,
     SourceRef,
     Step,
     StepRun,
@@ -223,7 +224,9 @@ class AssistantGraph:
         answer = Answer(question=state["question"], question_used=made["question"] if made else state["question"],
                         parts=tuple(parts_out), trace=trace)  # fmt: skip
         # Only what this answer cited is remembered; an answer that cited nothing leaves the context as it was.
-        context = [_dump(s) for s in answer.sources][:MAX_CONTEXT] or state.get("context", [])
+        # An email link is never something a later question refers back to ("it", "that PO"), so it is not kept.
+        cited = [_dump(s) for s in answer.sources if s.kind is not SourceKind.EMAIL][:MAX_CONTEXT]
+        context = cited or state.get("context", [])
         return {"answer": _dump(answer), "context": context, "runs": runs}
 
     # --- the wiring ------------------------------------------------------------------------------------------------

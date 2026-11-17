@@ -90,10 +90,12 @@ def build_parser() -> argparse.ArgumentParser:
     actions.add_parser("reset-password", help="print a new temporary password").add_argument("email")
     actions.add_parser("unlock", help="clear a lockout").add_argument("email")
     actions.add_parser("list", help="list accounts")
-    assistant = commands.add_parser("assistant", help="try the assistant in Terminal (Stage 1: made-up records only)")
+    assistant = commands.add_parser("assistant", help="try the assistant in Terminal")
     ask = assistant.add_subparsers(dest="assistant_command", required=True).add_parser("ask", help="ask one question")
     ask.add_argument("question")
-    ask.add_argument("--synthetic", action="store_true", help="answer from made-up records (the only way, for now)")
+    source = ask.add_mutually_exclusive_group(required=True)
+    source.add_argument("--synthetic", action="store_true", help="answer from the made-up records in tests/data")
+    source.add_argument("--live", action="store_true", help="answer from this app's database, read only (Stage 2)")
     ask.add_argument("--role", choices=("admin", "buyer"), default="buyer")
     box = commands.add_parser("mailbox", help="connect the Gmail test mailbox, at this Mac")
     boxes = box.add_subparsers(dest="mailbox_command", required=True)
@@ -144,21 +146,29 @@ def run_backup_command(settings: Settings, args: argparse.Namespace) -> int:
 
 
 def run_assistant_command(settings: Settings, args: argparse.Namespace) -> int:
-    """Stage 1 (REQ-AS-09): made-up records, no database, no page. The model is the configured one, and is asked only
-    when the rules cannot decide."""
-    from po_dashboard.assistant.backend import SyntheticBackend
+    """`--synthetic` (REQ-AS-09): the made-up records, no database. `--live` (Stage 2): this app's database through the
+    read-only adapter. The model is the configured one, and is asked only when the rules cannot decide."""
+    from po_dashboard.assistant.backend import RecordsBackend, SyntheticBackend
     from po_dashboard.assistant.contracts import Role
     from po_dashboard.assistant.graph import Assistant
     from po_dashboard.assistant.guards import TracingEnabled
+    from po_dashboard.assistant.live import LiveBackend
 
-    if not args.synthetic:
-        print("Stage 1 answers only from made-up records: add --synthetic.", file=sys.stderr)
-        return 2
+    live: LiveBackend | None = None
     try:
-        got = Assistant(SyntheticBackend.from_file(), settings=settings).ask(args.question, Role(args.role))
+        backend: RecordsBackend
+        if args.live:
+            live = LiveBackend(upgrade(settings))
+            backend = live
+        else:
+            backend = SyntheticBackend.from_file()
+        got = Assistant(backend, settings=settings).ask(args.question, Role(args.role))
     except (TracingEnabled, ValueError) as problem:
         print(problem, file=sys.stderr)
         return 1
+    finally:
+        if live is not None:
+            live.close()
     print(got.text)
     calls = got.trace.model_calls
     print(f"\n[{got.trace.seconds:.2f} s in the steps; {len(calls)} model call(s), {got.trace.model_seconds:.1f} s]")

@@ -1621,5 +1621,130 @@
    ],
    "calls": 0
   }
+ },
+ {
+  "id": "Q098",
+  "category": "alerts",
+  "question": "List the follow-ups",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "2 follow-up alerts are to do.",
+    "Follow-up for PO-1005 line 1, Acme Fasteners: Overdue, to do since 11/12/2026.",
+    "Follow-up for PO-1012 line 1, Northwind Metals: Quantity or date not confirmed"
+   ],
+   "excludes": [
+    "snoozed",
+    "Possibly unbilled"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q099",
+  "category": "alerts",
+  "question": "Summarize the snoozed and contacted alerts",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "2 follow-up alerts are contacted or snoozed.",
+    "PO-1007 (whole PO), Acme Fasteners: No acknowledgement, contacted, quiet until 11/20/2026",
+    "snoozed until 11/20/2026"
+   ],
+   "excludes": [
+    "Possibly unbilled"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q100",
+  "category": "alerts",
+  "question": "Summarize the preliminary alerts",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "Preliminary alerts (not confirmed):"
+   ],
+   "excludes": [
+    "Follow-up for"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q101",
+  "category": "alerts",
+  "question": "Which follow-ups does Fabrikam Electric have dismissed?",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "1 follow-up alert is dismissed for Fabrikam Electric.",
+    "dismissed until the line changes"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q102",
+  "category": "emails",
+  "question": "What is the status of PO-1005?",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "PO-1005: Acknowledgement accepted 10/22/2026, from the email received 10/21/2026.",
+    "PO-1005: Acknowledgement accepted 11/04/2026, entered by hand.",
+    "Follow-up for PO-1005 line 1, Acme Fasteners: Overdue, to do since 11/12/2026."
+   ],
+   "sources": [
+    "Email for PO-1005 acknowledgement, received 10/21/2026",
+    "Email for PO-1005 shipment, received 11/10/2026"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q103",
+  "category": "emails",
+  "question": "What did the vendor say about the delay on PO-1005?",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "Searching the text of emails is not available yet (PO Dashboard 2.0)",
+    "from the email received 10/21/2026"
+   ],
+   "sources": [
+    "Email for PO-1005 acknowledgement, received 10/21/2026"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q104",
+  "category": "emails",
+  "question": "What did Acme Fasteners say in their email?",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "Acme Fasteners has 3 open lines.",
+    "Name the PO",
+    "Searching the text of emails is not available yet"
+   ],
+   "calls": 0
+  }
  }
 ]

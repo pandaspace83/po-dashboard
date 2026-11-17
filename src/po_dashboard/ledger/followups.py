@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from po_dashboard.auth.service import audit
-from po_dashboard.db.alerts import RULES, Alert
+from po_dashboard.db.alerts import TITLES, URGENCY, Alert
 from po_dashboard.db.ledger import POLine, PurchaseOrder, Vendor
 from po_dashboard.db.models import AppUser
 from po_dashboard.ledger import thresholds
@@ -30,18 +30,6 @@ ACTIONS: Final = ("contacted", "snooze", "dismiss", "reopen")
 VIEWS: Final = ("open", "quiet", "dismissed")  # the tabs: open; contacted and snoozed; dismissed
 STATES_IN = {"open": ("open",), "quiet": ("contacted", "snoozed"), "dismissed": ("dismissed",)}
 
-TITLES = {
-    "no_ack": "No acknowledgement",
-    "overdue": "Overdue",
-    "shipment_late": "Shipment late",
-    "date_slip": "Promised date slipped",
-    "unconfirmed_balance": "Quantity or date not confirmed",
-    "due_soon": "Due soon",
-}
-URGENCY = {rule: rank for rank, rule in enumerate(
-    ("overdue", "shipment_late", "no_ack", "unconfirmed_balance", "date_slip", "due_soon"))}  # fmt: skip
-if not set(TITLES) == set(RULES) == set(URGENCY):
-    raise RuntimeError("every alert rule needs a title and an urgency")
 
 
 @dataclass(frozen=True)

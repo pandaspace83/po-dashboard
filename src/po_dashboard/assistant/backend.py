@@ -19,6 +19,10 @@ from typing import Literal, Protocol, Self, runtime_checkable
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from po_dashboard.customers.keys import name_key, po_key
+from po_dashboard.db.alerts import PER_PO, QUIET
+from po_dashboard.db.alerts import TITLES as ALERT_TITLES
+from po_dashboard.db.alerts import URGENCY as ALERT_URGENCY
+from po_dashboard.display import day
 from po_dashboard.ledger.expected import Grace, expectation
 from po_dashboard.ledger.performance import VendorPerformance
 from po_dashboard.ledger.performance import words as performance_words
@@ -58,6 +62,7 @@ class LineRow(_Row):
     days_late: int = Field(default=0, ge=0)  # past the expected date while open, on the backend's as_of day
     no_ack: bool = False  # sent, and no acknowledgement for more than 2 business days (DEC-22)
     needs_update: bool = False  # the vendor confirmed a different quantity: the original PO needs updating (DEC-36)
+    confirmed: Decimal | None = None  # the latest quantity the vendor stated (ledger/status), for a quantity draft
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -116,12 +121,34 @@ class LineRow(_Row):
         return ""
 
 
+EntryKind = Literal["acknowledgement", "shipment", "invoice"]
+
+
+class EntryRow(_Row):
+    """An accepted acknowledgement, shipment or invoice on a PO, and the email it came from when it came from one: the
+    link the accept step stores (`source_document_id`, DEC-69). Never the email's text."""
+
+    kind: EntryKind
+    label: str  # "Acknowledgement", "Shipment", "Invoice INV-77"
+    accepted: date
+    email_id: int | None = Field(default=None, ge=1)  # the stored message, for a link to its Review page
+    email_received: date | None = None
+
+    @model_validator(mode="after")
+    def _email(self) -> Self:
+        if (self.email_id is None) != (self.email_received is None):
+            raise ValueError("an email link has the day it came in, and only an email link has")
+        return self
+
+
 class PoStatus(_Row):
     po_number: str
     vendor: str
     vendor_contact: str | None = None  # the contact address on the vendor record (DEC-40 (3))
+    vendor_contact_name: str | None = None
     date_sent: date | None = None
     lines: tuple[LineRow, ...] = Field(min_length=1)
+    entries: tuple[EntryRow, ...] = ()  # oldest first
 
     @property
     def status(self) -> Literal["Open", "Closed"]:
@@ -149,7 +176,7 @@ class CustomerOrder(_Row):
     number: str
     customer: str
     customer_contact: str | None = None
-    revision: int = Field(ge=1)
+    revision: int = Field(ge=0)  # 0 for the order as first filed (customers/intake)
     pending_revision: bool = False  # a newer revision waits for a person
     po_date: date | None = None
     currency: str
@@ -279,6 +306,48 @@ class PerformanceRow(_Row):
         return performance_words(self.measured)
 
 
+AlertState = Literal["open", "contacted", "snoozed", "dismissed"]
+
+
+class AlertRow(_Row):
+    """One stored alert as the Follow-ups screen shows it (Phase 5, DEC-75, DEC-77 (4)). A cleared alert is not listed,
+    and a person's Contacted note is not part of it."""
+
+    rule: str  # a key of db/alerts.TITLES
+    state: AlertState
+    po_number: str
+    vendor: str
+    line_no: int | None = Field(default=None, ge=1)  # None for an alert about the whole PO (no acknowledgement)
+    since: date  # when this occurrence was raised
+    quiet_until: date | None = None  # contacted or snoozed until this day
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.rule not in ALERT_TITLES:
+            raise ValueError(f"unknown alert rule {self.rule!r}")
+        if (self.rule in PER_PO) != (self.line_no is None):
+            raise ValueError("an alert about the whole PO has no line, and every other alert has one")
+        if (self.state in QUIET) != (self.quiet_until is not None):
+            raise ValueError("a contacted or snoozed alert is quiet until a day, and only those are")
+        return self
+
+    @property
+    def title(self) -> str:
+        return ALERT_TITLES[self.rule]
+
+    @property
+    def state_words(self) -> str:
+        match self.state:
+            case "open":
+                return f"to do since {day(self.since)}"
+            case "contacted":
+                return f"contacted, quiet until {day(self.quiet_until)}"
+            case "snoozed":
+                return f"snoozed until {day(self.quiet_until)}"
+            case _:
+                return "dismissed until the line changes"
+
+
 class Names(_Row):
     """The vendor and customer names on record, as the records write them (DEC-66, DEC-77 (1)): what code looks for in a
     question's words, so naming one costs no model call."""
@@ -325,6 +394,10 @@ class RecordsBackend(Protocol):
         """Every vendor's measures over all time, or one vendor's by name, by name order."""
         ...
 
+    def alerts(self, vendor: str | None = None) -> list[AlertRow]:
+        """The stored alerts that have not cleared, most urgent rule first, then the oldest; or one vendor's."""
+        ...
+
 
 class Fixtures(_Row):
     """The synthetic adapter's records: made-up data only (DEC-13). Checked as they load, so a fixture cannot say
@@ -337,9 +410,17 @@ class Fixtures(_Row):
     exceptions: tuple[ExceptionRow, ...] = ()
     uploads: tuple[Upload, ...] = ()
     performance: tuple[PerformanceRow, ...] = ()
+    alerts: tuple[AlertRow, ...] = ()
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
+        known = {po.po_number: po for po in self.pos}
+        for alert in self.alerts:
+            po = known.get(alert.po_number)
+            if po is None or not _same_name(po.vendor, alert.vendor):
+                raise ValueError(f"an alert on {alert.po_number} is about a PO of that vendor in the records")
+            if alert.line_no is not None and alert.line_no not in {line.line_no for line in po.lines}:
+                raise ValueError(f"an alert on {alert.po_number} line {alert.line_no} is about a line it has")
         vendors = [name_key(p.vendor) for p in self.performance]
         if len(set(vendors)) != len(vendors):
             raise ValueError("a vendor has one row of measures")
@@ -422,6 +503,10 @@ class SyntheticBackend:
     def vendor_performance(self, vendor: str | None = None) -> list[PerformanceRow]:
         rows = [p for p in self._data.performance if vendor is None or _same_name(p.vendor, vendor)]
         return sorted(rows, key=lambda p: p.vendor.lower())
+
+    def alerts(self, vendor: str | None = None) -> list[AlertRow]:
+        rows = [a for a in self._data.alerts if vendor is None or _same_name(a.vendor, vendor)]
+        return sorted(rows, key=lambda a: (ALERT_URGENCY[a.rule], a.since))
 
 
 def _shows(line: LineRow, show: Show) -> bool:

@@ -18,6 +18,12 @@
           "ordered": "250", "open_qty": "100", "status": "Partially shipped",
           "promised_history": ["2026-11-20"], "eta": "2026-11-18"
         }
+      ],
+      "entries": [
+        {"kind": "acknowledgement", "label": "Acknowledgement", "accepted": "2026-10-22", "email_id": 7,
+         "email_received": "2026-10-21"},
+        {"kind": "acknowledgement", "label": "Acknowledgement", "accepted": "2026-11-04"},
+        {"kind": "shipment", "label": "Shipment", "accepted": "2026-11-10", "email_id": 9, "email_received": "2026-11-10"}
       ]
     },
     {
@@ -132,5 +138,17 @@
     {"vendor": "Fabrikam Electric", "judged_lines": 2, "on_time_lines": 0, "late_days": [2, 6], "ack_days": [4],
      "slips": [2], "finished_lines": 1, "short_lines": 1},
     {"vendor": "Northwind Metals", "ack_days": [3], "slips": [0]}
+  ],
+  "alerts": [
+    {"rule": "overdue", "state": "open", "po_number": "PO-1005", "vendor": "Acme Fasteners", "line_no": 1,
+     "since": "2026-11-12"},
+    {"rule": "date_slip", "state": "snoozed", "po_number": "PO-1005", "vendor": "Acme Fasteners", "line_no": 1,
+     "since": "2026-11-06", "quiet_until": "2026-11-20"},
+    {"rule": "no_ack", "state": "contacted", "po_number": "PO-1007", "vendor": "Acme Fasteners",
+     "since": "2026-11-09", "quiet_until": "2026-11-20"},
+    {"rule": "unconfirmed_balance", "state": "open", "po_number": "PO-1012", "vendor": "Northwind Metals",
+     "line_no": 1, "since": "2026-10-20"},
+    {"rule": "overdue", "state": "dismissed", "po_number": "PO-1020", "vendor": "Fabrikam Electric", "line_no": 1,
+     "since": "2026-11-13"}
   ]
 }

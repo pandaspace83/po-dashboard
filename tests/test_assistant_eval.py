@@ -69,7 +69,8 @@ FORBIDDEN = (
     "po_dashboard.mail", "po_dashboard.intake", "po_dashboard.scheduler", "po_dashboard.ledger.events",
     "po_dashboard.ledger.orders", "po_dashboard.ledger.closing", "po_dashboard.ledger.quickbooks",
     "po_dashboard.quickbooks.sales_import", "po_dashboard.quickbooks.reconciliation.store",
-    "po_dashboard.extraction.review", "po_dashboard.auth", "po_dashboard.db.session",
+    "po_dashboard.extraction.review", "po_dashboard.auth", "po_dashboard.db.session", "po_dashboard.ledger.followups",
+    "po_dashboard.ledger.vendors", "po_dashboard.ledger.drafts.facts_for", "po_dashboard.rules",
     "smtplib", "imaplib", "poplib", "socket", "ssl", "urllib", "requests", "httpx", "http.client",
     "langsmith", "langchain_ollama", "langchain_openai", "langchain_anthropic",
 )  # fmt: skip
@@ -86,11 +87,20 @@ def _imports(path: Path) -> set[str]:
     return found
 
 
+# The one exception: the live adapter reads the reconciliation through `store.current`, which works today's result out
+# without writing (DEC-77 (3)); its `run`, which writes, stays out of reach (test_assistant_live checks the names).
+STORE = "po_dashboard.quickbooks.reconciliation.store"
+ALLOWED = {"live.py": {STORE, f"{STORE}.current"}}
+
+
 def test_the_assistant_package_imports_nothing_that_writes_sends_mail_or_reaches_out() -> None:
     files = sorted(PACKAGE.glob("*.py"))
-    assert len(files) >= 8
+    assert len(files) >= 9
     for path in files:
-        bad = [i for i in _imports(path) if any(i == f or i.startswith(f + ".") for f in FORBIDDEN)]
+        allowed = ALLOWED.get(path.name, set())
+        bad = [
+            i for i in _imports(path) if any(i == f or i.startswith(f + ".") for f in FORBIDDEN) and i not in allowed
+        ]
         assert bad == [], f"{path.name} imports {bad}"
 
 
@@ -104,6 +114,7 @@ def test_the_read_interface_has_no_method_that_writes_and_none_that_takes_sql() 
     methods = {n for n in vars(records.RecordsBackend) if not n.startswith("_")}
     assert methods == {
         "as_of", "names", "po_status", "open_items", "customer_orders", "exceptions", "uploads", "vendor_performance",
+        "alerts",
     }
     for name in ("SyntheticBackend",):
         public = {n for n, v in vars(getattr(records, name)).items() if callable(v) and not n.startswith("_")}
