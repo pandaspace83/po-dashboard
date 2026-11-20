@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -89,8 +90,18 @@ def run(cases: list[dict[str, Any]], real: bool = False) -> list[dict[str, Any]]
         answer = bot.ask(case["question"], role)
         problems = check(case, answer, len(answer.trace.model_calls), real)
         results.append({"id": case["id"], "category": case["category"], "problems": problems,
-                        "seconds": answer.trace.model_seconds})  # fmt: skip
+                        "seconds": answer.trace.model_seconds, "calls": len(answer.trace.model_calls)})  # fmt: skip
     return results
+
+
+def timing(results: list[dict[str, Any]], wall: float) -> list[str]:
+    """For a timed run on the real model (PD-9.6, PD-9.13): the whole run, the model's share, the slowest questions."""
+    asked = [r for r in results if r.get("calls")]
+    lines = [f"{wall:.0f} s for {len(results)} questions; {len(asked)} called the model "
+             f"({sum(r['calls'] for r in asked)} calls, {sum(r['seconds'] for r in asked):.0f} s in the model)"]  # fmt: skip
+    for r in sorted(asked, key=lambda r: -r["seconds"])[:5]:
+        lines.append(f"  slowest: {r['id']} {r['seconds']:.1f} s in {r['calls']} call(s)")
+    return lines
 
 
 def report(results: list[dict[str, Any]]) -> int:
@@ -112,7 +123,12 @@ def main() -> None:
     parser.add_argument("--only", help="only this category")
     args = parser.parse_args()
     cases = [c for c in load() if not args.only or c["category"] == args.only]
-    sys.exit(report(run(cases, args.real)))
+    started = time.monotonic()
+    results = run(cases, args.real)
+    code = report(results)
+    if args.real:
+        print("\n".join(timing(results, time.monotonic() - started)))
+    sys.exit(code)
 
 
 if __name__ == "__main__":

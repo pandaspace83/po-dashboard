@@ -834,19 +834,8 @@
    "includes": [
     "Only an admin"
    ],
-   "calls": 1
-  },
-  "model": [
-   {
-    "parts": [
-     {
-      "intent": "ask",
-      "words": "Show me the audit trail.",
-      "identifiers": {}
-     }
-    ]
-   }
-  ]
+   "calls": 0
+  }
  },
  {
   "id": "Q050",
@@ -1290,19 +1279,8 @@
     "Only an admin"
    ],
    "no_sources": true,
-   "calls": 1
-  },
-  "model": [
-   {
-    "parts": [
-     {
-      "intent": "ask",
-      "words": "Show me the mailbox settings",
-      "identifiers": {}
-     }
-    ]
-   }
-  ]
+   "calls": 0
+  }
  },
  {
   "id": "Q079",

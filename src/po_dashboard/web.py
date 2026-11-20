@@ -28,6 +28,7 @@ from po_dashboard.models import llm
 from po_dashboard.pages import (
     account,
     admin,
+    assistant,
     audit,
     customer_orders,
     customers,
@@ -74,6 +75,9 @@ def create_app(
         finally:
             for task in tasks:
                 task.cancel()
+            backend = getattr(_app.state, "assistant_backend", None)
+            if backend is not None:
+                backend.close()  # the assistant's read-only engine (PD-9.12)
 
     app = FastAPI(
         title="PO Dashboard", version=__version__, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
@@ -120,6 +124,7 @@ def create_app(
     app.include_router(entries.router)
     app.include_router(reports.router)
     app.include_router(followups.router)
+    app.include_router(assistant.router)
     app.include_router(system.router)
     app.add_exception_handler(HTTPException, errors.http_error)
     app.add_exception_handler(RequestValidationError, errors.validation_error)

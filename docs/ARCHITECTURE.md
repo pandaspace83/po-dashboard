@@ -1064,3 +1064,27 @@ of the list; a post without HTMX gets a redirect, so Reload never asks again. Th
 answers and the records they cited in memory (never on disk; gone at sign-out or restart). The live records come
 through `assistant/live.py`, whose engine sets `PRAGMA query_only = ON` on every connection. The audit row
 (`assistant.ask`) holds the intents, the kinds of answer and the records cited, never the question's words.
+
+### 17.9 Security review of Stage 2 (PD-9.13, on Opus, 2026-11-16)
+
+Before the page is used. What was checked, how, and what was found.
+
+| Area | How it holds | Evidence |
+|---|---|---|
+| **No write path** | The live adapter's engine sets `PRAGMA query_only = ON` on every connection, so SQLite itself refuses a write from any code; the adapter takes only `current` from the reconciliation store, never `run`; no SQL is made from text; the read interface has only read methods. The page's one write is its audit row, through the app's own session. | TC-AS-13 (five kinds of write and an ORM write fail as `readonly`; the import guards) |
+| **Instructions planted in records** | Record text (vendor and customer names, items, notes, a contact's name) reaches the person only through templates, escaped; reaches a draft only through `_one_line`, so it cannot add a header or a line; reaches the model only in the rewrite step, fenced as RECORDS (DEC-09), and the model's rewrite must add no identifier, figure or change word. Names on record are matched with `re.escape`, never as patterns. No record text and no model text decides what is read: the read functions take identifiers and fixed words. | TC-AS-16 (a contact name holding a script tag is shown as text), TC-AS-14 (a planted Bcc line stays on one line), the Stage 1 planted cases (Q072 to Q075) |
+| **Roles** | Everyone signed in may ask (DEC-29). The audit trail, the people list and mailbox details have no read method at all; a question naming them is refused by the rules (since PD-9.12, with no model call), "only an admin can see" for a buyer. Every link an answer gives is to a page a buyer can already open. | TC-AS-16, Q076 to Q079, Q049 |
+| **The page** | Behind the sign-in gate; the post needs the security token (the gate checks the form field or HTMX's header) and the Origin; a refused question writes nothing; answers are kept in memory for the sign-in only. | TC-AS-16, TC-AS-15 |
+| **No outside connection** | The model is reached only through `models/llm.py` at 127.0.0.1; tracing is refused at start; a run of the evaluation set and a run on live records with every socket refused attempt no connection. | TC-AS-10, TC-AS-13 |
+| **Load** | A question is 1,000 characters at most; one model call at a time and at most 3 waiting, then "busy" (DEC-68); each sign-in keeps 10 answers and at most 200 sign-ins are held; each question's LangGraph thread is deleted once answered. | TC-AS-04, TC-AS-16 |
+
+**Found and fixed (DEF-029).** The first version kept each conversation under the sign-in's row number. Sign-out deletes
+that row, and SQLite gives the next sign-in the same number when it was the newest, so the next person to sign in could
+have seen the last person's answers. Conversations are now kept under a digest of the sign-in's own random token and
+dropped at sign-out; a test signs out an admin, signs in a buyer with the same number, and finds nothing.
+
+**Noted, not changed.** (1) A vendor or customer whose name is a common word ("Global") is found by name in any question
+that uses the word: a wrong but harmless reading, since an admin chooses the names. (2) "Read as:" shows the model's
+rewrite of a question that refers back; the checks keep it to the question's own records and figures, but its wording is
+the model's. (3) No per-person limit on questions besides the model's queue: the app is on one office Mac behind the
+sign-in (the engineering review's rate-limiting item). (4) The timed run on the 14b model is the owner's overnight run.

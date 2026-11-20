@@ -66,6 +66,13 @@ CHANGE_WORDS = re.compile(
     rf"(?:^|[,;:]|\band\b|\bthen\b)\s*(?:{_LEAD}\s+)*(?:{_CHANGE})\b(?!\s+(?:me|us|on)\b)",
     re.IGNORECASE,
 )
+# What stays admin-only on the screens stays admin-only here (OPEN-30). The rules decide it, so the refusal never
+# waits for the model or fails when the model is stopped (PD-9.12).
+ADMIN_ONLY = re.compile(
+    r"\b(?:audit\s+(?:trail|log)|people\s+list|user\s+list|(?:all|the|list of)\s+(?:users|people)|mailbox(?:es)?|"
+    r"passwords?|who\s+(?:has\s+)?(?:signed|logged)\s+in)\b",
+    re.I,
+)
 DRAFT_WORDS = re.compile(
     r"\b(?:draft|compose|write|(?:a|an|the)\s+(?:note|email|e-mail|message|reply|follow-up|follow up)\s+(?:to|for))\b",
     re.IGNORECASE,
@@ -177,6 +184,9 @@ def _rule(words: str, names: Names | None = None) -> _Ruled:
     if CHANGE_WORDS.search(words):
         return _Ruled(Part(intent=Intent.UNSUPPORTED, words=words, identifiers=ids,
                            reasons=(Reason.CHANGE_WORDS,), confidence=Confidence.HIGH))  # fmt: skip
+    if ADMIN_ONLY.search(words):
+        return _Ruled(Part(intent=Intent.UNSUPPORTED, words=words, identifiers=ids,
+                           reasons=(Reason.ADMIN_ONLY,), confidence=Confidence.HIGH))  # fmt: skip
     draft, summary, question = (bool(r.search(words)) for r in (DRAFT_WORDS, SUMMARY_WORDS, QUESTION_WORDS))
     named = not ids.empty
     names_a_record = bool(ids.named)

@@ -33,6 +33,10 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-025](#def-025) | 11/12/2026 | [TC-GMAIL-01](TEST_CASES.md#tc-gmail-01) | Low | A reference code in a covering note's subject was read as a PO number, so the note sat in Unmatched | Open |
 | [DEF-026](#def-026) | 11/13/2026 | [TC-ACC-05](TEST_CASES.md#tc-acc-05) | Medium | A PO accepted from an email gets no date sent, so it is never flagged 'no acknowledgement' | Fixed and retested |
 | [DEF-027](#def-027) | 11/16/2026 | [TC-CO-08](TEST_CASES.md#tc-co-08) | Low | The top bar wraps onto two rows for an admin once a tenth link is added | Fixed and retested |
+| [DEF-028](#def-028) | 11/16/2026 | [TC-AS-15](TEST_CASES.md#tc-as-15) | Low | The admin's top bar wraps onto two rows once Assistant is added | Fixed and retested |
+| [DEF-029](#def-029) | 11/16/2026 | [TC-AS-16](TEST_CASES.md#tc-as-16) | High | A new sign-in could see the previous sign-in's assistant answers | Fixed and retested |
+| [DEF-030](#def-030) | 11/16/2026 | [TC-AS-15](TEST_CASES.md#tc-as-15) | Low | Four flaws in the new TC-AS-15 script, not in the app: a check before the page settled, a wait the page's CSP refuses, a PO number the rules do not read, and the wrong box checked | Fixed and retested |
+| [DEF-031](#def-031) | 11/16/2026 | [TC-AS-15](TEST_CASES.md#tc-as-15) | Low | An answer the model could not give was marked answered by rules, no model | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -681,3 +685,109 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** Settings and the Audit trail moved into the account menu (admins only); Follow-ups took Audit's place in the bar; the crowded bar's link padding went from 5px to 3px. TC-ALERT-07 and TC-AUD-01 open the menu first. Not committed yet.
 
 **Retest:** The full Chrome run passed 70 of 70 on 2026-11-16, including TC-CO-08, TC-CO-09 and TC-CO-17.
+
+
+<a id="def-028"></a>
+
+## DEF-028: The admin's top bar wraps onto two rows once Assistant is added
+
+**Found:** 11/16/2026 by Claude, in the full Chrome run while building PD-9.12 · **Case:** TC-AS-15 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Add Assistant to the top bar for everyone, then run the full Chrome evidence.
+
+**Expected:** The top bar stays on one row (DEF-014, DEF-027).
+
+**Actual:** Four cases failed (TC-CO-08, TC-CO-09, TC-CO-17 and the new TC-AS-15): People moved onto a second row for an admin.
+
+**Seen:** screenshots/DEF-028-before.png
+
+![DEF-028 as found](screenshots/DEF-028-before.png)
+
+**Cause:** An admin had ten links in a bar that never grows past 76rem; the eleventh did not fit.
+
+**Fix:** People moved into the admin's account menu beside Settings and the Audit trail, as DEF-027 moved those two; TC-SIGN-04 opens the menu first. TC-AS-15 now checks that every link in the bar sits on one row. Not committed yet.
+
+**Retest:** 11/16/2026, Claude in Chrome: pass. The second full run passed 73 of 74, including TC-CO-08, TC-CO-09 and TC-CO-17, and TC-AS-15 got past its one-row check (its one failure is DEF-030).
+
+![DEF-028 retested](screenshots/TC-CO-08.png)
+
+
+<a id="def-029"></a>
+
+## DEF-029: A new sign-in could see the previous sign-in's assistant answers
+
+**Found:** 11/16/2026 by Claude, in the security review of PD-9.13, before the page was used · **Case:** TC-AS-16 · **Browser:** None (found by reading the code; shown by a test) · **Severity:** High · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Sign in as the admin and ask the assistant something.
+2. Sign out.
+3. Sign in as the buyer: SQLite gives the new session the number the admin's had.
+4. Open Assistant.
+
+**Expected:** The buyer sees no answers: a conversation belongs to one sign-in.
+
+**Actual:** The page kept each conversation under the session's row number. Sign-out deletes that row, and SQLite gives the next session the same number when it was the newest, so the buyer would have been shown the admin's answers.
+
+**Cause:** A row number is not unique over time: the session table has no AUTOINCREMENT, and signed-out rows are deleted.
+
+**Fix:** Conversations are kept under a SHA-256 digest of the sign-in's own random token (never its row number) and dropped at sign-out. A test signs out the admin, signs in the buyer, checks the session number really is the same, and finds no answers. Not committed yet.
+
+**Retest:** 11/16/2026: test_assistant_page.py::test_a_new_sign_in_never_sees_an_earlier_one_even_when_it_gets_the_same_session_number passes. Found before the page was ever used; not a browser case, so no screenshot.
+
+
+<a id="def-030"></a>
+
+## DEF-030: Four flaws in the new TC-AS-15 script, not in the app: a check before the page settled, a wait the page's CSP refuses, a PO number the rules do not read, and the wrong box checked
+
+**Found:** 11/16/2026 by Claude, in the second full Chrome run while building PD-9.12 · **Case:** TC-AS-15 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Run TC-AS-15: click Assistant in the top bar and check where the cursor is at once.
+2. Wait for each answer with Playwright's wait_for_function and a string of script.
+
+**Expected:** The question box has the cursor; the case waits for each answer to arrive; the questions asked are ones the rules decide.
+
+**Actual:** Second run: the cursor check ran before HTMX had placed the cursor, so it found none. Third run: the page refused to evaluate the wait's string of script (the CSP forbids eval, as it should). Fourth run: the case's PO was numbered PO-AS-1; the rules read a PO number only as PO and digits (PD-9.3), so the question went to the run's model stub and was answered that the model is not running, as designed. Fifth run: the draft was right, but the case looked for the subject's words (please confirm receipt) in the message body (screenshots/DEF-030-before-2.png).
+
+**Seen:** screenshots/DEF-030-before.png
+
+![DEF-030 as found](screenshots/DEF-030-before.png)
+
+**Cause:** The new case did not wait for the page to settle, unlike TC-PO-01 and TC-VEN-01; and wait_for_function evaluates a string, which the app's Content Security Policy refuses.
+
+**Fix:** TC-AS-15 waits 400 ms for the page to settle before it checks, as the other cases do, waits for the answer card itself with a locator, uses PO-9001, and checks the subject and the body each for its own words. The fourth run also found DEF-031. Not committed yet.
+
+**Retest:** 11/18/2026, Claude in Chrome: pass. The full runs of 11/16 (the sixth) and 11/18 passed 74 of 74, TC-AS-15 included.
+
+![DEF-030 retested](screenshots/TC-AS-15.png)
+
+
+<a id="def-031"></a>
+
+## DEF-031: An answer the model could not give was marked answered by rules, no model
+
+**Found:** 11/16/2026 by Claude, in the fourth full Chrome run while building PD-9.12 · **Case:** TC-AS-15 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. With the model stopped, ask the Assistant a question the rules cannot read (Why is PO-AS-1 flagged?).
+
+**Expected:** The answer says the model is not running, and the line under it says the question needed the model.
+
+**Actual:** The answer said the model is not running, but the line under it said: answered by rules, no model.
+
+**Seen:** screenshots/DEF-031-before.png
+
+![DEF-031 as found](screenshots/DEF-031-before.png)
+
+**Cause:** The line under an answer looked only at the model calls made; a call refused because the model was stopped is not one of them.
+
+**Fix:** An answer with a part that is busy or unavailable says this question needed the model, which could not answer. A test asks such a question with the model stopped. Not committed yet.
+
+**Retest:** 11/16/2026: test_assistant_page.py::test_a_question_that_needs_a_stopped_model_says_so_and_never_claims_the_rules_answered_it passes; and the full Chrome runs of 11/16 and 11/18 passed 74 of 74.
+
+![DEF-031 retested](screenshots/TC-AS-15-2.png)

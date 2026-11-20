@@ -1,0 +1,39 @@
+{% from "_icons.html" import icon %}
+{#- One answer (PD-9.12). Every value is escaped: a record's text is data, never markup or an instruction (DEC-09). -#}
+<article class="card answer" aria-labelledby="q-{{ shown.id }}">
+  <p class="notice visually-hidden">Answer ready.</p>
+  <h2 id="q-{{ shown.id }}" class="question">{{ icon("chat") }}<span>{{ shown.answer.question }}</span></h2>
+  {% if shown.answer.question_used != shown.answer.question %}<p class="muted">Read as: {{ shown.answer.question_used }}</p>{% endif %}
+  {% for part in shown.answer.parts %}
+  <section class="part">
+    {% if part.kind.value == "answer" %}
+      {% set facts = part.findings | selectattr("level.value", "equalto", "fact") | list %}
+      {% set confirmed = part.findings | selectattr("level.value", "equalto", "confirmed") | list %}
+      {% set preliminary = part.findings | selectattr("level.value", "equalto", "preliminary") | list %}
+      {% if facts %}<ul>{% for f in facts %}<li>{{ f.text }}</li>{% endfor %}</ul>{% endif %}
+      {% if confirmed %}<h3>Confirmed discrepancies</h3><ul>{% for f in confirmed %}<li>{{ f.text }}</li>{% endfor %}</ul>{% endif %}
+      {% if preliminary %}<h3>Preliminary alerts (not confirmed)</h3><ul>{% for f in preliminary %}<li>{{ f.text }}</li>{% endfor %}</ul>{% endif %}
+      {% if part.conflicts %}<h3>Records that disagree (reported, not settled)</h3><ul>{% for c in part.conflicts %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+      {% if part.missing %}<h3>Missing from the records</h3><ul>{% for m in part.missing %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+      {% if part.limits %}<h3>Also note</h3><ul>{% for m in part.limits %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+      {% if part.draft %}{% set uid = shown.id ~ "-" ~ loop.index %}
+      <div class="draft">
+        <p><strong>DRAFT.</strong> Not sent. Read it, change what you like, copy it and send it from your own mail.</p>
+        <p><strong>To:</strong> {% if part.draft.to %}{{ part.draft.to }}{% else %}<span class="pill bad">{{ icon("alert") }}no contact on file</span> <a href="/vendors">Vendors</a>{% endif %}</p>
+        <label for="subject-{{ uid }}">Subject</label>
+        <input id="subject-{{ uid }}" type="text" value="{{ part.draft.subject }}" maxlength="200">
+        <label for="body-{{ uid }}">Message</label>
+        <textarea id="body-{{ uid }}" rows="9">{{ part.draft.body }}</textarea>
+        <p><button type="button" class="primary" data-copy="body-{{ uid }}">{{ icon("clipboard") }}Copy message</button> <span class="copied muted" role="status"></span></p>
+      </div>
+      {% endif %}
+    {% else %}
+      <p class="said {{ part.kind.value }}">{% if part.kind.value in ("refused", "busy", "unavailable") %}{{ icon("alert") }}{% endif %}{{ part.text }}</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+  {% if shown.links %}<p class="sources"><strong>Sources:</strong>
+    {% for label, url in shown.links %}{% if url %}<a href="{{ url }}">{{ label }}</a>{% else %}{{ label }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+  {% set kinds = shown.answer.parts | map(attribute="kind.value") | list %}
+  <p class="muted small">Asked {{ shown.asked | moment }}{% if "unavailable" in kinds or "busy" in kinds %}; this question needed the model, which could not answer{% elif shown.answer.trace.model_calls %}; the model was asked {{ shown.answer.trace.model_calls | length }} time{{ "" if shown.answer.trace.model_calls | length == 1 else "s" }}, {{ "%.0f" | format(shown.answer.trace.model_seconds) }} s{% else %}; answered by rules, no model{% endif %}.</p>
+</article>

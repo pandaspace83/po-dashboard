@@ -1,9 +1,9 @@
 # PO Dashboard: Plan and To-Do
 
-> **Status, 2026-11-13:** Phases 0 to 3 are built. **Phase 4 is built except PD-4.7** (the 14b scoring run); PD-4.9
+> **Status, 2026-11-16:** Phases 0 to 3 and Phase 5 are built. **Phase 4 is built except PD-4.7** (the 14b scoring run); PD-4.9
 > (DEF-026, emailed POs get a date sent) is done. Gmail end to end on synthetic mail (PD-4.8) and drafted follow-ups (PD-5.3) are done. **Phase 8** is built
-> except PD-8.8. **Phase 9, the assistant: Stage 1 is built and reviewed** (PD-9.0 to PD-9.7); Stage 2 waits for the
-> core. **Order (owner, PD-9.7 review, 2026-11-13, DEC-74), replacing the order of 2026-11-12:** (1) PD-4.9, emailed POs
+> except PD-8.8. **Phase 9, the assistant: Stage 1 is built and reviewed** (PD-9.0 to PD-9.7); **Stage 2's code is
+> built** (PD-9.8 to PD-9.12, the review of PD-9.13), its 14b run set for overnight. **Order (owner, PD-9.7 review, 2026-11-13, DEC-74), replacing the order of 2026-11-12:** (1) PD-4.9, emailed POs
 > get their date sent (done). (2) Phase 5, alerts and follow-ups (PD-5.0 to PD-5.5, all done 2026-11-16). (3) The
 > assistant's Stage 2 on live records (PD-9.8.0 to PD-9.13), code first, its 14b runs overnight (owner, 2026-11-16).
 > (4) PD-4.7, the 14b model measured on the golden set. (5) Phase 6 (Outlook, the production
@@ -547,10 +547,23 @@ overnight (owner, 2026-11-16). No text search. Design: DEC-77.**
   the quantity query is drafted and the greeting is "Hello Sam,". `ledger/drafts.invoice_differences` (the PO page's
   two invoice checks, tested to agree with `line_warnings`) and `invoice_drafts`, one per invoice that differs. A
   draft naming an invoice gets that template first (Q105 to Q107; Q030 now drafts the quantity query; 107 of 107).
-- [ ] PD-9.12 The `/assistant` page (§17.8): behind the sign-in gate, a form post with the security token, HTMX, sources
+- [x] PD-9.12 The `/assistant` page (§17.8): behind the sign-in gate, a form post with the security token, HTMX, sources
   and email links as links, one audit row per question (OPEN-30); Chrome evidence (`@case`) and an accessibility check.
-- [ ] PD-9.13 Security review on Opus before the page is used: planted instructions through accepted records, roles,
+  **Done 2026-11-16 (TC-AS-15, TC-AS-16; DEF-028 found and fixed).** `pages/assistant.py`, `assistant.html` and its
+  answer card: each part's findings by level, what is missing, in conflict or not covered, a draft in an editable box
+  with Copy, and the sources as links (the PO, the vendor, the customer PO, the upload, the email). HTMX puts the answer
+  on top; without HTMX the post is answered with a redirect. The last 10 answers and their records are kept in memory
+  for the sign-in; each question's LangGraph thread is deleted once answered (`Assistant.forget`). One `assistant.ask`
+  audit row per question, without its words. "Assistant" is in everyone's top bar; People moved into the admin's
+  account menu to keep the bar on one row (DEF-028). Admin-only words are now decided by the rules, so that refusal
+  never waits for the model (Q049, Q078). The Chrome run gives the assistant a stub model that is never reached.
+- [~] PD-9.13 Security review on Opus before the page is used: planted instructions through accepted records, roles,
   no write path, no outside connection; one timed run on the 14b, only with the owner's yes.
+  **Review done 2026-11-16 (ARCHITECTURE §17.9; DEF-029 found and fixed):** a conversation was kept under the sign-in's
+  row number, which SQLite gives again to the next sign-in after a sign-out, so the next person could have seen the last
+  person's answers; it is now kept under a digest of the sign-in's own token and dropped at sign-out. **The timed run on
+  the 14b (owner's yes, 2026-11-16) is set to run overnight when the Mac is idle;** the task is ticked when its result
+  is recorded.
 
 **Demo (Stage 1):** in Terminal, `po-dashboard assistant ask` classifies and routes the brief's examples against synthetic
 records, answers with sources or "insufficient information", refuses "delete all outstanding invoices", and asks "which

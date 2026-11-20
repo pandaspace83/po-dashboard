@@ -14,7 +14,6 @@ Nothing in this module writes to the records, and it holds no question or docume
 
 from __future__ import annotations
 
-import re
 import time
 from collections.abc import Callable
 from typing import Any, TypedDict
@@ -51,12 +50,7 @@ from po_dashboard.models import llm
 
 MAX_CONTEXT = 10  # records remembered from earlier answers
 
-# What stays admin-only on the screens stays admin-only here (OPEN-30).
-ADMIN_ONLY = re.compile(
-    r"\b(?:audit\s+(?:trail|log)|people\s+list|user\s+list|(?:all|the|list of)\s+(?:users|people)|mailbox(?:es)?|"
-    r"passwords?|who\s+(?:has\s+)?(?:signed|logged)\s+in)\b",
-    re.I,
-)
+ADMIN_ONLY = classify.ADMIN_ONLY  # what stays admin-only on the screens stays admin-only here (OPEN-30)
 
 RUN, REFUSE, CLARIFY, SKIP = "run", "refuse", "clarify", "skip"
 Chat = Callable[..., llm.Extraction]
@@ -224,9 +218,7 @@ class AssistantGraph:
         answer = Answer(question=state["question"], question_used=made["question"] if made else state["question"],
                         parts=tuple(parts_out), trace=trace)  # fmt: skip
         # Only what this answer cited is remembered; an answer that cited nothing leaves the context as it was.
-        # An email link is never something a later question refers back to ("it", "that PO"), so it is not kept.
-        cited = [_dump(s) for s in answer.sources if s.kind is not SourceKind.EMAIL][:MAX_CONTEXT]
-        context = cited or state.get("context", [])
+        context = [_dump(s) for s in next_context(answer, _context(state))]
         return {"answer": _dump(answer), "context": context, "runs": runs}
 
     # --- the wiring ------------------------------------------------------------------------------------------------
@@ -271,20 +263,38 @@ class AssistantGraph:
         return g
 
 
+def next_context(answer: Answer, previous: tuple[SourceRef, ...]) -> tuple[SourceRef, ...]:
+    """The records the next question may refer back to: what this answer cited, or, when it cited nothing, what the
+    conversation held before (DEC-67). An email link is never something "it" or "that PO" means, so it is not kept."""
+    cited = tuple(s for s in answer.sources if s.kind is not SourceKind.EMAIL)[:MAX_CONTEXT]
+    return cited or previous
+
+
 class Assistant:
-    """Ask the assistant a question. One conversation per `thread`, kept in memory for this process only."""
+    """Ask the assistant a question. One conversation per `thread`, kept in memory for this process only; or, for the
+    page, the conversation's records passed in each time with `context` and the thread forgotten after."""
 
     def __init__(
         self, backend: RecordsBackend, *, settings: Settings | None = None, chat: Chat = llm.chat_json
     ) -> None:
         self._graph = AssistantGraph(backend, settings=settings, chat=chat)
 
-    def ask(self, question: str, role: Role = Role.BUYER, *, thread: str = "default") -> Answer:
+    def ask(
+        self, question: str, role: Role = Role.BUYER, *, thread: str = "default",
+        context: tuple[SourceRef, ...] | None = None,
+    ) -> Answer:  # fmt: skip
         try:
-            Turn(question=question, role=role)
+            Turn(question=question, role=role, context=context or ())
         except ValidationError as problem:
             raise ValueError("Ask a question of 1 to 1000 characters.") from problem
-        out = self._graph.graph.invoke(
-            {"question": question, "role": role.value}, {"configurable": {"thread_id": thread}}
-        )
+        given: dict[str, Any] = {"question": question, "role": role.value}
+        if context is not None:
+            given["context"] = [_dump(s) for s in context]
+        out = self._graph.graph.invoke(given, {"configurable": {"thread_id": thread}})
         return Answer.model_validate(out["answer"])
+
+    def forget(self, thread: str) -> None:
+        """Drop everything the in-memory saver holds for a thread, so a long-running server does not grow."""
+        saver = self._graph.graph.checkpointer
+        if isinstance(saver, InMemorySaver):
+            saver.delete_thread(thread)

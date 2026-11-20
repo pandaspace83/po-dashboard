@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Assistant · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Assistant</h1>
+</div>
+<p class="muted">Ask about purchase orders, vendors, follow-ups, customer POs, sales invoices and QuickBooks uploads. The assistant reads the records and names where each fact comes from. It never changes anything or sends mail: a draft is for you to copy.</p>
+<form id="ask" class="card" method="post" action="/assistant" hx-post="/assistant" hx-target="#answers" hx-swap="afterbegin">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="question">Your question</label>
+  <textarea id="question" name="question" rows="2" maxlength="{{ longest }}" required autofocus aria-describedby="ask-hint">{{ question }}</textarea>
+  <p id="ask-hint" class="muted">For example: Why is PO-1005 flagged? · Summarize the follow-ups · How is a vendor doing? · Draft a note about a PO. A question the rules cannot read needs the model and can take tens of seconds.</p>
+  <div id="ask-error">{% include "_assistant_error.html" %}</div>
+  <p class="form-actions"><button class="primary" type="submit">{{ icon("chat") }}Ask</button></p>
+</form>
+<p class="muted answers-note">Answers appear below, newest first. They are kept until you sign out and never written to disk.</p>
+<div id="answers" class="answers">
+{% for shown in answers %}{% include "_assistant_answer.html" %}{% endfor %}
+</div>
+{% endblock %}

@@ -239,6 +239,7 @@ def home_and_menu(r: Run) -> None:
 @case("TC-SIGN-04")
 def add_person(r: Run) -> None:
     r.go(r.a, "/")
+    r.a.click("nav details.account summary")  # People is in the admin's account menu (DEF-028)
     r.a.click("nav a[href='/admin/users']")
     r.a.wait_for_url(re.compile(r".*/admin/users$"))
     r.settle(r.a, 400)
@@ -251,6 +252,7 @@ def add_person(r: Run) -> None:
     r.temporary = secret.inner_text().strip()
     check(len(r.temporary) == 20, f"the temporary password has {len(r.temporary)} characters")
     r.shot(r.a)
+    r.a.click("nav details.account summary")
     r.a.click("nav a[href='/admin/users']")
     r.settle(r.a, 700)
     check(r.a.locator("code.secret").count() == 0, "the temporary password is shown again")
@@ -1719,6 +1721,7 @@ def reconciliation_screens(r: Run) -> None:
 
 A11Y_SCREENS = (
     "/",
+    "/assistant",
     "/orders",
     "/orders/new",
     "/reports/open-items",
@@ -1790,6 +1793,59 @@ def keyboard_and_skip_link(r: Run) -> None:
     check({"A", "BUTTON"} <= seen or "A" in seen, "Tab did not reach links")
 
 
+@case("TC-AS-15")
+def assistant_page(r: Run) -> None:
+    """The Assistant page (PD-9.12): ask from the top bar, the answer with its sources as links, a draft to copy, a
+    refused change, Reload asking nothing again, and the vendor's Performance section. Only questions the rules decide
+    are asked: the run's model is a stub that is never reached."""
+    # A number the rules read (PO and digits): the run's model is a stub that answers "not running" (DEF-030).
+    r.new_po(r.a, "PO-9001", "Acme", "Spring", "8", "EA", "1.5", sent=TODAY - timedelta(days=10))
+    r.go(r.a, "/")
+    links = r.a.locator("header nav > a.navlink")
+    tops = {round(links.nth(i).bounding_box()["y"]) for i in range(links.count())}  # type: ignore[index]
+    check(len(tops) == 1, f"the admin's top bar wraps onto {len(tops)} rows with Assistant in it")
+    r.a.click("nav a[href='/assistant']")
+    r.a.wait_for_url(re.compile(r".*/assistant$"))
+    r.settle(r.a, 400)  # the cursor is placed once the page has settled, as in TC-PO-01 (DEF-030)
+    check(r.focus_id(r.a) == "question", "the question box does not have the cursor")
+
+    def ask(question: str, answers: int) -> str:
+        r.a.fill("#question", question)
+        r.a.click("#ask button[type=submit]")
+        r.a.locator("#answers article.answer").nth(answers - 1).wait_for()  # no script string: the CSP forbids eval
+        r.settle(r.a, 300)
+        return r.a.locator("#answers article.answer").first.inner_text()
+
+    first = ask("Why is PO-9001 flagged?", 1)
+    check("no acknowledgement" in first and "Sources:" in first, "the answer does not say why the PO is flagged")
+    check(r.a.input_value("#question") == "", "the box was not emptied for the next question")
+    check(r.a.locator("#answers article.answer >> nth=0 >> a[href^='/orders/']").count() >= 1, "no link to the PO")
+    r.shot(r.a)
+    ask("Draft a note about PO-9001", 2)
+    newest = r.a.locator("#answers article.answer").first
+    check(newest.locator("textarea").count() == 1 and newest.locator("button[data-copy]").count() == 1,
+          "the draft has no editable box with Copy")  # fmt: skip
+    subject, body = newest.locator("input[type=text]").input_value(), newest.locator("textarea").input_value()
+    check("please confirm receipt" in subject and "not yet received an acknowledgement" in body,
+          "the draft is not the no-acknowledgement note")  # fmt: skip
+    refused = ask("Delete PO-9001", 3)
+    check("never change a record or send mail" in refused, "a change was not refused in words")
+    problems = _axe_problems(r.a)
+    check(not problems, "accessibility violations with answers shown: " + "; ".join(problems))
+    r.shot(r.a, full=True)
+    r.a.reload()
+    r.settle(r.a, 500)
+    check(r.a.locator("#answers article.answer").count() == 3, "Reload lost the answers or asked again")
+    r.a.click("#answers article.answer >> nth=2 >> a[href^='/orders/']")
+    r.a.wait_for_url(re.compile(r".*/orders/\d+$"))
+    check("PO-9001" in r.main(r.a), "the source link did not open the PO")
+    r.go(r.a, "/vendors")
+    r.a.click("main a:text-is('Acme Fasteners')")
+    r.a.wait_for_url(re.compile(r".*/vendors/\d+$"))
+    check("Performance" in r.main(r.a) and "all time" in r.main(r.a), "the vendor page has no Performance section")
+    r.shot(r.a)
+
+
 @case("TC-WEB-06")
 def readable_errors(r: Run) -> None:
     r.go(r.a, "/no-such-page")
@@ -1854,6 +1910,12 @@ def commit() -> str:
     return head.strip() + (" with uncommitted changes" if dirty else "")
 
 
+def no_model(*_args: object, **_kwargs: object) -> Any:
+    from po_dashboard.models import llm  # noqa: PLC0415
+
+    raise llm.ModelUnavailable("the browser run does not use the model")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--headed", action="store_true", help="show the browser window")
@@ -1882,6 +1944,7 @@ def main() -> int:
     app = create_app(settings, engine)
     app.state.secrets = PretendKeychain()  # never the real Keychain, never the real Google
     app.state.google_http = httpx.Client(transport=httpx.MockTransport(pretend_google))
+    app.state.assistant_chat = no_model  # the run asks only what the rules decide, and never loads the 14b model
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     threading.Thread(target=server.run, daemon=True).start()
     while not server.started:

@@ -278,6 +278,20 @@ function vendorPicker(box) {
   if (text.value && !hidden.value) text.setCustomValidity("Pick a vendor from the list.");
 }
 
+// ---- The Assistant page (PD-9.12): once an answer has arrived at the top of the list, the box is emptied for the
+// next question and an earlier refusal beside it is cleared. A refused question keeps its words.
+document.addEventListener("htmx:afterRequest", (event) => {
+  const form = sourceOf(event);
+  if (!(form instanceof HTMLFormElement) || form.id !== "ask") return;
+  const xhr = event.detail && event.detail.xhr;
+  if (!xhr || xhr.status >= 400) return;
+  form.reset();
+  const problem = document.getElementById("ask-error");
+  if (problem) problem.replaceChildren();
+  const box = form.querySelector("textarea");
+  if (box) box.focus({ preventScroll: true });
+});
+
 // ---- Copy button for a drafted message (PD-5.3): copies the text box named in data-copy. Nothing is sent anywhere.
 document.addEventListener("click", (event) => {
   const button = event.target instanceof Element ? event.target.closest("button[data-copy]") : null;

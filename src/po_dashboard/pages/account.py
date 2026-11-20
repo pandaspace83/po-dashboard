@@ -20,6 +20,7 @@ from po_dashboard.db.models import AppUser, SignInSession
 from po_dashboard.extraction import queue, review
 from po_dashboard.ledger import followups, reports
 from po_dashboard.models import llm
+from po_dashboard.pages import assistant
 from po_dashboard.pages.common import (
     CurrentUser,
     Db,
@@ -72,6 +73,7 @@ def sign_out(request: Request, db: Db) -> Response:
     session_id = request.scope.get("state", {}).get("session_id")
     row = db.get(SignInSession, session_id) if session_id else None
     if row is not None:
+        assistant.forget_sign_in(request)  # the sign-in's answers, kept in memory, go with it (DEF-029)
         service.sign_out(db, row, client_address=client_address(request))
     response = RedirectResponse("/sign-in", status_code=303)
     response.delete_cookie(SESSION_COOKIE, path="/")

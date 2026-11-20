@@ -315,3 +315,20 @@ dl.facts > div { display: contents; }
 dl.facts dt { color: var(--muted); font-weight: 600; }
 dl.facts dd { margin: 0; }
 @media (max-width: 560px) { dl.facts { grid-template-columns: 1fr; } dl.facts dd { margin-bottom: 6px; } }
+
+/* The Assistant page (PD-9.12): each answer a card, newest first; a drafted message as on the draft page. */
+.answers { display: grid; gap: 14px; }
+.answers-note { margin: 14px 0 10px; }
+.answer .question { display: flex; align-items: flex-start; gap: 8px; font-size: 1.05rem; margin: 0 0 8px; }
+.answer .question .icon { flex: none; margin-top: 2px; color: var(--accent); }
+.answer .question span { overflow-wrap: anywhere; }
+.answer h3 { font-size: 0.95rem; margin: 12px 0 4px; }
+.answer ul { margin: 4px 0; padding-left: 1.25rem; }
+.answer li { overflow-wrap: anywhere; margin: 2px 0; }
+.answer .said { white-space: pre-line; overflow-wrap: anywhere; display: flex; gap: 8px; align-items: flex-start; }
+.answer .said .icon { flex: none; margin-top: 2px; }
+.answer .draft { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.answer .sources { overflow-wrap: anywhere; margin-bottom: 4px; }
+.answer .small { font-size: 0.85rem; margin: 0; }
+#ask textarea { min-height: 3.2rem; }
+

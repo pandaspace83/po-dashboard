@@ -2648,6 +2648,28 @@ steps = ["Covered by the tests named."]
 expected = "The vendor's confirmed quantity comes with each line, so Draft a note about PO-1012 gives the quantity query (states 10 KG, we ordered 12.5 KG) instead of insufficient information; a line can say the original PO needs updating only with a different confirmed quantity. The greeting uses the contact's name on the vendor record. Invoice differences are the PO page's own two checks (a price above the PO price, more invoiced than ordered, put on the invoice that went over), and each invoice that differs gets a fixed DRAFT asking the vendor to check it, prices with their cents. A draft that names an invoice gets the invoice template first; one that names an invoice where none differs says so and drafts the first other message. Text from a record cannot add a line to a draft."
 tests = ["test_drafts.py::test_invoice_differences_are_the_po_pages_own_two_checks", "test_drafts.py::test_invoice_draft_text_from_a_record_cannot_add_lines", "test_assistant_graph.py::test_a_draft_for_a_line_that_needs_nothing_is_insufficient_and_a_quantity_draft_uses_the_confirmed_quantity", "test_assistant_backend.py::test_line_flags_and_next_step_are_the_reports_own_words", "test_assistant_live.py::test_the_assistant_answers_from_live_records_with_email_links_and_no_model_call", "test_assistant_eval.py::test_the_evaluation_set_covers_what_the_brief_lists_and_every_case_is_as_expected"]
 
+[[case]]
+id = "TC-AS-15"
+area = "Assistant"
+title = "The Assistant page in Chrome: ask from the top bar, sources as links, a draft to copy, a refused change, Reload asks nothing again"
+priority = "High"
+kind = "browser"
+refs = ["PD-9.12", "DEC-77", "OPEN-30", "REQ-AS-01", "REQ-AS-02", "NFR-12"]
+steps = ["Place a PO sent ten days ago.", "Click Assistant in the top bar.", "Ask why the PO is flagged.", "Ask for a draft about it.", "Ask to delete it.", "Reload the page.", "Click the PO's source link.", "Open the vendor's page."]
+expected = "The admin's top bar stays on one row with Assistant in it. The question box has the cursor; each answer appears at the top and the box is emptied. The first answer says no acknowledgement and links to the PO; the draft has an editable box and Copy; the delete is refused in words. With answers shown the page has no accessibility violation. Reload shows the same three answers and asks nothing again. The source link opens the PO; the vendor's page has a Performance section over all time."
+tests = []
+
+[[case]]
+id = "TC-AS-16"
+area = "Assistant"
+title = "The Assistant page: signed in only, the security token, one audit row per question without its words, escaping, and memory per sign-in"
+priority = "High"
+kind = "automated"
+refs = ["PD-9.12", "DEC-77", "OPEN-30", "DEC-09", "REQ-AS-03", "REQ-AS-08"]
+steps = ["Covered by the tests named."]
+expected = "The page and the post need a sign-in, and everyone signed in has Assistant in the top bar; a post without the security token is refused and nothing is asked or audited. Without HTMX the post is answered with a redirect and the page shows the answer with each source a link to its page (the PO, the email it came from, the vendor); with HTMX only the new answer comes back. A draft is in an editable box with Copy, never sent. Each question writes one assistant.ask audit row with its intents, kinds of answer and records cited, never the question's or the answer's words. A change asked for is refused and nothing changes. Admin-only data stays admin-only, decided by the rules without the model. An empty or too long question is refused beside the box. Record text is escaped. Each sign-in has its own conversation, and only the last 10 answers are kept; a question that refers back uses the records the last answer cited."
+tests = ["test_assistant_page.py::test_the_page_needs_a_sign_in_and_everyone_signed_in_has_it_in_the_top_bar", "test_assistant_page.py::test_a_post_without_the_security_token_is_refused_and_nothing_is_asked", "test_assistant_page.py::test_asking_without_htmx_redirects_and_the_answer_shows_with_its_sources_as_links", "test_assistant_page.py::test_asking_with_htmx_returns_only_the_new_answer", "test_assistant_page.py::test_a_draft_is_shown_in_an_editable_box_with_copy_and_is_never_sent", "test_assistant_page.py::test_one_audit_row_per_question_with_intents_kinds_and_records_never_the_words", "test_assistant_page.py::test_a_change_asked_for_is_refused_in_words_and_nothing_changes", "test_assistant_page.py::test_admin_only_data_stays_admin_only", "test_assistant_page.py::test_an_empty_or_too_long_question_is_refused_beside_the_box", "test_assistant_page.py::test_record_text_is_shown_as_text_never_as_markup", "test_assistant_page.py::test_each_sign_in_has_its_own_conversation_and_keeps_only_the_last_ten", "test_assistant_page.py::test_a_question_that_refers_back_uses_the_records_the_last_answer_cited", "test_assistant_page.py::test_a_new_sign_in_never_sees_an_earlier_one_even_when_it_gets_the_same_session_number", "test_assistant_page.py::test_a_question_that_needs_a_stopped_model_says_so_and_never_claims_the_rules_answered_it", "test_assistant_eval.py::test_the_evaluation_set_covers_what_the_brief_lists_and_every_case_is_as_expected"]
+
 # =====================================================================================================================
 # Defects. Logged the moment they are found (owner, 2026-11-07).
 
@@ -3293,3 +3315,75 @@ fix = "Settings and the Audit trail moved into the account menu (admins only); F
 retest = "The full Chrome run passed 70 of 70 on 2026-11-16, including TC-CO-08, TC-CO-09 and TC-CO-17."
 status = "Fixed and retested"
 
+[[defect]]
+id = "DEF-028"
+found = "11/16/2026"
+found_by = "Claude, in the full Chrome run while building PD-9.12"
+case = "TC-AS-15"
+browser = "Google Chrome (scripts/browser_evidence.py)"
+severity = "Low"
+title = "The admin's top bar wraps onto two rows once Assistant is added"
+steps = ["Add Assistant to the top bar for everyone, then run the full Chrome evidence."]
+expected = "The top bar stays on one row (DEF-014, DEF-027)."
+actual = "Four cases failed (TC-CO-08, TC-CO-09, TC-CO-17 and the new TC-AS-15): People moved onto a second row for an admin."
+failure_evidence = "screenshots/DEF-028-before.png"
+cause = "An admin had ten links in a bar that never grows past 76rem; the eleventh did not fit."
+fix = "People moved into the admin's account menu beside Settings and the Audit trail, as DEF-027 moved those two; TC-SIGN-04 opens the menu first. TC-AS-15 now checks that every link in the bar sits on one row."
+retest = "11/16/2026, Claude in Chrome: pass. The second full run passed 73 of 74, including TC-CO-08, TC-CO-09 and TC-CO-17, and TC-AS-15 got past its one-row check (its one failure is DEF-030)."
+retest_evidence = "screenshots/TC-CO-08.png"
+status = "Fixed and retested"
+
+
+[[defect]]
+id = "DEF-029"
+found = "11/16/2026"
+found_by = "Claude, in the security review of PD-9.13, before the page was used"
+case = "TC-AS-16"
+browser = "None (found by reading the code; shown by a test)"
+severity = "High"
+title = "A new sign-in could see the previous sign-in's assistant answers"
+steps = ["Sign in as the admin and ask the assistant something.", "Sign out.", "Sign in as the buyer: SQLite gives the new session the number the admin's had.", "Open Assistant."]
+expected = "The buyer sees no answers: a conversation belongs to one sign-in."
+actual = "The page kept each conversation under the session's row number. Sign-out deletes that row, and SQLite gives the next session the same number when it was the newest, so the buyer would have been shown the admin's answers."
+cause = "A row number is not unique over time: the session table has no AUTOINCREMENT, and signed-out rows are deleted."
+fix = "Conversations are kept under a SHA-256 digest of the sign-in's own random token (never its row number) and dropped at sign-out. A test signs out the admin, signs in the buyer, checks the session number really is the same, and finds no answers."
+retest = "11/16/2026: test_assistant_page.py::test_a_new_sign_in_never_sees_an_earlier_one_even_when_it_gets_the_same_session_number passes. Found before the page was ever used; not a browser case, so no screenshot."
+status = "Fixed and retested"
+
+
+[[defect]]
+id = "DEF-030"
+found = "11/16/2026"
+found_by = "Claude, in the second full Chrome run while building PD-9.12"
+case = "TC-AS-15"
+browser = "Google Chrome (scripts/browser_evidence.py)"
+severity = "Low"
+title = "Four flaws in the new TC-AS-15 script, not in the app: a check before the page settled, a wait the page's CSP refuses, a PO number the rules do not read, and the wrong box checked"
+steps = ["Run TC-AS-15: click Assistant in the top bar and check where the cursor is at once.", "Wait for each answer with Playwright's wait_for_function and a string of script."]
+expected = "The question box has the cursor; the case waits for each answer to arrive; the questions asked are ones the rules decide."
+actual = "Second run: the cursor check ran before HTMX had placed the cursor, so it found none. Third run: the page refused to evaluate the wait's string of script (the CSP forbids eval, as it should). Fourth run: the case's PO was numbered PO-AS-1; the rules read a PO number only as PO and digits (PD-9.3), so the question went to the run's model stub and was answered that the model is not running, as designed. Fifth run: the draft was right, but the case looked for the subject's words (please confirm receipt) in the message body (screenshots/DEF-030-before-2.png)."
+failure_evidence = "screenshots/DEF-030-before.png"
+cause = "The new case did not wait for the page to settle, unlike TC-PO-01 and TC-VEN-01; and wait_for_function evaluates a string, which the app's Content Security Policy refuses."
+fix = "TC-AS-15 waits 400 ms for the page to settle before it checks, as the other cases do, waits for the answer card itself with a locator, uses PO-9001, and checks the subject and the body each for its own words. The fourth run also found DEF-031."
+retest = "11/18/2026, Claude in Chrome: pass. The full runs of 11/16 (the sixth) and 11/18 passed 74 of 74, TC-AS-15 included."
+retest_evidence = "screenshots/TC-AS-15.png"
+status = "Fixed and retested"
+
+
+[[defect]]
+id = "DEF-031"
+found = "11/16/2026"
+found_by = "Claude, in the fourth full Chrome run while building PD-9.12"
+case = "TC-AS-15"
+browser = "Google Chrome (scripts/browser_evidence.py)"
+severity = "Low"
+title = "An answer the model could not give was marked answered by rules, no model"
+steps = ["With the model stopped, ask the Assistant a question the rules cannot read (Why is PO-AS-1 flagged?)."]
+expected = "The answer says the model is not running, and the line under it says the question needed the model."
+actual = "The answer said the model is not running, but the line under it said: answered by rules, no model."
+failure_evidence = "screenshots/DEF-031-before.png"
+cause = "The line under an answer looked only at the model calls made; a call refused because the model was stopped is not one of them."
+fix = "An answer with a part that is busy or unavailable says this question needed the model, which could not answer. A test asks such a question with the model stopped."
+retest = "11/16/2026: test_assistant_page.py::test_a_question_that_needs_a_stopped_model_says_so_and_never_claims_the_rules_answered_it passes; and the full Chrome runs of 11/16 and 11/18 passed 74 of 74."
+retest_evidence = "screenshots/TC-AS-15-2.png"
+status = "Fixed and retested"
