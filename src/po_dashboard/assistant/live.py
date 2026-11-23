@@ -170,7 +170,7 @@ class LiveBackend:
     def customer_orders(self, number: str | None = None, customer: str | None = None) -> list[CustomerOrder]:
         with self._db() as db:
             result = current(db, self._today())
-            invoices = dict(db.execute(select(SalesInvoice.id, SalesInvoice.invoice_number)).tuples().all())
+            invoices = dict(db.execute(select(SalesInvoice.id, SalesInvoice.invoice_number)).all())
             found = []
             for row in views.order_rows(db, result):
                 if number is not None and po_key(row.row.number) != po_key(number):

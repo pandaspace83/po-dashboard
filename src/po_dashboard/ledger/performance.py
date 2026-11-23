@@ -200,7 +200,7 @@ def performance(db: Session, today: date, vendor_id: int | None = None) -> list[
     vendors_query = select(Vendor.id, Vendor.name)
     if vendor_id is not None:
         vendors_query = vendors_query.where(Vendor.id == vendor_id)
-    vendors = dict(db.execute(vendors_query).tuples().all())
+    vendors = dict(db.execute(vendors_query).all())
     lines, pos = _lines(db, vendor_id)
     states = line_states(db)
     acks = _first_acks(db, list(pos))
