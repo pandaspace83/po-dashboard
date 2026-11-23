@@ -48,6 +48,7 @@ Chat = Callable[..., llm.Extraction]
 
 COULD_NOT_TELL = "Could you say that another way?"  # when the model's reply cannot be used
 WHICH_RECORD = "Which PO, vendor or customer is the message about?"  # a draft that names nothing
+WHAT_FOR = "What would you like to know? Ask about a PO, a vendor or a customer, or ask for a draft."  # a greeting
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The rules
@@ -72,6 +73,15 @@ ADMIN_ONLY = re.compile(
     r"\b(?:audit\s+(?:trail|log)|people\s+list|user\s+list|(?:all|the|list of)\s+(?:users|people)|mailbox(?:es)?|"
     r"passwords?|who\s+(?:has\s+)?(?:signed|logged)\s+in)\b",
     re.I,
+)
+# A sentence that is only a greeting or thanks (owner, 2026-11-23). On its own it is asked what it needs, by the rules,
+# so "Hello" never loads the model; in front of a real question it is dropped, so it adds no part, and no question back
+# that would stop the rest from running.
+GREETING = re.compile(
+    r"(?:(?:hello|hi|hey|hiya|howdy|greetings|good\s+(?:morning|afternoon|evening|day)|thanks|thank\s+you|thx|cheers|"
+    r"ok|okay|how\s+are\s+you(?:\s+doing)?(?:\s+today)?)(?:\s+(?:there|again|all|everyone|so\s+much|very\s+much))*"
+    r"\b[\s,.!?;:]*)+",
+    re.IGNORECASE,
 )
 DRAFT_WORDS = re.compile(
     r"\b(?:draft|compose|write|(?:a|an|the)\s+(?:note|email|e-mail|message|reply|follow-up|follow up)\s+(?:to|for))\b",
@@ -374,7 +384,11 @@ def classify(
     sentence). `names` are the vendor and customer names on record, which code finds in the words. More than 3 parts
     is `too_many_parts`. `llm.ModelBusy` and `llm.ModelUnavailable` are not caught: the graph answers those."""
     settings = settings or Settings()
-    found = sentences(question)
+    found = [s for s in sentences(question) if not GREETING.fullmatch(s)]
+    if not found and question.strip():
+        greeted = Part(intent=Intent.CLARIFY, words=question.strip(), missing=(WHAT_FOR,), reasons=(Reason.GREETING,),
+                       confidence=Confidence.HIGH)  # fmt: skip
+        return Classification(parts=(greeted,)), ()
     if len(found) > MAX_PARTS:
         return Classification(parts=(), too_many_parts=True), ()
     parts: list[Part] = []

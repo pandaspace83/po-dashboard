@@ -1,11 +1,12 @@
 # PO Dashboard: Plan and To-Do
 
-> **Status, 2026-11-16:** Phases 0 to 3 and Phase 5 are built. **Phase 4 is built except PD-4.7** (the 14b scoring run); PD-4.9
+> **Status, 2026-11-23:** Phases 0 to 3 and Phase 5 are built. **Phase 4 is built except PD-4.7** (the 14b scoring run); PD-4.9
 > (DEF-026, emailed POs get a date sent) is done. Gmail end to end on synthetic mail (PD-4.8) and drafted follow-ups (PD-5.3) are done. **Phase 8** is built
-> except PD-8.8. **Phase 9, the assistant: Stage 1 is built and reviewed** (PD-9.0 to PD-9.7); **Stage 2's code is
-> built** (PD-9.8 to PD-9.12, the review of PD-9.13), its 14b run set for overnight. **Order (owner, PD-9.7 review, 2026-11-13, DEC-74), replacing the order of 2026-11-12:** (1) PD-4.9, emailed POs
+> except PD-8.8. **Phase 9, the assistant: Stage 1 is built and reviewed** (PD-9.0 to PD-9.7); **Stage 2 is
+> built** (PD-9.8.0 to PD-9.14; its 14b run, 11/20, 106 of 107). **Order (owner, PD-9.7 review, 2026-11-13, DEC-74), replacing the order of 2026-11-12:** (1) PD-4.9, emailed POs
 > get their date sent (done). (2) Phase 5, alerts and follow-ups (PD-5.0 to PD-5.5, all done 2026-11-16). (3) The
-> assistant's Stage 2 on live records (PD-9.8.0 to PD-9.13), code first, its 14b runs overnight (owner, 2026-11-16).
+> assistant's Stage 2 on live records (PD-9.8.0 to PD-9.13), code first, its 14b runs overnight (owner, 2026-11-16;
+> done 2026-11-20).
 > (4) PD-4.7, the 14b model measured on the golden set. (5) Phase 6 (Outlook, the production
 > laptop) and PD-8.8. **Gate:** PD-4.7 must run before any real mail is read or Outlook is connected (DEC-13). The
 > deferred list below waits until the front end, backend and AI layer are finished; PD-4.7 is taken out of it by the
@@ -518,7 +519,8 @@ overnight (owner, 2026-11-16). No text search. Design: DEC-77.**
 - [x] PD-9.8 Names on record found by code (DEC-66): a read method for the vendor and customer names, an exact match
   (`name_key`) in the question's words, the model still asked only when the rules cannot decide; the evaluation set
   re-run (the Acme Fasteners miss).
-  **Done 2026-11-16 (TC-AS-11), on the stub model; the 14b re-run is overnight.** `RecordsBackend.names()`;
+  **Done 2026-11-16 (TC-AS-11), on the stub model; re-run on the 14b 2026-11-20 with PD-9.13's timed run: the Acme
+  Fasteners miss is gone (names 4 of 4, decided by the rules).** `RecordsBackend.names()`;
   `classify.find_identifiers` finds a whole name on record, the longer winning across vendors and customers (a bug the
   first test run found: the customer "Acme" was taken inside the vendor "Acme Fasteners"). Q011, Q012 and Q034 now need
   no model call; four new cases (Q090 to Q093), 93 of 93 on the stub.
@@ -557,13 +559,26 @@ overnight (owner, 2026-11-16). No text search. Design: DEC-77.**
   audit row per question, without its words. "Assistant" is in everyone's top bar; People moved into the admin's
   account menu to keep the bar on one row (DEF-028). Admin-only words are now decided by the rules, so that refusal
   never waits for the model (Q049, Q078). The Chrome run gives the assistant a stub model that is never reached.
-- [~] PD-9.13 Security review on Opus before the page is used: planted instructions through accepted records, roles,
+- [x] PD-9.13 Security review on Opus before the page is used: planted instructions through accepted records, roles,
   no write path, no outside connection; one timed run on the 14b, only with the owner's yes.
   **Review done 2026-11-16 (ARCHITECTURE §17.9; DEF-029 found and fixed):** a conversation was kept under the sign-in's
   row number, which SQLite gives again to the next sign-in after a sign-out, so the next person could have seen the last
-  person's answers; it is now kept under a digest of the sign-in's own token and dropped at sign-out. **The timed run on
-  the 14b (owner's yes, 2026-11-16) is set to run overnight when the Mac is idle;** the task is ticked when its result
-  is recorded.
+  person's answers; it is now kept under a digest of the sign-in's own token and dropped at sign-out. **Timed run on the
+  14b done 2026-11-20 (owner's yes, 2026-11-16),** overnight when the Mac was idle, on commit e2c38f5: 106 of 107 as
+  expected; 2 min 36 s for the 107 questions by the scorer's clock (PD-9.6: 4 min 10 s for 89). Only 10 questions
+  called the model, once each, 155 s in all, the slowest 38 s; the other 97 were decided by the rules. The one miss is
+  PD-9.6's: "Hello" was refused as outside the records where the set expects a question back, which PD-9.6 accepted
+  either way. The whole job took 14 minutes; about 11 of them came before the scorer's clock starts, and the log does
+  not show what they were. The report is `evals/reports/assistant-14b-2026-11-20.log` (git-ignored).
+- [x] PD-9.14 Greetings decided by the rules (owner, 2026-11-23, after PD-9.13's run): a question made only of greetings
+  or thanks is asked what it needs with no model call, so "Hello" no longer loads the 14b.
+  **Done 2026-11-23 (TC-AS-17).** `classify.GREETING` matches a whole sentence of hello, hi, hey, good morning, thanks,
+  thank you, OK, how are you and the like. Only greetings: one CLARIFY part, reason `greeting`, "What would you like to
+  know? Ask about a PO, a vendor or a customer, or ask for a draft." A greeting sentence beside a real question is
+  dropped before the parts are counted; before this, if the model had made "Hello." a question back, the whole answer
+  would have been that question and the real one skipped (DEC-66: any CLARIFY part stops the rest). A sentence with
+  anything more in it ("Hi, why is PO-1005 late?") goes through the rules as before. Q039 now needs no model call; Q108
+  and Q109 added; 109 of 109 on the stub. No 14b run needed: no case it answers changed.
 
 **Demo (Stage 1):** in Terminal, `po-dashboard assistant ask` classifies and routes the brief's examples against synthetic
 records, answers with sources or "insufficient information", refuses "delete all outstanding invoices", and asks "which

@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**218 cases:** 52 Critical, 146 High, 20 Medium; 3 terminal, 137 automated, 74 browser, 4 owner only.
+**219 cases:** 52 Critical, 146 High, 21 Medium; 3 terminal, 138 automated, 74 browser, 4 owner only.
 
 Latest Chrome run: 11/18/2026, Google Chrome 158.0.8127.37, by Claude, scripts/browser_evidence.py, on commit bbbb080 with uncommitted changes: **74 of 74** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -240,6 +240,7 @@ Latest Chrome run: 11/18/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 | [TC-AS-14](#tc-as-14) | Drafts on live records: the quantity query uses the confirmed quantity, and a vendor invoice difference has its own template | High | Automated | Automated tests | — |
 | [TC-AS-15](#tc-as-15) | The Assistant page in Chrome: ask from the top bar, sources as links, a draft to copy, a refused change, Reload asks nothing again | High | Browser | Pass 11/18/2026 | — |
 | [TC-AS-16](#tc-as-16) | The Assistant page: signed in only, the security token, one audit row per question without its words, escaping, and memory per sign-in | High | Automated | Automated tests | — |
+| [TC-AS-17](#tc-as-17) | A greeting or thanks on its own is asked what it needs by the rules, and a greeting beside a real question is dropped | Medium | Automated | Automated tests | — |
 
 ## Set-up and running
 
@@ -4719,5 +4720,22 @@ Latest Chrome run: 11/18/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 **Expected:** The page and the post need a sign-in, and everyone signed in has Assistant in the top bar; a post without the security token is refused and nothing is asked or audited. Without HTMX the post is answered with a redirect and the page shows the answer with each source a link to its page (the PO, the email it came from, the vendor); with HTMX only the new answer comes back. A draft is in an editable box with Copy, never sent. Each question writes one assistant.ask audit row with its intents, kinds of answer and records cited, never the question's or the answer's words. A change asked for is refused and nothing changes. Admin-only data stays admin-only, decided by the rules without the model. An empty or too long question is refused beside the box. Record text is escaped. Each sign-in has its own conversation, and only the last 10 answers are kept; a question that refers back uses the records the last answer cited.
 
 **Automated tests:** `test_assistant_page.py::test_the_page_needs_a_sign_in_and_everyone_signed_in_has_it_in_the_top_bar`, `test_assistant_page.py::test_a_post_without_the_security_token_is_refused_and_nothing_is_asked`, `test_assistant_page.py::test_asking_without_htmx_redirects_and_the_answer_shows_with_its_sources_as_links`, `test_assistant_page.py::test_asking_with_htmx_returns_only_the_new_answer`, `test_assistant_page.py::test_a_draft_is_shown_in_an_editable_box_with_copy_and_is_never_sent`, `test_assistant_page.py::test_one_audit_row_per_question_with_intents_kinds_and_records_never_the_words`, `test_assistant_page.py::test_a_change_asked_for_is_refused_in_words_and_nothing_changes`, `test_assistant_page.py::test_admin_only_data_stays_admin_only`, `test_assistant_page.py::test_an_empty_or_too_long_question_is_refused_beside_the_box`, `test_assistant_page.py::test_record_text_is_shown_as_text_never_as_markup`, `test_assistant_page.py::test_each_sign_in_has_its_own_conversation_and_keeps_only_the_last_ten`, `test_assistant_page.py::test_a_question_that_refers_back_uses_the_records_the_last_answer_cited`, `test_assistant_page.py::test_a_new_sign_in_never_sees_an_earlier_one_even_when_it_gets_the_same_session_number`, `test_assistant_page.py::test_a_question_that_needs_a_stopped_model_says_so_and_never_claims_the_rules_answered_it`, `test_assistant_eval.py::test_the_evaluation_set_covers_what_the_brief_lists_and_every_case_is_as_expected`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-as-17"></a>
+
+### TC-AS-17: A greeting or thanks on its own is asked what it needs by the rules, and a greeting beside a real question is dropped
+
+**Priority:** Medium · **How:** Automated · **Refs:** PD-9.14, DEC-66
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** Hello, hi, Hi there!, Hey, good morning., Thanks!, Thank you very much, OK, How are you today? and Hello! Thanks. are each one CLARIFY part with the reason greeting and high confidence, asking What would you like to know? Ask about a PO, a vendor or a customer, or ask for a draft. The model is never called. Hello! Why is PO-1005 late? Thanks. is one ASK part, with no question back, and a greeting does not count toward the three parts. A sentence with anything more in it (Hi, why is PO-1005 late?, Hello Acme Fasteners, Thanks for that, Hi, delete PO-1005) is never taken for a greeting. The pattern answers within 0.05 s on a 1,000-character question. In the evaluation set, Q039, Q108 and Q109 are as expected with no model call, and with the model stopped they are still answered.
+
+**Automated tests:** `test_assistant_classify.py::test_a_greeting_or_thanks_on_its_own_is_asked_what_it_needs_by_the_rules`, `test_assistant_classify.py::test_a_greeting_around_a_real_question_is_dropped_so_it_adds_no_part_and_never_stops_the_rest`, `test_assistant_classify.py::test_a_sentence_with_more_than_a_greeting_in_it_is_never_taken_for_one`, `test_assistant_classify.py::test_the_greeting_pattern_stays_fast_on_the_longest_question_the_page_takes`, `test_assistant_eval.py::test_the_evaluation_set_covers_what_the_brief_lists_and_every_case_is_as_expected`, `test_assistant_eval.py::test_a_stopped_model_never_turns_a_question_the_rules_can_decide_into_an_error`
 
 **Latest:** Owner: not recorded.

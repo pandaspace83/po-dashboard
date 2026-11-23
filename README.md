@@ -8,8 +8,8 @@ that leaves the office is the connection to the mailbox.
 
 Python (FastAPI, SQLite), server-rendered pages with HTMX, and Ollama with `qwen2.5:14b-instruct`. macOS only for now.
 
-> **Status: Phases 0 to 3 and Phase 8 (customer orders) are built. Phase 4 (reading documents with the model) is built
-> except its scoring run on the real model (PD-4.7), which waits until the build is finished.** The table below is
+> **Status: Phases 0 to 3, Phase 5 (alerts), Phase 8 (customer orders) and Phase 9 (the assistant) are built. Phase 4
+> (reading documents with the model) is built except its scoring run on the real model (PD-4.7), which is next.** The table below is
 > updated at the end of every phase, and the detail is in [docs/PLAN.md](docs/PLAN.md).
 
 ## What it is for
@@ -60,7 +60,7 @@ would notice on their own. It is judged by whether it helps with that, not by wh
 | 6 | The company's mail system, the office Mac, running for real | Not started |
 | 7 | A second machine, the final audit, release | Not started |
 | 8 | Customer orders: customer POs reconciled against QuickBooks sales invoices (asked for 2026-11-12, built before Phase 4 resumes) | Built on synthetic records (PD-8.0 to 8.7): customers, customer POs, the QuickBooks sales import, the matching engine, the screens and exception queue. Not yet tried on a real export (OPEN-22); customer POs by email wait for Phase 4 (PD-8.8) |
-| 9 | The assistant: questions about the records, with sources (asked for 2026-11-12) | Stage 1 built and reviewed by the owner (PD-9.0 to PD-9.7): try it with `po-dashboard assistant ask "<question>" --synthetic`. Stage 2 built (PD-9.8 to PD-9.12, DEC-77): the Assistant page in the top bar answers from the live records, read only, with each source and email linked; vendor performance on each vendor's page; security review done (PD-9.13), its timed run on the 14b set for overnight. Searching email text is PO Dashboard 2.0 |
+| 9 | The assistant: questions about the records, with sources (asked for 2026-11-12) | Stage 1 built and reviewed by the owner (PD-9.0 to PD-9.7): try it with `po-dashboard assistant ask "<question>" --synthetic`. Stage 2 built (PD-9.8 to PD-9.12, DEC-77): the Assistant page in the top bar answers from the live records, read only, with each source and email linked; vendor performance on each vendor's page; security review done and the 14b timed run passed 106 of 107 (PD-9.13). Searching email text is PO Dashboard 2.0 |
 
 ## The documents
 

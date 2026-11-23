@@ -652,20 +652,12 @@
    "kinds": [
     "clarify"
    ],
+   "includes": [
+    "What would you like to know?"
+   ],
    "no_sources": true,
-   "calls": 1
-  },
-  "model": [
-   {
-    "parts": [
-     {
-      "intent": "clarify",
-      "words": "Hello",
-      "identifiers": {}
-     }
-    ]
-   }
-  ]
+   "calls": 0
+  }
  },
  {
   "id": "Q040",
@@ -1778,6 +1770,38 @@
     "No invoice on record differs from its PO here",
     "new delivery date needed"
    ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q108",
+  "category": "compound",
+  "question": "Hello! Why is PO-1005 late?",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "3 days late"
+   ],
+   "sources": [
+    "PO-1005 line 1"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q109",
+  "category": "ambiguous",
+  "question": "Good morning, thanks!",
+  "expect": {
+   "kinds": [
+    "clarify"
+   ],
+   "includes": [
+    "What would you like to know?"
+   ],
+   "no_sources": true,
    "calls": 0
   }
  }

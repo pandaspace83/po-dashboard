@@ -61,6 +61,7 @@ class Reason(StrEnum):
     DRAFT_WORDS = "draft_words"  # draft, write, a note to, an email to
     CHANGE_WORDS = "change_words"  # delete, update, approve, accept, close, cancel, send, pay, mark
     ADMIN_ONLY = "admin_only"  # the audit trail, the people list, mailbox details (OPEN-30)
+    GREETING = "greeting"  # only a greeting or thanks: asked what they need, with no model call
     OUTSIDE_RECORDS = "outside_records"  # not about the app's records
     NO_RECORD_NAMED = "no_record_named"  # it needs a record and names none
     MORE_THAN_ONE_RECORD = "more_than_one_record"  # a reference that fits two or more records
