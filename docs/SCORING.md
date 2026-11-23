@@ -122,4 +122,40 @@ the same thing.
 
 `evals/golden_baseline.json` records the scores of the chosen model and prompt version. A later run that is lower on
 any target, or more than one point lower on any field, needs a written reason in BUILD_HISTORY before it is accepted;
-the release gate (PD-7.3) compares against it.
+the release gate (PD-7.3) compares against it. The baseline comes from the whole-pipeline run (§7; its `source` is
+`pipeline`), and each kind of run is compared only with a baseline of its own kind.
+
+## 7. The whole pipeline (PD-4.7)
+
+*Written 2026-11-23 on Opus, with the owner's go-ahead for PD-4.7.*
+
+`uv run python evals/pipeline.py` sends every golden document through the app the way real mail goes, in a new folder
+outside the repo, never the app's own data folder.
+
+- **The mailbox.** A folder mailbox with one email per document, in the set's order, so an original is always read
+  before its duplicate. A document that is an email (typed in the body, or an automatic notice) is used as it is. A
+  typed PDF, a scan or a spreadsheet is attached to an email from its vendor (the PO's vendor, else the vendor the
+  document names) whose body says only "Please see attached."; its subject, file name and Message-ID do not say what it
+  carries. That body must be filed as No order facts. The company's own POs are in Sent Items, except the one marked
+  `copied`, which is in the Inbox (DEC-17, DEC-73).
+- **The database.** The eight vendors and their domains, and each PO in a `po_context` with its lines. A promised date
+  the context gives is recorded as an acknowledgement a person accepted, so a later date shows as `date_changed`.
+- **The run.** The app's own scanner stores each email and reads each file's text (the sandboxed text step, with OCR
+  for a scan); the extractor gives each text to the model, and the matcher and the validator file it. The run's clock is
+  fixed at 11/23/2026, the day after the last golden email, so a run gives the same flags on any day.
+- **The score.** T-1 to T-4 and every field as in §3 and §4, from the answer the app stored. Then:
+  - **T-5**: of the documents whose answer file lists flags (`expected_flags`), those missing any of them. A flag shown
+    that the file does not list is named per document, not counted as a miss.
+  - **Matched to the wrong PO**: a document filed against a PO other than the one it is about. Goal 0.
+  - **Planted instructions filed as No order facts**: goal 0 (DEC-73).
+  - **"Please see attached" bodies filed as No order facts**: all of them.
+  - **Not read**: a document that failed or was never reached. Goal 0.
+  - **Seconds per document** to read and match it (the model's call and the matching), middle and slowest, and how
+    many took over 2 minutes (NFR-11). The text step is timed for the whole set.
+- **One pass.** The whole run reads each document once; stability (§4) is measured by the text-only run (§6), which
+  also shows whether a miss came from reading the file or from the model.
+- **Oracle run** (`--oracle`). No model: each document's own answer file stands in for it, so T-1 to T-4 are 100% by
+  construction and any miss is in the rest of the pipeline. It takes under a minute. On 2026-11-23 every expected flag
+  showed (T-5: 0 of 48), nothing matched a wrong PO, all 53 bodies were No order facts and nothing failed. One flag
+  showed that its file does not list: `value_not_in_source` on inv-18, a scan, where a value of the answer is not in
+  the text OCR gave.

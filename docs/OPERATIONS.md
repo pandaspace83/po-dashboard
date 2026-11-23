@@ -213,6 +213,10 @@ Until a real export has been seen the app is tested on made-up files only (OPEN-
 Use a **dedicated test Gmail account** that holds only made-up mail (DEC-13). The app reads it with the `gmail.readonly`
 permission only, so Google itself refuses a send, move or delete. Nothing secret goes in a file or in chat.
 
+> **Since 2026-11-23 the test inbox also holds real vendor mail (DEC-78).** The app on this Mac is still connected to
+> it, so `po-dashboard serve` would read that mail on its first scan. Do not start the app with the Gmail mailbox
+> connected until PD-4.7 has passed and the owner has confirmed each real email (PLAN PD-4.7 step 4).
+
 **Once, in the Google Cloud console (free):**
 1. Create a project (any name). Under *APIs and services* turn on the **Gmail API**.
 2. *OAuth consent screen*: user type **External**, publishing status **Testing**. Under *Test users* add the test Gmail

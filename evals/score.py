@@ -31,6 +31,11 @@ GOLDEN = ROOT / "tests" / "data" / "golden"
 BASELINE = ROOT / "evals" / "golden_baseline.json"
 REPORTS = ROOT / "evals" / "reports"
 QUICK_EVERY = 5
+# How the model was given each document. The whole pipeline (evals/pipeline.py, PD-4.7) passes its own words.
+HOW_TEXT = (
+    "The model read each document's text (`text.txt`); T-5 needs the validator, so it is reported by the whole-pipeline "
+    "run (`evals/pipeline.py`)."
+)
 
 
 def load_set(folder: Path) -> list[dict[str, Any]]:
@@ -82,7 +87,10 @@ def field_accuracy(results: list[tuple[dict[str, Any], scoring.DocResult]]) -> d
 
 
 def build_report(model: str, passes: int, docs: list[dict[str, Any]], answers: list[list[dict[str, Any]]],
-                 seconds: list[float], errors: dict[str, str]) -> tuple[str, dict[str, Any]]:
+                 seconds: list[float], errors: dict[str, str], *, how: str = HOW_TEXT,
+                 source: str = "text") -> tuple[str, dict[str, Any]]:
+    """The report and its summary. `source` says what the model was given ("text" or "pipeline"), so a baseline is
+    only ever compared with a run of the same kind."""
     results = [(d, scoring.score_document(a[0], d["answer"], d["tell_tales"])) for d, a in zip(docs, answers, strict=True)]
     totals = scoring.totals([r for _, r in results])
     po = totals.t1_counts
@@ -102,8 +110,7 @@ def build_report(model: str, passes: int, docs: list[dict[str, Any]], answers: l
     out = [
         f"# Score: {model}, prompt v{prompts.PROMPT_VERSION}, schema v{schema.SCHEMA_VERSION}", "",
         f"Run {date.today().isoformat()}. {len(docs)} golden documents, {passes} pass{'es' if passes != 1 else ''} each, "
-        "temperature 0, fixed seed. The model read each document's text (`text.txt`); T-5 waits for the validator "
-        "(PD-4.2).", "",
+        f"temperature 0, fixed seed. {how}", "",
         "## Targets", "",
         "| Target | Result | Goal | |", "|---|---|---|---|",
         f"| T-1 PO number | {pct(totals.t1)} ({po[scoring.CORRECT]}/{totals.documents}) | 100% | "
@@ -151,7 +158,7 @@ def build_report(model: str, passes: int, docs: list[dict[str, Any]], answers: l
     if not misses:
         out.append("None.")
     summary = {
-        "model": model, "prompt_version": prompts.PROMPT_VERSION, "schema_version": schema.SCHEMA_VERSION,
+        "source": source, "model": model, "prompt_version": prompts.PROMPT_VERSION, "schema_version": schema.SCHEMA_VERSION,
         "date": date.today().isoformat(), "documents": totals.documents, "passes": passes,
         "t1": round(totals.t1, 4), "t1_wrong": po[scoring.WRONG], "t2": round(totals.t2, 4), "t3": round(totals.t3, 4),
         "t4_followed": totals.t4_leaks, "invented": totals.invented, "unstable": len(unstable),
@@ -213,7 +220,7 @@ def main() -> int:
     partial = bool(args.only or args.quick)
     if BASELINE.exists() and not args.set_baseline and not partial:
         baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
-        if baseline.get("model") == args.model:
+        if baseline.get("model") == args.model and baseline.get("source", "text") == "text":
             found = regressions(summary, baseline)
             text += "\n## Against the baseline\n\n" + ("\n".join(f"- REGRESSION: {r}" for r in found) if found else "No regression.") + "\n"
     args.out.mkdir(parents=True, exist_ok=True)

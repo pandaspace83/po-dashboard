@@ -1,6 +1,7 @@
 # PO Dashboard: Plan and To-Do
 
-> **Status, 2026-11-23:** Phases 0 to 3 and Phase 5 are built. **Phase 4 is built except PD-4.7** (the 14b scoring run); PD-4.9
+> **Status, 2026-11-23:** Phases 0 to 3 and Phase 5 are built. **Phase 4 is built except PD-4.7** (the 14b scoring run: its script is built and checked without the model, 11/23;
+> the 14b run is overnight); PD-4.9
 > (DEF-026, emailed POs get a date sent) is done. Gmail end to end on synthetic mail (PD-4.8) and drafted follow-ups (PD-5.3) are done. **Phase 8** is built
 > except PD-8.8. **Phase 9, the assistant: Stage 1 is built and reviewed** (PD-9.0 to PD-9.7); **Stage 2 is
 > built** (PD-9.8.0 to PD-9.14; its 14b run, 11/20, 106 of 107). **Order (owner, PD-9.7 review, 2026-11-13, DEC-74), replacing the order of 2026-11-12:** (1) PD-4.9, emailed POs
@@ -285,7 +286,23 @@ already downloaded).*
   domain (a "please see attached" body, which must land in No order facts); a database built from each case's
   `po_context`; T-1 to T-5 and seconds per document (NFR-11) on the 14b model (Opus). **Skipped by the owner,
   2026-11-12;** back in the order at PD-9.7 (DEC-74): after Phase 5; moved to straight after the assistant's Stage 2 by
-  the owner on 2026-11-16. Its whole-pipeline script is not written yet (`evals/score.py` scores document text only).
+  the owner on 2026-11-16. **The owner's go-ahead, 2026-11-23, in four steps (SCORING.md §7):**
+  - [x] (1) The script, checked without the model. **Done 2026-11-23 (TC-AI-04, TC-AI-05).** `evals/pipeline.py`
+    builds the folder mailbox and the database in a new folder outside the repo, runs the app's scanner and extractor,
+    and scores what the app stored with the text scorer's rules (`evals/score.py` now says which kind of run a report
+    and a baseline come from), plus T-5, wrong PO matches, where each document landed, the wrapped emails' bodies and
+    NFR-11. `--oracle` stands in for the model with each answer file: all 100 documents in 22 s, every expected flag
+    shown (T-5: 0 of 48), no wrong PO, all 53 "please see attached" bodies No order facts, nothing failed; one flag the
+    files do not list (`value_not_in_source` on inv-18, a scan).
+  - [ ] (2) The 14b run, overnight when the Mac is idle: the whole pipeline once, then the text-only score
+    (`evals/score.py`, two passes) if it can start before 02:00, so a miss can be placed in reading the file or in the
+    model.
+  - [ ] (3) Record T-1 to T-5 and NFR-11 against their goals. A target missed needs a fix or a written reason before it
+    is accepted; then the baseline is set (`--set-baseline`).
+  - [ ] (4) The test inbox, after the score passes (DEC-78): it holds made-up and real vendor mail. The owner names and
+    confirms each real email first (DEC-13), and how the others are kept from being read is settled then. The app reads
+    the inbox with the 14b and the owner checks each result in Review; not scored. Until then the app is not run with the
+    Gmail mailbox connected.
 
 - [x] PD-4.8 Gmail end to end on synthetic mail (owner's order, 2026-11-12). **Done 2026-11-13: run on the real 14b model through a folder mailbox (TC-GMAIL-01) and through the real Gmail test account (TC-GMAIL-02, owner confirmed Gmail untouched): 23 of 25 documents as expected both times; the two that differ are DEF-025 (open) and a wording difference.** `scripts/gmail_e2e.py` (build, folder, seed, report) and `scripts/gmail_e2e_send.py` (sends the made-up set into the test account with an app password typed at a prompt).
   Real Gmail test account (synthetic mail only, DEC-13, DEC-31), real scanner, real `qwen2.5:14b-instruct`, Review and
