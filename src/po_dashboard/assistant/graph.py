@@ -22,7 +22,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 
-from po_dashboard.assistant import answers, classify, guards, rewrite, workflows
+from po_dashboard.assistant import answers, classify, guards, replies, rewrite, workflows
 from po_dashboard.assistant.backend import RecordsBackend
 from po_dashboard.assistant.contracts import (
     Answer,
@@ -60,6 +60,7 @@ class State(TypedDict, total=False):
     question: str
     role: str
     context: list[dict[str, Any]]  # the records earlier answers cited: the only thing kept between questions
+    last_reply: str | None  # the catalog id of the conversation's last reply, if it was chat
     lean: bool
     rewrite: dict[str, Any] | None
     parts: list[dict[str, Any]]
@@ -120,6 +121,14 @@ class AssistantGraph:
     def _start(self, state: State) -> dict[str, Any]:
         return {"lean": False, "rewrite": None, "parts": [], "plan": [], "results": [], "part_answers": [],
                 "calls": [], "runs": [], "answer": None}  # fmt: skip
+
+    def _catalog(self, state: State) -> dict[str, Any]:
+        """Everyday chat first (PD-9.15): a message that is wholly catalog sentences gets the last one's fixed reply,
+        before the reference check, which would send "that's wrong" to the rewrite step and the model."""
+        reply = replies.reply_to(classify.sentences(state["question"]), state.get("last_reply"))
+        if reply is None:
+            return {}
+        return _early(PartAnswer(intent=Intent.CHAT, kind=AnswerKind.CHAT, text=reply.text, reply_id=reply.id))
 
     def _reference_check(self, state: State) -> dict[str, Any]:
         return {"lean": bool(state.get("context")) and rewrite.refers_back(state["question"])}
@@ -241,6 +250,7 @@ class AssistantGraph:
         g: StateGraph = StateGraph(State)  # type: ignore[type-arg]
         steps: list[tuple[str, Step | None, Callable[[State], dict[str, Any]]]] = [
             ("start", None, self._start),
+            ("catalog", None, self._catalog),
             ("reference_check", Step.REFERENCE_CHECK, self._reference_check),
             ("rewrite", Step.REWRITE, self._rewrite),
             ("classify", Step.CLASSIFY, self._classify),
@@ -252,7 +262,8 @@ class AssistantGraph:
         for name, step, fn in steps:
             g.add_node(name, self._timed(step, fn), input_schema=State)  # type: ignore[call-overload]
         g.add_edge(START, "start")
-        g.add_edge("start", "reference_check")
+        g.add_edge("start", "catalog")
+        g.add_conditional_edges("catalog", lambda s: "answer" if s["part_answers"] else "reference_check")
         g.add_conditional_edges("reference_check", lambda s: "rewrite" if s["lean"] else "classify")
         g.add_conditional_edges("rewrite", lambda s: "answer" if s["part_answers"] else "classify")
         g.add_conditional_edges("classify", lambda s: "answer" if s["part_answers"] else "route")
@@ -281,7 +292,7 @@ class Assistant:
 
     def ask(
         self, question: str, role: Role = Role.BUYER, *, thread: str = "default",
-        context: tuple[SourceRef, ...] | None = None,
+        context: tuple[SourceRef, ...] | None = None, last_reply: str | None = None,
     ) -> Answer:  # fmt: skip
         try:
             Turn(question=question, role=role, context=context or ())
@@ -290,6 +301,8 @@ class Assistant:
         given: dict[str, Any] = {"question": question, "role": role.value}
         if context is not None:
             given["context"] = [_dump(s) for s in context]
+        if last_reply is not None:
+            given["last_reply"] = last_reply
         out = self._graph.graph.invoke(given, {"configurable": {"thread_id": thread}})
         return Answer.model_validate(out["answer"])
 

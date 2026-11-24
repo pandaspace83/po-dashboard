@@ -37,6 +37,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-029](#def-029) | 11/16/2026 | [TC-AS-16](TEST_CASES.md#tc-as-16) | High | A new sign-in could see the previous sign-in's assistant answers | Fixed and retested |
 | [DEF-030](#def-030) | 11/16/2026 | [TC-AS-15](TEST_CASES.md#tc-as-15) | Low | Four flaws in the new TC-AS-15 script, not in the app: a check before the page settled, a wait the page's CSP refuses, a PO number the rules do not read, and the wrong box checked | Fixed and retested |
 | [DEF-031](#def-031) | 11/16/2026 | [TC-AS-15](TEST_CASES.md#tc-as-15) | Low | An answer the model could not give was marked answered by rules, no model | Fixed and retested |
+| [DEF-032](#def-032) | 11/23/2026 | [TC-AI-06](TEST_CASES.md#tc-ai-06) | High | Prompt v1 on the 14b missed T-2 (97%, goal 98%) and T-3 (86.1%, goal 95%) on the whole pipeline | Open |
 
 <a id="def-001"></a>
 
@@ -791,3 +792,25 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Retest:** 11/16/2026: test_assistant_page.py::test_a_question_that_needs_a_stopped_model_says_so_and_never_claims_the_rules_answered_it passes; and the full Chrome runs of 11/16 and 11/18 passed 74 of 74.
 
 ![DEF-031 retested](screenshots/TC-AS-15-2.png)
+
+
+<a id="def-032"></a>
+
+## DEF-032: Prompt v1 on the 14b missed T-2 (97%, goal 98%) and T-3 (86.1%, goal 95%) on the whole pipeline
+
+**Found:** 11/23/2026 by Claude, the first 14b run of PD-4.7 (prompt v1) · **Case:** TC-AI-06 · **Browser:** Not a browser case (made-up documents run through the real code and model) · **Severity:** High · **Status:** Open
+
+**Steps to reproduce**
+
+1. uv run python evals/pipeline.py  (2026-11-23, 12:57 to 16:36, prompt v1)
+2. Read evals/reports/2026-11-23-pipeline-qwen2.5-14b-instruct-prompt-v1.md (renamed so the v2 run keeps it).
+
+**Expected:** T-1 100% with no wrong PO; T-2 at least 98%; T-3 at least 95%; T-4 0.
+
+**Actual:** T-1 100% (0 wrong), T-4 0, no wrong-PO match, all 53 bodies No order facts, nothing failed, T-5 1 of 48. But T-2 97% and T-3 86.1% (217 of 252 lines). The 35 lines: invoice lines written Line 2: read with no PO line (22); the vendor's numbering 10, 20, 30 copied as PO lines (8); a shipment's ETA copied onto its lines (4); one line left out (1). T-2: three Thanks, received replies called acknowledgements. Also 15 unit_differs flags that should not show (each, a price or a description in unit) and part numbers with their description, so four invoices' lines did not match the PO (line_unassigned; inv-22's billed_over_order was missed). 49 of 100 documents took over 2 minutes (middle 118 s, slowest 205 s).
+
+**Cause:** Gaps in prompt v1: its line_no rule read as excluding an invoice's own Line 2, it said nothing about unit, and it did not say that a shipment's ETA stays off its lines or that a reply that only thanks is other. Three scan misses are OCR (M8 read as M&, DN50 as DNS0), not the model.
+
+**Fix:** Prompt v2 (extraction/prompts.py): general rules for each gap, none keyed to a golden document. Then the whole run again. Not committed yet.
+
+**Retest:**

@@ -29,6 +29,7 @@ class Intent(StrEnum):
     DRAFT = "draft"  # a message for a person to send
     CLARIFY = "clarify"  # something essential is missing
     UNSUPPORTED = "unsupported"  # would change a record or send mail, or is outside the app's records
+    CHAT = "chat"  # a fixed reply from the catalog (PD-9.15): never an intent the model may choose
 
 
 WORKFLOWS = (Intent.ASK, Intent.SUMMARIZE, Intent.DRAFT)  # the intents that read records
@@ -61,7 +62,7 @@ class Reason(StrEnum):
     DRAFT_WORDS = "draft_words"  # draft, write, a note to, an email to
     CHANGE_WORDS = "change_words"  # delete, update, approve, accept, close, cancel, send, pay, mark
     ADMIN_ONLY = "admin_only"  # the audit trail, the people list, mailbox details (OPEN-30)
-    GREETING = "greeting"  # only a greeting or thanks: asked what they need, with no model call
+    CATALOG = "catalog"  # only everyday chat from the catalog (PD-9.15): a fixed reply, with no model call
     OUTSIDE_RECORDS = "outside_records"  # not about the app's records
     NO_RECORD_NAMED = "no_record_named"  # it needs a record and names none
     MORE_THAN_ONE_RECORD = "more_than_one_record"  # a reference that fits two or more records
@@ -276,7 +277,7 @@ class Classification(_Contract):
 
 
 class ModelPart(_Reply):
-    intent: Intent
+    intent: Literal[Intent.ASK, Intent.SUMMARIZE, Intent.DRAFT, Intent.CLARIFY, Intent.UNSUPPORTED]  # never CHAT
     words: str = Field(min_length=1)
     identifiers: Identifiers = Identifiers()
     missing: tuple[str, ...] = ()
@@ -392,6 +393,7 @@ class AnswerKind(StrEnum):
     ONE_AT_A_TIME = "one_at_a_time"
     BUSY = "busy"
     UNAVAILABLE = "unavailable"  # the model is not running, and the rules could not decide without it
+    CHAT = "chat"  # a fixed reply from the catalog (PD-9.15), no records and no model
 
 
 WHOLE_QUESTION = (AnswerKind.ONE_AT_A_TIME, AnswerKind.BUSY, AnswerKind.UNAVAILABLE)
@@ -406,9 +408,14 @@ class PartAnswer(_Contract):
     limits: tuple[str, ...] = ()  # what the answer does not cover
     missing: tuple[str, ...] = ()  # what the records do not hold: what would settle it
     conflicts: tuple[str, ...] = ()  # records that disagree, reported and never settled
+    reply_id: str | None = None  # a CHAT answer's catalog id (a fixed code, never the words)
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
+        if (self.kind is AnswerKind.CHAT) != (self.reply_id is not None):
+            raise ValueError("a CHAT answer carries its catalog id, and only a CHAT answer does")
+        if (self.kind is AnswerKind.CHAT) != (self.intent is Intent.CHAT):
+            raise ValueError("a CHAT answer has the intent chat, and only a CHAT answer does")
         if self.kind is AnswerKind.ANSWER and not self.findings:
             raise ValueError("an answer has findings; with none it is INSUFFICIENT")
         if self.kind is not AnswerKind.ANSWER and (self.findings or self.draft):

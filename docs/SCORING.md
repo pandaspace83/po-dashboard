@@ -115,8 +115,9 @@ and `answer.json` (the answer, its format, tags for the hard cases, tell-tale va
 ## 6. The run
 
 `uv run python evals/score.py` reads every document twice and writes the report to `evals/reports/<date>-<model>.md`.
-On the 14b model that is about 30 minutes a pass, so about an hour; `--quick` reads 20 documents once, for trying a
-prompt change. The prompt and the schema live in the app (`extraction/prompts.py`, versioned, and
+On the 14b model on the build Mac (an M3) that is about 3 hours a pass, so about 6 hours (measured 2026-11-23: about
+110 seconds a document; the 30 minutes first written here was a guess); `--quick` reads 20 documents once, for trying a
+prompt change, and `evals/pipeline.py --only` runs chosen documents through the whole pipeline. The prompt and the schema live in the app (`extraction/prompts.py`, versioned, and
 `extraction/schema.py`), and every model call goes through `models/llm.py`, so the scoring run and the app use exactly
 the same thing.
 

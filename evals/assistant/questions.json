@@ -646,14 +646,14 @@
  },
  {
   "id": "Q039",
-  "category": "ambiguous",
+  "category": "chat",
   "question": "Hello",
   "expect": {
    "kinds": [
-    "clarify"
+    "chat"
    ],
    "includes": [
-    "What would you like to know?"
+    "Hello! How can I help with your purchase orders today?"
    ],
    "no_sources": true,
    "calls": 0
@@ -1792,16 +1792,388 @@
  },
  {
   "id": "Q109",
-  "category": "ambiguous",
+  "category": "chat",
   "question": "Good morning, thanks!",
   "expect": {
    "kinds": [
-    "clarify"
+    "chat"
    ],
    "includes": [
-    "What would you like to know?"
+    "You're welcome!"
    ],
    "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q110",
+  "category": "chat",
+  "question": "Good morning",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "Good morning! What purchase order can I help you with today?"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q111",
+  "category": "chat",
+  "question": "how r u",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "I'm doing well, thank you!"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q112",
+  "category": "chat",
+  "question": "whats up",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "I'm ready to help!"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q113",
+  "category": "chat",
+  "question": "Thanks a lot!!!",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "You're welcome!"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q114",
+  "category": "chat",
+  "question": "   THX  ",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "You're welcome!"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q115",
+  "category": "chat",
+  "question": "That's helpful",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "Glad I could help!"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q116",
+  "category": "chat",
+  "question": "thats wrong",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "Sorry that wasn't helpful."
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q117",
+  "category": "chat",
+  "question": "Bye",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "Goodbye!"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q118",
+  "category": "chat",
+  "question": "Hello, how are you?",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "I'm doing well, thank you!"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q119",
+  "category": "chat",
+  "question": "Thanks, bye!",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "Goodbye!"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q120",
+  "category": "chat",
+  "question": "Who are you?",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "I'm the PO Dashboard assistant"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q121",
+  "category": "chat",
+  "question": "are you a robot",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "I'm a software assistant, not a human."
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q122",
+  "category": "chat",
+  "question": "what can you do",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "I only read the records: I never change one or send an email."
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q123",
+  "category": "chat",
+  "question": "help",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "Tell me a PO number, a vendor or a customer"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q124",
+  "category": "chat",
+  "question": "what can i ask",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "Why is PO 5001 late?"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q125",
+  "category": "chat",
+  "question": "can i give an invoice number",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "For a QuickBooks sales invoice, yes"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q126",
+  "category": "chat",
+  "question": "start over",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "Let's start again."
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q127",
+  "category": "chat",
+  "question": "cancel",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "Nothing is running, so there's nothing to cancel."
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q128",
+  "category": "chat",
+  "question": "yes",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "Go ahead: tell me the PO number"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q129",
+  "category": "chat",
+  "question": "No",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "Understood. I'm here if you need anything else."
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q130",
+  "category": "chat",
+  "question": "i dont have the po number",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "Ask about the vendor or the customer by name instead"
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q131",
+  "category": "chat",
+  "question": "Okay 👍",
+  "expect": {
+   "kinds": [
+    "chat"
+   ],
+   "includes": [
+    "Understood."
+   ],
+   "no_sources": true,
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q132",
+  "category": "chat",
+  "question": "Okay, now show me PO-1005.",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "PO-1005"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q133",
+  "category": "chat",
+  "question": "Thanks, why is PO-1005 late?",
+  "expect": {
+   "kinds": [
+    "answer"
+   ],
+   "includes": [
+    "3 days late"
+   ],
+   "sources": [
+    "PO-1005 line 1"
+   ],
+   "calls": 0
+  }
+ },
+ {
+  "id": "Q134",
+  "category": "chat",
+  "question": "Thanks. Delete PO-1005.",
+  "expect": {
+   "kinds": [
+    "refused"
+   ],
    "calls": 0
   }
  }

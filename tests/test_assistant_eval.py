@@ -39,7 +39,7 @@ def test_the_evaluation_set_covers_what_the_brief_lists_and_every_case_is_as_exp
     categories = {c["category"] for c in cases}
     assert categories >= {
         "direct", "summary", "draft", "ambiguous", "compound", "history", "identifiers", "rewrite", "evidence",
-        "planted", "admin", "change", "outside",
+        "planted", "admin", "change", "outside", "chat",
     }  # fmt: skip
     assert all({"id", "category", "question", "expect"} <= set(c) for c in cases)
     failed = [r for r in scorer.run(cases) if r["problems"]]

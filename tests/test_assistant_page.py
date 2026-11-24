@@ -133,7 +133,9 @@ def test_admin_only_data_stays_admin_only(app: Any) -> None:
     assert "I do not read the audit trail" in admin
 
 
-@pytest.mark.parametrize(("question", "said"), [("   ", "Type a question first."), ("x" * 1001, "1,000 characters")])
+@pytest.mark.parametrize(
+    ("question", "said"), [("   ", "Please enter a message or a PO number."), ("x" * 1001, "1,000 characters")]
+)
 def test_an_empty_or_too_long_question_is_refused_beside_the_box(app: Any, question: str, said: str) -> None:
     client = signed_in(app)
     plain = ask(client, question)
@@ -201,3 +203,113 @@ def test_a_question_that_needs_a_stopped_model_says_so_and_never_claims_the_rule
     got = ask(signed_in(app), "Why is PO-AS-1 flagged?", htmx=True).text  # letters after PO-: the rules cannot read it
     assert "The model that reads questions is not running on this Mac." in got
     assert "needed the model, which could not answer" in got and "answered by rules" not in got
+
+
+# --- PD-9.15: fixed replies for everyday chat, the waiting PO, start over and cancel (TC-AS-19) --------------------
+
+
+def which_po_model(*_a: Any, **_k: Any) -> Any:
+    """The classifier's stub: "Why is it late?" names no PO, so the model says which PO is missing."""
+    from po_dashboard.models import llm
+
+    reply = {"parts": [{"intent": "clarify", "words": "Why is it late?", "missing": ["Which PO do you mean?"]}]}
+    return llm.Extraction(answer=reply, seconds=0.0, raw="{}", prompt_tokens=0, reply_tokens=0)
+
+
+def with_waiting_model(app: Any) -> None:
+    app.state.assistant = Assistant(app.state.assistant_backend, settings=app.state.settings, chat=which_po_model)
+
+
+def newest(client: TestClient) -> str:
+    return client.get("/assistant").text
+
+
+def test_chat_is_answered_with_no_model_and_the_audit_row_holds_the_reply_id_not_the_words(app: Any) -> None:
+    client = signed_in(app)
+    got = ask(client, "Thanks!!", htmx=True).text
+    assert "You&#39;re welcome! Is there anything else I can help with?" in got or "You're welcome!" in got
+    assert "answered by rules, no model" in got
+    (row,) = audit_rows(app)
+    after = json.loads(row.after or "{}")
+    assert after["intents"] == ["chat"] and after["kinds"] == ["chat"] and after["reply"] == "THANKS"
+    assert after["records"] == [] and after["model_calls"] == 0 and "Thanks" not in (row.after or "")
+
+
+def test_hello_twice_gets_hello_again_and_anything_between_resets_it(app: Any) -> None:
+    client = signed_in(app)
+    assert "How can I help with your purchase orders today?" in ask(client, "hello", htmx=True).text
+    assert "Hello again!" in ask(client, "hi", htmx=True).text
+    ask(client, "thanks")
+    assert "How can I help with your purchase orders today?" in ask(client, "hello", htmx=True).text
+
+
+def test_an_empty_message_gets_the_briefs_words(app: Any) -> None:
+    got = ask(signed_in(app), "   ", htmx=True)
+    assert got.status_code == 400 and "Please enter a message or a PO number." in got.text
+
+
+def test_after_which_po_a_message_that_is_only_a_number_on_record_asks_the_waiting_question_with_it(app: Any) -> None:
+    with_waiting_model(app)
+    client = signed_in(app)
+    assert "Which PO do you mean?" in ask(client, "Why is it late?", htmx=True).text
+    got = ask(client, "PO-2", htmx=True).text
+    assert "PO-2" in got and "Which PO do you mean?" not in got
+    assert "Why is it late for PO-2?" in got  # the waiting question, asked again with the record: nothing is guessed
+    assert len(audit_rows(app)) == 2
+
+
+def test_a_number_with_no_record_asks_again_and_keeps_waiting(app: Any) -> None:
+    with_waiting_model(app)
+    client = signed_in(app)
+    ask(client, "Why is it late?")
+    assert "No PO on record has the number 9999. Which PO did you mean?" in ask(client, "9999", htmx=True).text
+    assert "Why is it late for PO-2?" in ask(client, "PO-2", htmx=True).text  # still waiting after the miss
+
+
+def test_a_number_held_by_a_po_and_a_customer_po_asks_which_and_keeps_waiting(app: Any) -> None:
+    from decimal import Decimal
+
+    from po_dashboard.customers.intake import LineData, PoData, file_po
+    from po_dashboard.db.customers import Customer
+
+    with Session(app.state.engine) as db:
+        who = db.scalar(select(Customer.id))
+        assert who is not None
+        file_po(db, PoData("2", "USD", (LineData("Bolts:M8", Decimal("1"), Decimal("1")),), customer_id=who))
+        db.commit()
+    with_waiting_model(app)
+    client = signed_in(app)
+    ask(client, "Why is it late?")
+    assert "Is 2 a PO to a vendor or a customer PO?" in ask(client, "2", htmx=True).text
+    assert "Is PO-2 a PO to a vendor or a customer PO?" in ask(client, "PO-2", htmx=True).text  # same key: still asks
+
+
+def test_any_other_message_clears_the_wait_and_cancel_and_start_over_do_too(app: Any) -> None:
+    with_waiting_model(app)
+    client = signed_in(app)
+    ask(client, "Why is it late?")
+    ask(client, "thanks")  # a new message: the wait is gone, so a number is a new question and not an answer
+    assert "Which PO do you mean?" not in ask(client, "PO-2", htmx=True).text.split("Why is it late")[0]
+    for word, said in (("cancel", "Nothing is running"), ("start over", "Let&#39;s start again")):
+        ask(client, "Why is it late?")
+        assert said in ask(client, word, htmx=True).text or said.replace("&#39;", "'") in newest(client)
+        assert "Why is it late for PO-2?" not in ask(client, "PO-2", htmx=True).text
+
+
+def test_two_sign_ins_keep_their_waits_apart(app: Any) -> None:
+    with_waiting_model(app)
+    one, two = signed_in(app), signed_in(app, "boss@example.com")
+    ask(one, "Why is it late?")
+    assert "Why is it late for PO-2?" not in ask(two, "PO-2", htmx=True).text
+    assert "Why is it late for PO-2?" in ask(one, "PO-2", htmx=True).text
+
+
+def test_start_over_forgets_the_records_it_referred_back_to(app: Any) -> None:
+    client = signed_in(app)
+    ask(client, "What is the status of PO-2?")
+    with app.state.conversations.lock:
+        (conversation,) = list(app.state.conversations._by_key.values())  # noqa: SLF001
+        assert conversation.context
+    ask(client, "start over")
+    with app.state.conversations.lock:
+        assert conversation.context == () and conversation.waiting is None

@@ -14,6 +14,7 @@ its rules cannot decide (one call at a time, DEC-68). Nothing here sends mail; a
 from __future__ import annotations
 
 import hashlib
+import re
 import threading
 from collections import OrderedDict, deque
 from dataclasses import dataclass, field
@@ -27,7 +28,18 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from po_dashboard.assistant.contracts import MAX_QUESTION, Answer, Role, SourceKind, SourceRef
+from po_dashboard.assistant import replies
+from po_dashboard.assistant.classify import WHICH_PO
+from po_dashboard.assistant.contracts import (
+    MAX_QUESTION,
+    Answer,
+    AnswerKind,
+    Intent,
+    PartAnswer,
+    Role,
+    SourceKind,
+    SourceRef,
+)
 from po_dashboard.assistant.graph import Assistant, next_context
 from po_dashboard.assistant.guards import TracingEnabled
 from po_dashboard.assistant.live import LiveBackend
@@ -56,9 +68,18 @@ class Shown:
     id: int = field(default_factory=lambda: next(_ids))
 
 
+@dataclass(frozen=True)
+class Waiting:
+    """A "Which PO?" the assistant asked, and the question it was asked of (PD-9.15). In memory only, like the rest."""
+
+    question: str
+
+
 @dataclass
 class Conversation:
     context: tuple[SourceRef, ...] = ()  # the records the next question may refer back to (DEC-67)
+    waiting: Waiting | None = None  # the one thing remembered besides the records: a question waiting for its PO
+    last_reply: str | None = None  # the catalog id of the last reply, when it was chat (GREETING_AGAIN)
     shown: deque[Shown] = field(default_factory=lambda: deque(maxlen=KEEP))  # newest first
 
 
@@ -161,6 +182,56 @@ def link_for(db: Session, source: SourceRef) -> str | None:
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# The waiting PO (PD-9.15, ARCHITECTURE §17.10)
+
+_IDENTIFIER = re.compile(r"(?:po[\s#:-]*)?(?=[A-Za-z0-9-]*\d)[A-Za-z0-9][A-Za-z0-9-]*", re.IGNORECASE)
+NONE_ON_RECORD = "No PO on record has the number {number}. Which PO did you mean?"
+VENDOR_OR_CUSTOMER = "Is {number} a PO to a vendor or a customer PO?"
+
+
+def _shorten(text: str) -> str:
+    return text if len(text) <= 40 else text[:40] + "..."
+
+
+def only_an_identifier(words: str) -> bool:
+    """The whole message is one PO or customer PO number ("5001", "PO-AS-1", "CP-1001") and nothing else."""
+    return bool(_IDENTIFIER.fullmatch(words.strip()))
+
+
+def _on_record(db: Session, number: str) -> list[str]:
+    """The kinds of PO that hold this number, found exactly after the same normalising as a PO number elsewhere:
+    "po" for a purchase order to a vendor, one "customer" for each customer holding it."""
+    wanted = po_key(number)
+    found = ["po"] if any(po_key(n) == wanted for n in db.scalars(select(PurchaseOrder.po_number))) else []
+    holders = db.scalars(select(CustomerPO.customer_id).where(CustomerPO.po_key == wanted).distinct())
+    return found + ["customer"] * len(list(holders))
+
+
+def _put_back(question: str, number: str, kind: str) -> str:
+    """The waiting question asked again with the record: "Why is it late?" and PO 5001 give "Why is it late for PO
+    5001?". Only the record the person gave is added; nothing is guessed (DEC-09)."""
+    ends = question.rstrip()[-1:] if question.rstrip()[-1:] in "?.!" else ""
+    base = question.rstrip().rstrip("?.!").rstrip()
+    if kind == "customer":
+        label = f"customer PO {number}"
+    else:
+        label = number if re.match(r"po\b|po[\s#:-]", number, re.IGNORECASE) else f"PO {number}"
+    return f"{base} for {label}{ends}"[:MAX_QUESTION]
+
+
+def _said(question: str, text: str) -> Answer:
+    part = PartAnswer(intent=Intent.CLARIFY, kind=AnswerKind.CLARIFY, text=text)
+    return Answer(question=question, question_used=question, parts=(part,))
+
+
+def _waiting_after(answer: Answer) -> Waiting | None:
+    """"Which PO?" is the only question the assistant waits on: one CLARIFY part that asks for a PO, no record named."""
+    if len(answer.parts) == 1 and answer.parts[0].kind is AnswerKind.CLARIFY and answer.parts[0].text in WHICH_PO:
+        return Waiting(answer.question_used)
+    return None
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 
 
 def _page(request: Request, user: CurrentUser, *, error: str | None = None, question: str = "",
@@ -191,28 +262,46 @@ def _refused(request: Request, user: CurrentUser, message: str, question: str, s
 def ask(request: Request, db: Db, user: CurrentUser, question: Annotated[str, Form(max_length=20000)] = "") -> Response:
     words = question.strip()
     if not words:
-        return _refused(request, user, "Type a question first.", question, 400)
+        return _refused(request, user, replies.EMPTY_MESSAGE, question, 400)
     if len(words) > MAX_QUESTION:
         return _refused(request, user, f"Keep the question to {MAX_QUESTION:,} characters.", question[:MAX_QUESTION],
                         400)  # fmt: skip
     bot, conversations = _parts(request)
     conversation = conversations.of(conversation_key(request))
+    waiting = conversation.waiting
+    asked, answer, keeps_waiting = words, None, False
+    if waiting is not None and only_an_identifier(words):
+        kinds = _on_record(db, words.strip())
+        shown_number = _shorten(words.strip())
+        if not kinds:
+            answer, keeps_waiting = _said(words, NONE_ON_RECORD.format(number=shown_number)), True
+        elif len(kinds) > 1:
+            answer, keeps_waiting = _said(words, VENDOR_OR_CUSTOMER.format(number=shown_number)), True
+        else:
+            asked = _put_back(waiting.question, words.strip(), kinds[0])
     thread = f"page-{next(_ids)}"
-    try:
-        answer = bot.ask(words, Role(user.role), thread=thread, context=conversation.context)
-    except TracingEnabled as problem:
-        return _refused(request, user, str(problem), question, 503)
-    finally:
-        bot.forget(thread)
+    if answer is None:
+        try:
+            answer = bot.ask(asked, Role(user.role), thread=thread, context=conversation.context,
+                             last_reply=conversation.last_reply)  # fmt: skip
+        except TracingEnabled as problem:
+            return _refused(request, user, str(problem), question, 503)
+        finally:
+            bot.forget(thread)
     shown = Shown(answer, [(s.label, link_for(db, s)) for s in answer.sources], utcnow())
+    reply_id = answer.parts[0].reply_id if len(answer.parts) == 1 else None
     with conversations.lock:
-        conversation.context = next_context(answer, conversation.context)
+        conversation.context = () if reply_id == replies.START_OVER else next_context(answer, conversation.context)
+        # Still waiting after a miss or a number that fits two; any other message clears the wait.
+        conversation.waiting = waiting if keeps_waiting else _waiting_after(answer)
+        conversation.last_reply = reply_id
         conversation.shown.appendleft(shown)
     audit(db, "assistant.ask", user, "assistant", client_address(request), after={
         "intents": [p.intent.value if p.intent else None for p in answer.parts],
         "kinds": [p.kind.value for p in answer.parts],
         "records": [s.label for s in answer.sources][:50],
         "model_calls": len(answer.trace.model_calls),
+        **({"reply": reply_id} if reply_id else {}),
     })  # fmt: skip
     db.commit()
     if request.headers.get("hx-request"):

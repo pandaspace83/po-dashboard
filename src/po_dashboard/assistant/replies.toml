@@ -1,0 +1,282 @@
+# The fixed replies for everyday chat (PD-9.15, DEC-79, ARCHITECTURE 17.10). Approved by the owner, 2026-11-24.
+# One entry each: id, group, the whole-sentence phrases that get it, and the reply. A reply is a fixed string:
+# nothing is filled in from records. GREETING_AGAIN has no phrases: it is the answer to any greeting right after
+# a greeting (`after`).
+
+[[reply]]
+id = "GREETING"
+group = "Opening"
+phrases = ["hi", "hello", "hey", "hiya", "howdy", "greetings", "hi there", "hello there", "hey there", "hii", "heyy", "good day", "hi all", "hello all", "hey all",
+            "hi everyone", "hello everyone", "hey everyone"]
+text = "Hello! How can I help with your purchase orders today? Do you have a PO number to share?"
+
+[[reply]]
+id = "GREETING_AGAIN"
+group = "Opening"
+after = "GREETING"
+phrases = []
+text = "Hello again! What would you like to check?"
+
+[[reply]]
+id = "GOOD_MORNING"
+group = "Opening"
+phrases = ["good morning", "morning", "morning there", "morning all"]
+text = "Good morning! What purchase order can I help you with today?"
+
+[[reply]]
+id = "GOOD_AFTERNOON"
+group = "Opening"
+phrases = ["good afternoon", "afternoon"]
+text = "Good afternoon! How can I assist with your purchase orders?"
+
+[[reply]]
+id = "GOOD_EVENING"
+group = "Opening"
+phrases = ["good evening", "evening"]
+text = "Good evening! Is there a purchase order you'd like to review?"
+
+[[reply]]
+id = "HOW_ARE_YOU"
+group = "Opening"
+phrases = ["how are you", "how are you doing", "how are you today", "how are you doing today", "how have you been", "how r u", "how are u"]
+text = "I'm doing well, thank you! How can I help with your purchase orders today?"
+
+[[reply]]
+id = "HOW_IS_IT_GOING"
+group = "Opening"
+phrases = ["hows it going", "how are things", "everything good", "how goes it"]
+text = "All good here, thanks! What can I help you with?"
+
+[[reply]]
+id = "WHATS_UP"
+group = "Opening"
+phrases = ["whats up", "sup", "whats happening", "wassup"]
+text = "I'm ready to help! Do you have a PO number you'd like me to check?"
+
+[[reply]]
+id = "NICE_TO_MEET"
+group = "Opening"
+phrases = ["nice to meet you", "pleased to meet you"]
+text = "Nice to meet you too! How can I assist you?"
+
+[[reply]]
+id = "WELCOME_BACK"
+group = "Opening"
+phrases = ["im back", "hello again", "hi again", "im here again", "back again"]
+text = "Welcome back! What would you like to work on?"
+
+[[reply]]
+id = "CHECK_IN"
+group = "Opening"
+phrases = ["are you there", "anyone there", "can you hear me", "you there"]
+text = "Yes, I'm here and ready to help with your purchase orders."
+
+[[reply]]
+id = "THANKS"
+group = "Politeness and feedback"
+phrases = ["thanks", "thank you", "thank you so much", "thank you very much", "thanks so much", "thanks a lot", "many thanks", "thx", "ty", "cheers"]
+text = "You're welcome! Is there anything else I can help with?"
+
+[[reply]]
+id = "APPRECIATION"
+group = "Politeness and feedback"
+phrases = ["appreciate it", "much appreciated", "thats helpful", "that helps", "very helpful"]
+text = "Glad I could help! Do you need anything else?"
+
+[[reply]]
+id = "POSITIVE"
+group = "Politeness and feedback"
+phrases = ["great", "awesome", "perfect", "excellent", "wonderful", "nice", "cool", "brilliant"]
+text = "Glad that helped! What would you like to do next?"
+
+[[reply]]
+id = "ACKNOWLEDGED"
+group = "Politeness and feedback"
+phrases = ["ok", "okay", "k", "got it", "understood", "alright", "all right", "sounds good", "fine"]
+text = "Understood. Let me know what you'd like to check next."
+
+[[reply]]
+id = "NO_PROBLEM"
+group = "Politeness and feedback"
+phrases = ["no problem", "no worries", "its all good", "all good"]
+text = "Great! Let me know if you need anything else."
+
+[[reply]]
+id = "APOLOGY"
+group = "Politeness and feedback"
+phrases = ["sorry", "my apologies", "excuse me", "my bad"]
+text = "No problem. How can I help?"
+
+[[reply]]
+id = "YOURE_WELCOME"
+group = "Politeness and feedback"
+phrases = ["youre welcome", "my pleasure", "anytime"]
+text = "Thank you! Let me know if there's anything else you need."
+
+[[reply]]
+id = "NEGATIVE"
+group = "Politeness and feedback"
+phrases = ["not helpful", "thats wrong", "thats not right", "this isnt useful", "wrong"]
+text = "Sorry that wasn't helpful. Could you clarify what you're trying to accomplish? I answer only from the records people have accepted, and each answer lists its sources, so a record that is wrong is corrected on its own page."
+
+[[reply]]
+id = "GOODBYE"
+group = "Ending"
+phrases = ["bye", "goodbye", "bye bye", "take care", "cya"]
+text = "Goodbye! Feel free to return whenever you need assistance."
+
+[[reply]]
+id = "SEE_YOU"
+group = "Ending"
+phrases = ["see you", "see ya", "see you later", "talk later", "talk to you later", "catch you later"]
+text = "See you later!"
+
+[[reply]]
+id = "GOOD_NIGHT"
+group = "Ending"
+phrases = ["good night", "goodnight", "night"]
+text = "Good night!"
+
+[[reply]]
+id = "GOOD_DAY"
+group = "Ending"
+phrases = ["have a good day", "have a great day", "have a nice day"]
+text = "Thank you! Have a great day too."
+
+[[reply]]
+id = "END_CHAT"
+group = "Ending"
+phrases = ["thats all", "nothing else", "im done", "all done", "thats everything"]
+text = "Understood. Let me know whenever you need assistance again."
+
+[[reply]]
+id = "IDENTITY"
+group = "The assistant itself"
+phrases = ["who are you", "whats your name", "introduce yourself", "what are you"]
+text = "I'm the PO Dashboard assistant, here to help you work with your purchase orders."
+
+[[reply]]
+id = "HUMAN_OR_AI"
+group = "The assistant itself"
+phrases = ["are you human", "are you a robot", "are you ai", "are you real", "are you a bot", "is this a person"]
+text = "I'm a software assistant, not a human. Most questions are answered by fixed rules over the app's records; a language model running on this office's own computer helps only when the rules can't read a question."
+
+[[reply]]
+id = "PURPOSE"
+group = "The assistant itself"
+phrases = ["what do you do", "why are you here", "whats your purpose"]
+text = "I'm here to answer questions about your purchase orders, vendors and customer orders from the records in PO Dashboard, and to draft follow-up messages for you to send."
+
+[[reply]]
+id = "CAN_YOU_HELP"
+group = "The assistant itself"
+phrases = ["can you help me", "can you help", "i need help", "could you assist me"]
+text = "Of course. Tell me a PO number, a vendor or a customer, and what you'd like to know."
+
+[[reply]]
+id = "CAPABILITIES"
+group = "The assistant itself"
+phrases = ["what can you do", "what are your features", "what do you support", "what can you help with"]
+text = "I can tell you a PO's status, lines and dates, and why it is late or flagged; show a vendor's open orders and how the vendor performs; show a customer PO and how it matches its QuickBooks sales invoices; summarize what needs attention; and draft a follow-up message for you to send. I only read the records: I never change one or send an email."
+
+[[reply]]
+id = "HELP"
+group = "Help and guidance"
+phrases = ["help", "help me", "i need assistance", "assist me"]
+text = "I can help you get started. Tell me a PO number, a vendor or a customer, or ask \"What can I ask?\" for examples."
+
+[[reply]]
+id = "HOW_TO_START"
+group = "Help and guidance"
+phrases = ["how do i start", "where do i begin", "how should i proceed", "where do i start"]
+text = "You can start by sharing a PO number or describing the purchase-order issue you want to investigate."
+
+[[reply]]
+id = "WHAT_TO_ASK"
+group = "Help and guidance"
+phrases = ["what can i ask", "give me examples", "suggest a question", "examples", "any examples"]
+text = "Try asking: \"Why is PO 5001 late?\", \"What's open with Acme Supply?\", \"Show customer PO CP-1001\", \"What needs attention?\" or \"Draft a follow-up for PO 5001.\""
+
+[[reply]]
+id = "NEED_PO_NUMBER"
+group = "Help and guidance"
+phrases = ["do you need a po number", "should i give you my po number", "do you need the po number"]
+text = "A PO number helps me identify the purchase order you'd like to review. A vendor's or a customer's name works too."
+
+[[reply]]
+id = "NEED_INVOICE_NUMBER"
+group = "Help and guidance"
+phrases = ["can i give an invoice number", "do you accept invoice numbers", "can i use an invoice number"]
+text = "For a QuickBooks sales invoice, yes: ask about it by its number and I'll show the customer PO it's matched to. A vendor's invoice I find through its PO, so share the PO number for that."
+
+[[reply]]
+id = "REPEAT"
+group = "Help and guidance"
+phrases = ["repeat that", "say that again", "can you repeat", "can you repeat that"]
+text = "Your earlier answers stay on this page, newest at the top."
+
+[[reply]]
+id = "CLARIFY_REQUEST"
+group = "Help and guidance"
+phrases = ["i dont understand", "what do you mean", "explain that again"]
+text = "Could you tell me which part needs clarification?"
+
+[[reply]]
+id = "START_OVER"
+group = "Help and guidance"
+phrases = ["start over", "restart", "begin again", "reset this chat", "new chat"]
+text = "Let's start again. How can I help with your purchase orders?"
+
+[[reply]]
+id = "CANCEL"
+group = "Help and guidance"
+phrases = ["cancel", "never mind", "nevermind", "forget that", "forget that request", "forget it"]
+text = "Nothing is running, so there's nothing to cancel. Ask a new question whenever you're ready."
+
+[[reply]]
+id = "NO_MORE_HELP"
+group = "Help and guidance"
+phrases = ["no thanks", "no thank you", "not right now", "thats it"]
+text = "Understood. I'm here if you need anything else."
+
+[[reply]]
+id = "YES"
+group = "Short replies (one reply each, whatever came before)"
+phrases = ["yes", "yep", "yeah", "sure", "correct", "definitely", "yes please"]
+text = "Go ahead: tell me the PO number, or the vendor or customer, and what you'd like to know."
+
+[[reply]]
+id = "NO"
+group = "Short replies (one reply each, whatever came before)"
+phrases = ["no", "nope", "not really", "nah", "incorrect"]
+text = "Understood. I'm here if you need anything else."
+
+[[reply]]
+id = "UNSURE"
+group = "Short replies (one reply each, whatever came before)"
+phrases = ["maybe", "not sure", "i dont know", "dunno", "im not sure"]
+text = "No problem. You can ask about a PO, a vendor or a customer, or ask \"What can I ask?\" for examples."
+
+[[reply]]
+id = "MISSING_PO"
+group = "Short replies (one reply each, whatever came before)"
+phrases = ["i dont have the po number", "i dont know the po number", "no po number", "i dont have a po number"]
+text = "That's fine. Ask about the vendor or the customer by name instead, for example \"What's open with Acme Supply?\", or find the PO on the Purchase orders page."
+
+[[reply]]
+id = "MISSING_INVOICE"
+group = "Short replies (one reply each, whatever came before)"
+phrases = ["i dont have the invoice number", "i only have the po", "i only have the po number"]
+text = "That's fine: share the PO number and I'll show its invoices with the rest of its record."
+
+[[reply]]
+id = "SOMETHING_ELSE"
+group = "Short replies (one reply each, whatever came before)"
+phrases = ["something else", "another one", "different po", "another po"]
+text = "Sure. Which PO, vendor or customer?"
+
+[[reply]]
+id = "CORRECTION"
+group = "Short replies (one reply each, whatever came before)"
+phrases = ["i meant something else", "thats not what i meant"]
+text = "Sorry about that. Could you say what you meant, with the PO number, the vendor or the customer?"

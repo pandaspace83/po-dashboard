@@ -1088,3 +1088,162 @@ that uses the word: a wrong but harmless reading, since an admin chooses the nam
 rewrite of a question that refers back; the checks keep it to the question's own records and figures, but its wording is
 the model's. (3) No per-person limit on questions besides the model's queue: the app is on one office Mac behind the
 sign-in (the engineering review's rate-limiting item). (4) The timed run on the 14b model is the owner's overnight run.
+
+### 17.10 Fixed replies for everyday chat (PD-9.15, DEC-79; designed on Opus, 2026-11-23)
+
+The owner's brief (2026-11-23): greetings, thanks, goodbyes, questions about the assistant itself and short replies
+are answered by the app's own code from a catalog of fixed replies, with no model call, in a friendly tone; a real
+question beside them still runs. PD-9.14's greeting rule becomes the first part of this catalog.
+
+**Where it sits.** First in the flow of §17.2, before the reference check, because many of these replies lean on a
+word ("that's wrong", "that's helpful") that would otherwise send them to the rewrite step and the model.
+
+```mermaid
+flowchart LR
+  Q[Message] --> V{Empty or<br/>too long?}
+  V -->|yes| R[Refused, as now]
+  V -->|no| P{Waiting for<br/>a PO number?}
+  P -->|the whole message is<br/>one PO on record| A[The waiting question,<br/>asked again with that PO]
+  P -->|no| S[Split into sentences]
+  S --> C{Each sentence<br/>wholly a catalog phrase?}
+  C -->|all of them| F[The last one's fixed reply<br/>no records, no model]
+  C -->|some| D[Drop those; the rest<br/>goes on as in 17.2]
+  C -->|none| D
+```
+
+**Matching.** A sentence matches only when the whole of it, after normalising, is one of the catalog's phrases: Unicode
+NFKC, case folded, curly quotes made straight, apostrophes removed ("whats up" = "what's up"), spaces collapsed, and
+punctuation, emoji and repeated marks at either end removed ("Hello!!!", " hi ", "HI" are all "hi"). No substring
+search, no first-word test, no fuzzy matching: an abbreviation ("thx", "how r u", "hii") matches because it is listed.
+Sentences are split as the classifier splits them now, on `?`, `!`, `;`, a full stop before a capital, and a new line,
+never on a comma, so "Thank you, but the reconciliation is incorrect." and "Okay, now show me PO 4567." are one sentence
+each, match nothing, and go through the rules as before. A catalog sentence beside a real question is dropped, so it
+adds no part and no question back (DEC-66). A message that is all catalog sentences gets the last one's reply ("Hello,
+how are you?" gets the how-are-you reply; "Thanks, bye!" gets the goodbye).
+
+**The catalog** is a data file beside the code, `assistant/replies.toml` (read with Python's own `tomllib`, so no new
+dependency): one entry per reply, with its id, its group, its phrases and its reply. Adding a phrase or changing a reply
+changes only that file. Each reply is a fixed string: no variations, nothing filled in from records, so a reply can
+never state a PO's status, and the tests can name every reply. The words reflect what the assistant really does
+(below); a test checks that no reply names a page that does not exist.
+
+**No yes/no state (owner, 2026-11-23).** The assistant asks no question whose yes or no would change what it does next.
+The only yes/no questions in the catalog are "anything else?" questions, so a lone "Yes" and a lone "No" have one reply
+each that fits after any of them. The one thing it remembers between messages is a question waiting for its PO: after
+it answers "Which PO?" (a CLARIFY part, no record named, purchasing or customer side), a next message that is only an
+identifier ("5001", "PO-AS-1", "CP-1001") is looked up on the live records, exactly, after the same normalising as a PO
+number elsewhere; if exactly one PO or customer PO has it, the waiting question is asked again with that record, and
+nothing is guessed (DEC-09). None on record: "No PO on record has the number 5001. Which PO did you mean?", still
+waiting. Two (a PO and a customer PO with the same number): "Is 5001 a PO to a vendor or a customer PO?", still
+waiting. Any other message clears the wait and is read as a new question. The wait lives in the page's conversation, in
+memory only, under the sign-in's digest (§17.9), like the rest of the conversation; the Terminal command has no wait.
+
+**Start over and cancel.** "Start over" clears what the conversation remembers (the records "it" refers back to, and a
+waiting question); the answers already on the page stay until sign-out. "Cancel" clears a waiting question; there is
+never a running operation to cancel, since the assistant only reads.
+
+**Recorded.** The audit row already holds the intents and the number of model calls; a fixed reply adds the intent
+`chat` and the reply's id (a fixed code, never the words), so "answered without the model" is a count of the rows with
+no model call. Nothing new is logged and nothing leaves the Mac (DEC-01).
+
+**What changes in the code.** `contracts.py`: an intent `chat` (never one the model may choose) and the part's reply
+id; the reason `greeting` becomes `catalog`. `classify.py`: the catalog check replaces `GREETING`. `answers.py`: the
+reply's text. `pages/assistant.py`: the waiting question and the empty-message words. Nothing in `extraction/`,
+`models/llm.py`, the read functions or the rules engine changes.
+
+#### The replies (approved by the owner, 2026-11-24; the brief's tone)
+
+*Built in PD-9.15 (2026-11-24): `assistant/replies.toml` (46 entries: the 45 below and Hello again) and `assistant/replies.py`.
+Added at build, so that nothing the earlier greeting rule (PD-9.14) answered went to the model: "good day", "hi/hello/hey
+all" and "hi/hello/hey everyone" (GREETING), "how are you doing today" (HOW_ARE_YOU), "thank you very much" and "thanks
+so much" (THANKS). A comma may join phrases ("Hello, how are you?", "Thanks, bye!"): the sentence matches only when every
+piece is a phrase, and the last one's reply is given. The catalog step is the graph's first, before the reference check;
+the page holds the one remembered wait and the last reply's id; the model can never choose the intent `chat`.*
+
+Changed from the brief only where the brief's words would claim something the app does not do, or ask a yes/no
+question that changes what happens next; each change is marked ✎.
+
+**Opening**
+
+| Id | Phrases | Reply |
+|---|---|---|
+| GREETING | hi, hello, hey, hiya, howdy, greetings, hi there, hello there, hey there, hii, heyy, good day, hi all, hello all, hey all, hi everyone, hello everyone, hey everyone | Hello! How can I help with your purchase orders today? Do you have a PO number to share? |
+| GREETING_AGAIN | (any greeting, when the conversation's last reply was a greeting) | Hello again! What would you like to check? |
+| GOOD_MORNING | good morning, morning, morning there, morning all | Good morning! What purchase order can I help you with today? |
+| GOOD_AFTERNOON | good afternoon, afternoon | Good afternoon! How can I assist with your purchase orders? |
+| GOOD_EVENING | good evening, evening | Good evening! Is there a purchase order you'd like to review? |
+| HOW_ARE_YOU | how are you, how are you doing, how are you today, how are you doing today, how have you been, how r u, how are u | I'm doing well, thank you! How can I help with your purchase orders today? |
+| HOW_IS_IT_GOING | hows it going, how are things, everything good, how goes it | All good here, thanks! What can I help you with? |
+| WHATS_UP | whats up, sup, whats happening, wassup | I'm ready to help! Do you have a PO number you'd like me to check? |
+| NICE_TO_MEET | nice to meet you, pleased to meet you | Nice to meet you too! How can I assist you? |
+| WELCOME_BACK | im back, hello again, hi again, im here again, back again | Welcome back! What would you like to work on? |
+| CHECK_IN | are you there, anyone there, can you hear me, you there | Yes, I'm here and ready to help with your purchase orders. |
+
+**Politeness and feedback**
+
+| Id | Phrases | Reply |
+|---|---|---|
+| THANKS | thanks, thank you, thank you so much, thank you very much, thanks so much, thanks a lot, many thanks, thx, ty, cheers | You're welcome! Is there anything else I can help with? |
+| APPRECIATION | appreciate it, much appreciated, thats helpful, that helps, very helpful | Glad I could help! Do you need anything else? |
+| POSITIVE | great, awesome, perfect, excellent, wonderful, nice, cool, brilliant | Glad that helped! What would you like to do next? |
+| ACKNOWLEDGED | ok, okay, k, got it, understood, alright, all right, sounds good, fine | Understood. Let me know what you'd like to check next. |
+| NO_PROBLEM | no problem, no worries, its all good, all good | Great! Let me know if you need anything else. |
+| APOLOGY | sorry, my apologies, excuse me, my bad | No problem. How can I help? |
+| YOURE_WELCOME | youre welcome, my pleasure, anytime | Thank you! Let me know if there's anything else you need. |
+| NEGATIVE ✎ | not helpful, thats wrong, thats not right, this isnt useful, wrong | Sorry that wasn't helpful. Could you clarify what you're trying to accomplish? I answer only from the records people have accepted, and each answer lists its sources, so a record that is wrong is corrected on its own page. |
+
+**Ending**
+
+| Id | Phrases | Reply |
+|---|---|---|
+| GOODBYE | bye, goodbye, bye bye, take care, cya | Goodbye! Feel free to return whenever you need assistance. |
+| SEE_YOU | see you, see ya, see you later, talk later, talk to you later, catch you later | See you later! |
+| GOOD_NIGHT | good night, goodnight, night | Good night! |
+| GOOD_DAY | have a good day, have a great day, have a nice day | Thank you! Have a great day too. |
+| END_CHAT | thats all, nothing else, im done, all done, thats everything | Understood. Let me know whenever you need assistance again. |
+
+**The assistant itself**
+
+| Id | Phrases | Reply |
+|---|---|---|
+| IDENTITY | who are you, whats your name, introduce yourself, what are you | I'm the PO Dashboard assistant, here to help you work with your purchase orders. |
+| HUMAN_OR_AI ✎ | are you human, are you a robot, are you ai, are you real, are you a bot, is this a person | I'm a software assistant, not a human. Most questions are answered by fixed rules over the app's records; a language model running on this office's own computer helps only when the rules can't read a question. |
+| PURPOSE ✎ | what do you do, why are you here, whats your purpose | I'm here to answer questions about your purchase orders, vendors and customer orders from the records in PO Dashboard, and to draft follow-up messages for you to send. |
+| CAN_YOU_HELP ✎ | can you help me, can you help, i need help, could you assist me | Of course. Tell me a PO number, a vendor or a customer, and what you'd like to know. |
+| CAPABILITIES ✎ | what can you do, what are your features, what do you support, what can you help with | I can tell you a PO's status, lines and dates, and why it is late or flagged; show a vendor's open orders and how the vendor performs; show a customer PO and how it matches its QuickBooks sales invoices; summarize what needs attention; and draft a follow-up message for you to send. I only read the records: I never change one or send an email. |
+
+**Help and guidance**
+
+| Id | Phrases | Reply |
+|---|---|---|
+| HELP ✎ | help, help me, i need assistance, assist me | I can help you get started. Tell me a PO number, a vendor or a customer, or ask "What can I ask?" for examples. |
+| HOW_TO_START | how do i start, where do i begin, how should i proceed, where do i start | You can start by sharing a PO number or describing the purchase-order issue you want to investigate. |
+| WHAT_TO_ASK ✎ | what can i ask, give me examples, suggest a question, examples, any examples | Try asking: "Why is PO 5001 late?", "What's open with Acme Supply?", "Show customer PO CP-1001", "What needs attention?" or "Draft a follow-up for PO 5001." |
+| NEED_PO_NUMBER ✎ | do you need a po number, should i give you my po number, do you need the po number | A PO number helps me identify the purchase order you'd like to review. A vendor's or a customer's name works too. |
+| NEED_INVOICE_NUMBER ✎ | can i give an invoice number, do you accept invoice numbers, can i use an invoice number | For a QuickBooks sales invoice, yes: ask about it by its number and I'll show the customer PO it's matched to. A vendor's invoice I find through its PO, so share the PO number for that. |
+| REPEAT ✎ | repeat that, say that again, can you repeat, can you repeat that | Your earlier answers stay on this page, newest at the top. |
+| CLARIFY_REQUEST | i dont understand, what do you mean, explain that again | Could you tell me which part needs clarification? |
+| START_OVER | start over, restart, begin again, reset this chat, new chat | Let's start again. How can I help with your purchase orders? |
+| CANCEL ✎ | cancel, never mind, nevermind, forget that, forget that request, forget it | Nothing is running, so there's nothing to cancel. Ask a new question whenever you're ready. |
+| NO_MORE_HELP | no thanks, no thank you, not right now, thats it | Understood. I'm here if you need anything else. |
+
+**Short replies (one reply each, whatever came before)**
+
+| Id | Phrases | Reply |
+|---|---|---|
+| YES ✎ | yes, yep, yeah, sure, correct, definitely, yes please | Go ahead: tell me the PO number, or the vendor or customer, and what you'd like to know. |
+| NO ✎ | no, nope, not really, nah, incorrect | Understood. I'm here if you need anything else. |
+| UNSURE ✎ | maybe, not sure, i dont know, dunno, im not sure | No problem. You can ask about a PO, a vendor or a customer, or ask "What can I ask?" for examples. |
+| MISSING_PO ✎ | i dont have the po number, i dont know the po number, no po number, i dont have a po number | That's fine. Ask about the vendor or the customer by name instead, for example "What's open with Acme Supply?", or find the PO on the Purchase orders page. |
+| MISSING_INVOICE ✎ | i dont have the invoice number, i only have the po, i only have the po number | That's fine: share the PO number and I'll show its invoices with the rest of its record. |
+| SOMETHING_ELSE ✎ | something else, another one, different po, another po | Sure. Which PO, vendor or customer? |
+| CORRECTION ✎ | i meant something else, thats not what i meant | Sorry about that. Could you say what you meant, with the PO number, the vendor or the customer? |
+
+**Checks on the message (the page, as now, with the brief's words)**
+
+| Case | Reply |
+|---|---|
+| Empty or only spaces | Please enter a message or a PO number. |
+| Over 1,000 characters | Keep the question to 1,000 characters. (as now) |
+| Anything the catalog does not hold | The rules, then the model if they cannot decide, as now: an answer, a question back, or what it cannot do |
+| A service error, the model stopped or busy | As now: the real error, never a made-up answer (DEF-031) |

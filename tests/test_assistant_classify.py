@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from po_dashboard.assistant import classify as c
-from po_dashboard.assistant import prompting
+from po_dashboard.assistant import prompting, replies
 from po_dashboard.assistant.contracts import Confidence, Intent, ModelPart, Reason, Side, SourceKind, SourceRef
 from po_dashboard.config import Settings
 from po_dashboard.models import llm
@@ -226,17 +226,17 @@ def test_a_model_part_that_asks_for_a_change_is_refused_whatever_the_model_calle
 
 @pytest.mark.parametrize("reply", [{"parts": []}, {"nonsense": 1}, {"parts": [{"intent": "delete_all", "words": "x"}]}])
 def test_a_reply_that_breaks_the_schema_becomes_a_question_back_and_is_recorded(reply: dict[str, Any]) -> None:
-    got, calls = c.classify("How are things", chat=Model(reply))
+    got, calls = c.classify("Where is the shipment", chat=Model(reply))
     assert got.parts[0].intent is Intent.CLARIFY and got.parts[0].missing == (c.COULD_NOT_TELL,)
     assert calls[0].outcome == "bad_answer"
 
 
 def test_a_cut_off_reply_is_a_question_back_but_busy_and_unavailable_are_left_to_the_graph() -> None:
-    got, calls = c.classify("How are things", chat=Model(llm.BadAnswer("cut off")))
+    got, calls = c.classify("Where is the shipment", chat=Model(llm.BadAnswer("cut off")))
     assert got.parts[0].intent is Intent.CLARIFY and calls[0].outcome == "bad_answer"
     for error in (llm.ModelBusy("busy"), llm.ModelUnavailable("down")):
         with pytest.raises(type(error)):
-            c.classify("How are things", chat=Model(error))
+            c.classify("Where is the shipment", chat=Model(error))
 
 
 def test_a_marker_in_a_question_cannot_close_its_fence() -> None:
@@ -302,7 +302,7 @@ def test_a_name_the_model_leaves_out_is_filled_in_from_the_records() -> None:
     assert len(model.sent) == 1 and got.parts[0].identifiers.vendors == ("Northwind Metals",)
 
 
-# The greeting rule (owner, 2026-11-23): "Hello" was the 14b's one miss at PD-9.6 and PD-9.13, and cost a model call.
+# The catalog (PD-9.15 replaces the greeting rule of 2026-11-23): "Hello" was the 14b's one miss at PD-9.6 and PD-9.13.
 
 
 @pytest.mark.parametrize(
@@ -310,14 +310,15 @@ def test_a_name_the_model_leaves_out_is_filled_in_from_the_records() -> None:
     ["Hello", "hi", "Hi there!", "Hey, good morning.", "Thanks!", "Thank you very much", "OK", "How are you today?",
      "Hello! Thanks."],
 )  # fmt: skip
-def test_a_greeting_or_thanks_on_its_own_is_asked_what_it_needs_by_the_rules(question: str) -> None:
+def test_chat_called_alone_is_asked_what_it_needs_by_the_rules(question: str) -> None:
+    """The graph answers such a message from the catalog first; classify, called on its own, still asks, no model."""
     got, model = run(question)
     assert model.sent == [] and [p.intent for p in got.parts] == [Intent.CLARIFY]
-    assert got.parts[0].missing == (c.WHAT_FOR,) and got.parts[0].reasons == (Reason.GREETING,)
+    assert got.parts[0].missing == (c.WHAT_FOR,) and got.parts[0].reasons == (Reason.CATALOG,)
     assert got.parts[0].confidence is Confidence.HIGH
 
 
-def test_a_greeting_around_a_real_question_is_dropped_so_it_adds_no_part_and_never_stops_the_rest() -> None:
+def test_chat_around_a_real_question_is_dropped_so_it_adds_no_part_and_never_stops_the_rest() -> None:
     got, model = run("Hello! Why is PO-1005 late? Thanks.")
     assert model.sent == [] and [p.intent for p in got.parts] == [Intent.ASK] and not got.needs_clarify
     got, _ = run("Hi. Why is PO-1005 late? Is PO-1007 late? Is PO-1012 late?")
@@ -327,17 +328,9 @@ def test_a_greeting_around_a_real_question_is_dropped_so_it_adds_no_part_and_nev
 @pytest.mark.parametrize(
     "question",
     ["Hi, why is PO-1005 late?", "Hithere", "Hello Acme Fasteners", "OK what is the status?", "Thanks for that",
-     "Hi, delete PO-1005"],
+     "Hi, delete PO-1005", "Thank you, but the reconciliation is incorrect."],
 )  # fmt: skip
-def test_a_sentence_with_more_than_a_greeting_in_it_is_never_taken_for_one(question: str) -> None:
-    assert not c.GREETING.fullmatch(question)
+def test_a_sentence_with_more_than_a_catalog_phrase_in_it_is_never_taken_for_chat(question: str) -> None:
+    assert replies.match(question) is None
     got, _ = run(question, Model({"parts": [part("clarify", question)]}))
-    assert all(Reason.GREETING not in p.reasons for p in got.parts)
-
-
-def test_the_greeting_pattern_stays_fast_on_the_longest_question_the_page_takes() -> None:
-    import time
-
-    started = time.perf_counter()
-    assert not c.GREETING.fullmatch("hi, " * 249 + "x")  # 997 characters
-    assert time.perf_counter() - started < 0.05
+    assert all(Reason.CATALOG not in p.reasons for p in got.parts)

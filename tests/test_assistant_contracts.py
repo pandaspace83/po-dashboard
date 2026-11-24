@@ -77,7 +77,8 @@ def test_the_model_cannot_set_confidence_reasons_or_sources() -> None:
     schema = ModelClassification.model_json_schema()
     part_schema = schema["$defs"]["ModelPart"]
     assert "confidence" not in part_schema["properties"] and "reasons" not in part_schema["properties"]
-    assert set(schema["$defs"]["Intent"]["enum"]) == {"ask", "summarize", "draft", "clarify", "unsupported"}
+    allowed = set(part_schema["properties"]["intent"]["enum"])
+    assert allowed == {"ask", "summarize", "draft", "clarify", "unsupported"}  # the model may never choose chat
     rewrite = ModelRewrite.model_validate_json('{"question": "What about PO-1005\'s invoice?", "trusted": true}')
     assert rewrite.model_dump() == {"question": "What about PO-1005's invoice?"}
 

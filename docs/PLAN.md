@@ -303,6 +303,12 @@ already downloaded).*
     confirms each real email first (DEC-13), and how the others are kept from being read is settled then. The app reads
     the inbox with the 14b and the owner checks each result in Review; not scored. Until then the app is not run with the
     Gmail mailbox connected.
+    **Prepared 2026-11-24 (TC-AI-07):** `scripts/real_mail_check.py`. The owner downloads each real email from the test
+    inbox as an `.eml` file (Gmail: Download message) into `real-docs/` (git-ignored) and writes the confirmed file names,
+    one per line, in a list; the script copies only those into a throwaway folder mailbox and reads them with the 14b (the
+    app is never run with the Gmail mailbox connected, and mail stays read-only, DEC-07). The emails not listed are never
+    opened, which is how they are kept from being read. The report shows kinds, states, flags and seconds, no text, and
+    keeps the data folder so the owner can open Review on it and check each result. Runs after the PD-4.7 step (2) run.
 
 - [x] PD-4.8 Gmail end to end on synthetic mail (owner's order, 2026-11-12). **Done 2026-11-13: run on the real 14b model through a folder mailbox (TC-GMAIL-01) and through the real Gmail test account (TC-GMAIL-02, owner confirmed Gmail untouched): 23 of 25 documents as expected both times; the two that differ are DEF-025 (open) and a wording difference.** `scripts/gmail_e2e.py` (build, folder, seed, report) and `scripts/gmail_e2e_send.py` (sends the made-up set into the test account with an app password typed at a prompt).
   Real Gmail test account (synthetic mail only, DEC-13, DEC-31), real scanner, real `qwen2.5:14b-instruct`, Review and
@@ -596,6 +602,26 @@ overnight (owner, 2026-11-16). No text search. Design: DEC-77.**
   would have been that question and the real one skipped (DEC-66: any CLARIFY part stops the rest). A sentence with
   anything more in it ("Hi, why is PO-1005 late?") goes through the rules as before. Q039 now needs no model call; Q108
   and Q109 added; 109 of 109 on the stub. No 14b run needed: no case it answers changed.
+- [ ] PD-9.15 Fixed replies for everyday chat (owner's brief, 2026-11-23; DEC-79, ARCHITECTURE §17.10). Planned on Opus;
+  the code on Sonnet (the owner approved the replies in §17.10 on 2026-11-24). Runs alongside PD-4.7's v2 run, which it does not
+  touch (nothing in `extraction/` or `models/llm.py`).
+  - [ ] PD-9.15.1 `assistant/replies.toml` and its loader: the catalog of §17.10, every phrase normalised once at load;
+    a test that each phrase reaches its own reply, that no two entries share a phrase, and that no reply names a page
+    the app does not have.
+  - [ ] PD-9.15.2 The catalog check in `classify.py` in place of `GREETING`, before the reference check: whole-sentence
+    matches only; catalog sentences beside a question dropped; all-catalog messages get the last reply; GREETING_AGAIN
+    when the conversation's last reply was a greeting. Intent `chat`, reason `catalog`, the reply's id on the part;
+    `answers.py` gives its text, with no record read and no model call.
+  - [ ] PD-9.15.3 The waiting PO in `pages/assistant.py`: after "Which PO?", a message that is only an identifier
+    found on exactly one PO or customer PO asks the waiting question again with it; none or two ask again; anything
+    else clears the wait. Start over and Cancel. The empty-message words. The audit row's intent and reply id.
+  - [ ] PD-9.15.4 Tests: the brief's tables (basic matching, business routing, context, negatives), normalising
+    (case, spaces, punctuation, Unicode, emoji), two sign-ins' waits kept apart, and a spy on the model client showing
+    no call for every catalog reply. The evaluation set gets each catalog group and the brief's negative list, each
+    with its expected model calls. Test cases TC-AS-18 (the catalog) and TC-AS-19 (the waiting PO), and a browser case
+    in `scripts/browser_evidence.py`.
+  - [ ] PD-9.15.5 The 14b timed run of the evaluation set, after PD-4.7's v2 run has finished (the model does one thing
+    at a time); the docs and the test record.
 
 **Demo (Stage 1):** in Terminal, `po-dashboard assistant ask` classifies and routes the brief's examples against synthetic
 records, answers with sources or "insufficient information", refuses "delete all outstanding invoices", and asks "which

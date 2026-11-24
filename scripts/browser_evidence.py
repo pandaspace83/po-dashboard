@@ -1846,6 +1846,39 @@ def assistant_page(r: Run) -> None:
     r.shot(r.a)
 
 
+@case("TC-AS-20")
+def assistant_chat(r: Run) -> None:
+    """Everyday chat on the Assistant page (PD-9.15): fixed replies with no model, Hello twice, Thanks, Start over,
+    chat beside a real question dropped, and no accessibility violation. The run's model is a stub that is never
+    reached by these (a catalog reply asks no model, and the rules decide the one question)."""
+    r.new_po(r.a, "PO-9002", "Acme", "Spring", "8", "EA", "1.5", sent=TODAY - timedelta(days=10))
+    r.go(r.a, "/assistant")
+    r.settle(r.a, 400)
+
+    def ask(question: str, answers: int) -> str:
+        r.a.fill("#question", question)
+        r.a.click("#ask button[type=submit]")
+        r.a.locator("#answers article.answer").nth(answers - 1).wait_for()
+        r.settle(r.a, 300)
+        return r.a.locator("#answers article.answer").first.inner_text()
+
+    hello = ask("Hello!", 1)
+    check("How can I help with your purchase orders today?" in hello, "Hello did not get the greeting")
+    check("answered by rules, no model" in hello, "Hello asked the model")
+    check("Hello again!" in ask("hi", 2), "a second Hello did not get Hello again")
+    check("You're welcome!" in ask("Thanks \U0001f44d", 3), "Thanks with an emoji did not get the reply")
+    check("Sorry that wasn't helpful." in ask("that's wrong", 4), "That's wrong did not get the reply")
+    beside = ask("Thanks! Why is PO-9002 flagged?", 5)
+    check("no acknowledgement" in beside and "welcome" not in beside, "chat beside a real question was not dropped")
+    check("Let's start again." in ask("start over", 6), "Start over did not get its reply")
+    problems = _axe_problems(r.a)
+    check(not problems, "accessibility violations with chat replies shown: " + "; ".join(problems))
+    r.shot(r.a, full=True)
+    r.a.reload()
+    r.settle(r.a, 500)
+    check(r.a.locator("#answers article.answer").count() == 6, "Reload lost the answers or asked again")
+
+
 @case("TC-WEB-06")
 def readable_errors(r: Run) -> None:
     r.go(r.a, "/no-such-page")

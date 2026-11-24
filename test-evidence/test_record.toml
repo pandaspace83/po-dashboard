@@ -2712,7 +2712,51 @@ kind = "automated"
 refs = ["PD-9.14", "DEC-66"]
 steps = ["Covered by the tests named."]
 expected = "Hello, hi, Hi there!, Hey, good morning., Thanks!, Thank you very much, OK, How are you today? and Hello! Thanks. are each one CLARIFY part with the reason greeting and high confidence, asking What would you like to know? Ask about a PO, a vendor or a customer, or ask for a draft. The model is never called. Hello! Why is PO-1005 late? Thanks. is one ASK part, with no question back, and a greeting does not count toward the three parts. A sentence with anything more in it (Hi, why is PO-1005 late?, Hello Acme Fasteners, Thanks for that, Hi, delete PO-1005) is never taken for a greeting. The pattern answers within 0.05 s on a 1,000-character question. In the evaluation set, Q039, Q108 and Q109 are as expected with no model call, and with the model stopped they are still answered."
-tests = ["test_assistant_classify.py::test_a_greeting_or_thanks_on_its_own_is_asked_what_it_needs_by_the_rules", "test_assistant_classify.py::test_a_greeting_around_a_real_question_is_dropped_so_it_adds_no_part_and_never_stops_the_rest", "test_assistant_classify.py::test_a_sentence_with_more_than_a_greeting_in_it_is_never_taken_for_one", "test_assistant_classify.py::test_the_greeting_pattern_stays_fast_on_the_longest_question_the_page_takes", "test_assistant_eval.py::test_the_evaluation_set_covers_what_the_brief_lists_and_every_case_is_as_expected", "test_assistant_eval.py::test_a_stopped_model_never_turns_a_question_the_rules_can_decide_into_an_error"]
+tests = ["test_assistant_classify.py::test_chat_called_alone_is_asked_what_it_needs_by_the_rules", "test_assistant_classify.py::test_chat_around_a_real_question_is_dropped_so_it_adds_no_part_and_never_stops_the_rest", "test_assistant_classify.py::test_a_sentence_with_more_than_a_catalog_phrase_in_it_is_never_taken_for_chat", "test_assistant_eval.py::test_the_evaluation_set_covers_what_the_brief_lists_and_every_case_is_as_expected", "test_assistant_eval.py::test_a_stopped_model_never_turns_a_question_the_rules_can_decide_into_an_error"]
+
+[[case]]
+id = "TC-AS-18"
+area = "Assistant"
+title = "The catalog of fixed replies: each phrase reaches its own reply, only a whole sentence matches, and no catalog reply reads a record or asks the model"
+priority = "High"
+kind = "automated"
+refs = ["PD-9.15", "DEC-79", "DEC-66", "DEC-09"]
+steps = ["Covered by the tests named."]
+expected = "The catalog (assistant/replies.toml) holds the 46 approved replies (the 45 of ARCHITECTURE 17.10 and Hello again). Every phrase reaches its own reply, no phrase is in two, and every phrase is already in its normal form. Case, spaces, punctuation, emoji, curly quotes and full-width letters do not change the match. A sentence with anything more than a phrase (Hello Acme Fasteners, Thanks for that, Hithere, Thank you, but the reconciliation is incorrect., Okay, now show me PO 4567.) matches nothing. Commas join phrases only when every piece is a phrase, and the last one's reply is given (Hello, how are you? and Thanks, bye!). A message of only phrases gets the last one's reply; a real question beside a phrase drops the phrase and runs. Hello right after Hello gets Hello again. Through the whole assistant every phrase is answered with kind chat, no sources, no model call and no read of a record. No reply names a page the app does not have, states a PO's status or fills anything in from records; the model can never choose the intent chat. In the evaluation set, Q039, Q109 and the chat group Q110 onward are as expected with no model call."
+tests = ["test_assistant_replies.py::test_the_catalog_has_the_approved_replies_each_with_text_and_a_group", "test_assistant_replies.py::test_no_two_replies_share_a_phrase_and_every_phrase_is_already_normal", "test_assistant_replies.py::test_each_phrase_reaches_its_own_reply", "test_assistant_replies.py::test_normalising_ignores_case_spaces_marks_emoji_curly_quotes_and_width", "test_assistant_replies.py::test_a_sentence_with_anything_more_than_a_phrase_matches_nothing", "test_assistant_replies.py::test_commas_join_phrases_only_when_every_piece_is_a_phrase_and_the_last_reply_wins", "test_assistant_replies.py::test_a_message_of_only_phrases_gets_the_last_ones_reply_and_a_real_question_beside_one_gets_none", "test_assistant_replies.py::test_a_greeting_right_after_a_greeting_gets_the_second_reply_and_nothing_else_does", "test_assistant_replies.py::test_yes_and_no_each_have_one_reply_that_fits_after_any_question", "test_assistant_replies.py::test_no_reply_names_a_page_the_app_does_not_have", "test_assistant_replies.py::test_the_replies_state_nothing_from_records_and_say_what_the_assistant_really_does", "test_assistant_replies.py::test_every_catalog_phrase_is_answered_without_the_model_or_a_record", "test_assistant_replies.py::test_a_real_question_beside_chat_still_runs_and_the_chat_adds_no_part", "test_assistant_replies.py::test_hello_after_hello_is_the_second_greeting_when_the_page_passes_the_last_reply", "test_assistant_contracts.py::test_the_model_cannot_set_confidence_reasons_or_sources", "test_assistant_eval.py::test_the_evaluation_set_covers_what_the_brief_lists_and_every_case_is_as_expected"]
+
+[[case]]
+id = "TC-AS-19"
+area = "Assistant"
+title = "The waiting PO: after Which PO?, a message that is only a number is looked up exactly and asks the question again; start over and cancel; the page's audit row"
+priority = "High"
+kind = "automated"
+refs = ["PD-9.15", "DEC-79", "DEC-09", "DEC-13"]
+steps = ["Covered by the tests named."]
+expected = "After the assistant asks Which PO do you mean?, a next message that is only PO-2 is looked up on the live records after the same normalising as elsewhere, and the waiting question is asked again with it (Why is it late for PO-2?). A number with no record gets No PO on record has the number 9999. Which PO did you mean? and the wait stays. A number held by a PO and a customer PO gets Is 2 a PO to a vendor or a customer PO? and the wait stays. Any other message clears the wait, as do Cancel and Start over; Start over also forgets the records it referred back to. Two sign-ins' waits are kept apart. An empty message gets Please enter a message or a PO number. The audit row holds the intent chat, the kind chat, the reply's id (a fixed code) and no model calls, never the words. Hello twice in a row gets Hello again."
+tests = ["test_assistant_page.py::test_chat_is_answered_with_no_model_and_the_audit_row_holds_the_reply_id_not_the_words", "test_assistant_page.py::test_hello_twice_gets_hello_again_and_anything_between_resets_it", "test_assistant_page.py::test_an_empty_message_gets_the_briefs_words", "test_assistant_page.py::test_after_which_po_a_message_that_is_only_a_number_on_record_asks_the_waiting_question_with_it", "test_assistant_page.py::test_a_number_with_no_record_asks_again_and_keeps_waiting", "test_assistant_page.py::test_a_number_held_by_a_po_and_a_customer_po_asks_which_and_keeps_waiting", "test_assistant_page.py::test_any_other_message_clears_the_wait_and_cancel_and_start_over_do_too", "test_assistant_page.py::test_two_sign_ins_keep_their_waits_apart", "test_assistant_page.py::test_start_over_forgets_the_records_it_referred_back_to"]
+
+[[case]]
+id = "TC-AS-20"
+area = "Assistant"
+title = "Everyday chat on the Assistant page in Chrome: fixed replies with no model, Hello again, chat beside a real question dropped, Reload asks nothing again"
+priority = "Medium"
+kind = "browser"
+refs = ["PD-9.15", "DEC-79", "NFR-12"]
+steps = ["Place a PO sent ten days ago.", "Open the Assistant page.", "Type Hello! and send it, then hi.", "Send Thanks with a thumbs-up, then that's wrong.", "Send Thanks! Why is the PO flagged?", "Send start over.", "Reload the page."]
+expected = "Hello gets the greeting and the answer line says answered by rules, no model; the second hi gets Hello again; Thanks with an emoji gets You're welcome; that's wrong gets Sorry that wasn't helpful; the question beside Thanks is answered (no acknowledgement) with no thank-you reply; start over gets Let's start again. With the six answers shown the page has no accessibility violation. Reload shows the same six answers and asks nothing again."
+tests = []
+
+[[case]]
+id = "TC-AI-07"
+area = "Extraction"
+title = "The real-mail check reads only the emails the owner has confirmed, from a folder, never through the Gmail connection"
+priority = "High"
+kind = "automated"
+refs = ["PD-4.7", "DEC-13", "DEC-78", "DEC-07"]
+steps = ["Covered by the tests named (made-up golden emails, no model)."]
+expected = "The confirmed list holds file names only (no paths, no hidden files, only .eml), skips comment lines and drops repeats. Only the listed files are copied into the throwaway mailbox; any other file in the mail folder is never opened, and a listed file that is not there stops the run before anything is copied. An empty list runs nothing. A mail folder inside the repository other than real-docs/ is refused. The report prints file names the owner chose, document kinds, states, flags and seconds, never document text."
+tests = ["test_real_mail_check.py::test_the_confirmed_list_is_names_only_comments_skipped_and_repeats_dropped", "test_real_mail_check.py::test_only_the_confirmed_files_are_copied_and_the_others_are_never_opened", "test_real_mail_check.py::test_an_empty_confirmed_list_runs_nothing", "test_real_mail_check.py::test_a_mail_folder_inside_the_repository_but_outside_real_docs_is_refused"]
 
 # =====================================================================================================================
 # Defects. Logged the moment they are found (owner, 2026-11-07).
@@ -3431,3 +3475,20 @@ fix = "An answer with a part that is busy or unavailable says this question need
 retest = "11/16/2026: test_assistant_page.py::test_a_question_that_needs_a_stopped_model_says_so_and_never_claims_the_rules_answered_it passes; and the full Chrome runs of 11/16 and 11/18 passed 74 of 74."
 retest_evidence = "screenshots/TC-AS-15-2.png"
 status = "Fixed and retested"
+
+
+[[defect]]
+id = "DEF-032"
+found = "11/23/2026"
+found_by = "Claude, the first 14b run of PD-4.7 (prompt v1)"
+case = "TC-AI-06"
+browser = "Not a browser case (made-up documents run through the real code and model)"
+severity = "High"
+title = "Prompt v1 on the 14b missed T-2 (97%, goal 98%) and T-3 (86.1%, goal 95%) on the whole pipeline"
+steps = ["uv run python evals/pipeline.py  (2026-11-23, 12:57 to 16:36, prompt v1)", "Read evals/reports/2026-11-23-pipeline-qwen2.5-14b-instruct-prompt-v1.md (renamed so the v2 run keeps it)."]
+expected = "T-1 100% with no wrong PO; T-2 at least 98%; T-3 at least 95%; T-4 0."
+actual = "T-1 100% (0 wrong), T-4 0, no wrong-PO match, all 53 bodies No order facts, nothing failed, T-5 1 of 48. But T-2 97% and T-3 86.1% (217 of 252 lines). The 35 lines: invoice lines written Line 2: read with no PO line (22); the vendor's numbering 10, 20, 30 copied as PO lines (8); a shipment's ETA copied onto its lines (4); one line left out (1). T-2: three Thanks, received replies called acknowledgements. Also 15 unit_differs flags that should not show (each, a price or a description in unit) and part numbers with their description, so four invoices' lines did not match the PO (line_unassigned; inv-22's billed_over_order was missed). 49 of 100 documents took over 2 minutes (middle 118 s, slowest 205 s)."
+cause = "Gaps in prompt v1: its line_no rule read as excluding an invoice's own Line 2, it said nothing about unit, and it did not say that a shipment's ETA stays off its lines or that a reply that only thanks is other. Three scan misses are OCR (M8 read as M&, DN50 as DNS0), not the model."
+fix = "Prompt v2 (extraction/prompts.py): general rules for each gap, none keyed to a golden document. Then the whole run again."
+retest = ""
+status = "Open"
