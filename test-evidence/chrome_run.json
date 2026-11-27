@@ -1,11 +1,11 @@
 {
-  "date": "11/18/2026",
-  "started": "2026-11-18T17:50:05",
+  "date": "11/26/2026",
+  "started": "2026-11-26T21:21:34",
   "browser": "Google Chrome 158.0.8127.37",
   "by": "Claude, scripts/browser_evidence.py",
-  "commit": "bbbb080 with uncommitted changes",
-  "passed": 74,
-  "total": 74,
+  "commit": "1145729 with uncommitted changes",
+  "passed": 75,
+  "total": 75,
   "problems": [],
   "cases": {
     "TC-SIGN-01": {
@@ -14,7 +14,7 @@
       "screenshots": [
         "screenshots/TC-SIGN-01.png"
       ],
-      "seconds": 0.5
+      "seconds": 0.6
     },
     "TC-SIGN-02": {
       "result": "Pass",
@@ -22,7 +22,7 @@
       "screenshots": [
         "screenshots/TC-SIGN-02.png"
       ],
-      "seconds": 2.9
+      "seconds": 3.0
     },
     "TC-SIGN-03": {
       "result": "Pass",
@@ -30,7 +30,7 @@
       "screenshots": [
         "screenshots/TC-SIGN-03.png"
       ],
-      "seconds": 1.7
+      "seconds": 1.6
     },
     "TC-SIGN-04": {
       "result": "Pass",
@@ -46,7 +46,7 @@
       "screenshots": [
         "screenshots/TC-SIGN-05.png"
       ],
-      "seconds": 3.6
+      "seconds": 3.7
     },
     "TC-SIGN-06": {
       "result": "Pass",
@@ -62,7 +62,7 @@
       "screenshots": [
         "screenshots/TC-SIGN-07.png"
       ],
-      "seconds": 6.2
+      "seconds": 6.3
     },
     "TC-SIGN-08": {
       "result": "Pass",
@@ -94,7 +94,7 @@
       "screenshots": [
         "screenshots/TC-VIMP-02.png"
       ],
-      "seconds": 1.8
+      "seconds": 1.7
     },
     "TC-VIMP-03": {
       "result": "Pass",
@@ -110,7 +110,7 @@
       "screenshots": [
         "screenshots/TC-VIMP-05.png"
       ],
-      "seconds": 1.8
+      "seconds": 1.7
     },
     "TC-VEN-01": {
       "result": "Pass",
@@ -118,7 +118,7 @@
       "screenshots": [
         "screenshots/TC-VEN-01.png"
       ],
-      "seconds": 1.5
+      "seconds": 1.4
     },
     "TC-VEN-02": {
       "result": "Pass",
@@ -126,7 +126,7 @@
       "screenshots": [
         "screenshots/TC-VEN-02.png"
       ],
-      "seconds": 1.4
+      "seconds": 1.3
     },
     "TC-VEN-03": {
       "result": "Pass",
@@ -134,7 +134,7 @@
       "screenshots": [
         "screenshots/TC-VEN-03.png"
       ],
-      "seconds": 1.4
+      "seconds": 1.3
     },
     "TC-VEN-04": {
       "result": "Pass",
@@ -150,7 +150,7 @@
       "screenshots": [
         "screenshots/TC-VEN-05.png"
       ],
-      "seconds": 5.3
+      "seconds": 5.2
     },
     "TC-VEN-06": {
       "result": "Pass",
@@ -158,7 +158,7 @@
       "screenshots": [
         "screenshots/TC-VEN-06.png"
       ],
-      "seconds": 0.9
+      "seconds": 0.8
     },
     "TC-VEN-07": {
       "result": "Pass",
@@ -166,7 +166,7 @@
       "screenshots": [
         "screenshots/TC-VEN-07.png"
       ],
-      "seconds": 5.0
+      "seconds": 4.9
     },
     "TC-VEN-08": {
       "result": "Pass",
@@ -190,7 +190,7 @@
       "screenshots": [
         "screenshots/TC-PO-02.png"
       ],
-      "seconds": 2.1
+      "seconds": 2.0
     },
     "TC-PO-03": {
       "result": "Pass",
@@ -198,7 +198,7 @@
       "screenshots": [
         "screenshots/TC-PO-03.png"
       ],
-      "seconds": 4.6
+      "seconds": 4.5
     },
     "TC-PO-04": {
       "result": "Pass",
@@ -262,7 +262,7 @@
       "screenshots": [
         "screenshots/TC-PIMP-06.png"
       ],
-      "seconds": 2.9
+      "seconds": 2.8
     },
     "TC-QB-01": {
       "result": "Pass",
@@ -368,7 +368,7 @@
       "screenshots": [
         "screenshots/TC-EVT-04.png"
       ],
-      "seconds": 1.6
+      "seconds": 1.5
     },
     "TC-EVT-05": {
       "result": "Pass",
@@ -384,7 +384,7 @@
       "screenshots": [
         "screenshots/TC-EVT-06.png"
       ],
-      "seconds": 1.9
+      "seconds": 2.3
     },
     "TC-EVT-08": {
       "result": "Pass",
@@ -392,7 +392,7 @@
       "screenshots": [
         "screenshots/TC-EVT-08.png"
       ],
-      "seconds": 3.7
+      "seconds": 3.6
     },
     "TC-EVT-09": {
       "result": "Pass",
@@ -409,7 +409,7 @@
       "screenshots": [
         "screenshots/TC-EVT-10.png"
       ],
-      "seconds": 0.7
+      "seconds": 0.6
     },
     "TC-HOME-01": {
       "result": "Pass",
@@ -417,7 +417,7 @@
       "screenshots": [
         "screenshots/TC-HOME-01.png"
       ],
-      "seconds": 0.5
+      "seconds": 0.4
     },
     "TC-HOME-02": {
       "result": "Pass",
@@ -449,7 +449,7 @@
       "screenshots": [
         "screenshots/TC-AUD-01.png"
       ],
-      "seconds": 3.8
+      "seconds": 3.7
     },
     "TC-WEB-01": {
       "result": "Pass",
@@ -465,7 +465,7 @@
       "screenshots": [
         "screenshots/TC-WEB-02.png"
       ],
-      "seconds": 4.8
+      "seconds": 4.7
     },
     "TC-WEB-03": {
       "result": "Pass",
@@ -500,7 +500,7 @@
         "screenshots/TC-MAIL-27-3.png",
         "screenshots/TC-MAIL-27-4.png"
       ],
-      "seconds": 1.2
+      "seconds": 1.1
     },
     "TC-QUE-07": {
       "result": "Pass",
@@ -509,7 +509,7 @@
         "screenshots/TC-QUE-07.png",
         "screenshots/TC-QUE-07-2.png"
       ],
-      "seconds": 1.4
+      "seconds": 1.3
     },
     "TC-REV-01": {
       "result": "Pass",
@@ -558,7 +558,7 @@
         "screenshots/TC-CO-09-5.png",
         "screenshots/TC-CO-09-6.png"
       ],
-      "seconds": 5.2
+      "seconds": 5.1
     },
     "TC-CO-17": {
       "result": "Pass",
@@ -570,7 +570,7 @@
         "screenshots/TC-CO-17-4.png",
         "screenshots/TC-CO-17-5.png"
       ],
-      "seconds": 6.1
+      "seconds": 6.0
     },
     "TC-DRAFT-03": {
       "result": "Pass",
@@ -612,7 +612,7 @@
       "screenshots": [
         "screenshots/TC-ACCESS-01.png"
       ],
-      "seconds": 8.7
+      "seconds": 8.6
     },
     "TC-ACCESS-02": {
       "result": "Pass",
@@ -630,7 +630,15 @@
         "screenshots/TC-AS-15-2.png",
         "screenshots/TC-AS-15-3.png"
       ],
-      "seconds": 6.2
+      "seconds": 6.1
+    },
+    "TC-AS-20": {
+      "result": "Pass",
+      "detail": "",
+      "screenshots": [
+        "screenshots/TC-AS-20.png"
+      ],
+      "seconds": 6.6
     }
   }
 }

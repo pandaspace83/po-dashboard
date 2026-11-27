@@ -148,8 +148,10 @@ class Extraction(Base):
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     seconds: Mapped[float | None] = mapped_column(Float, default=None)
     prompt_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
-    # what was read: the model's reply exactly as it came, so numbers stay exact
+    # what was read: the model's reply exactly as it came, so numbers stay exact; when the app cleared line numbers
+    # the document does not print (DEC-80 (5)), `answer` is the cleared copy and `model_answer` the reply as it came
     answer: Mapped[str | None] = mapped_column(Text, default=None)
+    model_answer: Mapped[str | None] = mapped_column(Text, default=None)
     doc_type: Mapped[str | None] = mapped_column(String(32), default=None)
     po_number: Mapped[str | None] = mapped_column(String(100), default=None)
     # matching and review (Phase 4, PD-4.3 to PD-4.5)

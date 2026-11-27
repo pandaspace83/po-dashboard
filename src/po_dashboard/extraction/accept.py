@@ -25,7 +25,7 @@ from po_dashboard.db.mail import SourceMessage
 from po_dashboard.db.models import AppUser
 from po_dashboard.db.types import Money
 from po_dashboard.extraction import matcher, review, schema
-from po_dashboard.extraction.matching import match_lines
+from po_dashboard.extraction.matching import item_elsewhere, match_lines
 from po_dashboard.extraction.review import DEFAULT_CURRENCY, TOP_FIELDS, _message_of, _open, shown
 from po_dashboard.extraction.validate import NEEDS_TICK
 from po_dashboard.ledger import events, orders
@@ -61,10 +61,17 @@ def _assign(
         {"line_no": int(v["line_no"]) if v["line_no"].isascii() and v["line_no"].isdigit() else None, "item": v["item"]}
         for v in values
     ]
-    found = match_lines(as_lines, matcher.po_lines_for(db, po.id, doc_type))
+    po_lines = matcher.po_lines_for(db, po.id, doc_type)
+    found = match_lines(as_lines, po_lines)
     ids = _po_line_ids(db, po)
     out: list[tuple[int, int, dict[str, str]]] = []
-    for index, value, matched in zip(kept, values, found, strict=True):
+    for index, value, as_line, matched in zip(kept, values, as_lines, found, strict=True):
+        elsewhere = item_elsewhere(as_line, po_lines)
+        if elsewhere is not None:  # DEC-80: a number and a part number that disagree are never paired by Accept
+            raise LedgerError(
+                f"Line {index + 1} says PO line {as_line['line_no']}, but its part number is on PO line {elsewhere}. "
+                "Type the PO line it belongs to, or tick 'Leave out'."
+            )
         if matched is None or matched not in ids:
             raise LedgerError(
                 f"Line {index + 1} matches no line on PO {po.po_number}. Type the PO line number it belongs to, or "

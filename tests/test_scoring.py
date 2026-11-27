@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from po_dashboard.extraction import scoring
+from po_dashboard.extraction.matching import PoLine
 from po_dashboard.extraction.scoring import CORRECT, INVENTED, MISSING, WRONG
 
 
@@ -165,6 +166,20 @@ def test_a_guessed_line_number_is_wrong_when_the_answer_has_none() -> None:
     result = score(got, want)
     assert result.lines[0].fields[0].status == INVENTED
     assert result.lines_correct == 0
+
+
+def test_a_line_paired_with_the_wrong_po_line_is_counted_and_one_left_for_a_person_is_not() -> None:
+    # DEC-80, DEF-033, as on inv-19: the invoice bills PO lines 1 and 3 and prints no line numbers
+    po = (PoLine(1, "SEAL-22", Decimal(500)), PoLine(2, "BRG-6204", Decimal(80)), PoLine(3, "PIN-D6", Decimal(80)))
+    want = answer(doc_type="invoice", lines=[line(None, "SEAL-22", 500), line(None, "PIN-D6", 80)])
+    assert scoring.wrong_pairings(want, want, po) == []
+    numbered = answer(doc_type="invoice", lines=[line(1, "SEAL-22", 500), line(2, "PIN-D6", 80)])
+    assert scoring.wrong_pairings(numbered, want, po) == []  # the made-up 2 disagrees with PIN-D6: left for a person
+    misread = answer(doc_type="invoice", lines=[line(1, "SEAL-22", 500), line(2, "PIN-08", 80)])
+    assert scoring.wrong_pairings(misread, want, po) == [(1, 2, 3)]  # an item on no PO line: the number pairs it
+    unknown = answer(doc_type="invoice", lines=[line(None, "SEAL-22", 500), line(None, "MYSTERY", 80)])
+    guessed = answer(doc_type="invoice", lines=[line(None, "SEAL-22", 500), line(3, "MYSTERY", 80)])
+    assert scoring.wrong_pairings(guessed, unknown, po) == [(1, 3, None)]  # it belongs to no PO line
 
 
 def test_item_text_only_has_to_contain_the_key() -> None:

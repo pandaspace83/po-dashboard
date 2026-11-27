@@ -294,11 +294,32 @@ already downloaded).*
     NFR-11. `--oracle` stands in for the model with each answer file: all 100 documents in 22 s, every expected flag
     shown (T-5: 0 of 48), no wrong PO, all 53 "please see attached" bodies No order facts, nothing failed; one flag the
     files do not list (`value_not_in_source` on inv-18, a scan).
-  - [ ] (2) The 14b run, overnight when the Mac is idle: the whole pipeline once, then the text-only score
+  - [x] (2) The 14b run, overnight when the Mac is idle: the whole pipeline once, then the text-only score
     (`evals/score.py`, two passes) if it can start before 02:00, so a miss can be placed in reading the file or in the
     model.
-  - [ ] (3) Record T-1 to T-5 and NFR-11 against their goals. A target missed needs a fix or a written reason before it
+  - [x] (3) Record T-1 to T-5 and NFR-11 against their goals. **Done 2026-11-27, all met (see (3g)).** A target missed needs a fix or a written reason before it
     is accepted; then the baseline is set (`--set-baseline`).
+    **Prompt v2 run, 2026-11-24 (09:53 to 20:26):** T-1 100% (none wrong), T-2 100%, T-4 0, T-5 0 of 48, no wrong PO;
+    **T-3 90.9%, not met** (DEF-032 stays open), and 63 documents over 2 minutes (middle 132.5 s). All 23 lost lines
+    were made-up line numbers on the documents that print none, and on inv-19 one paired a line with the wrong PO line
+    (DEF-033). **The owner's go-ahead, 2026-11-25 (DEC-80):**
+    - [x] (3a) The matcher never pairs a line whose stated number and item point at different PO lines; Review says why
+      and Accept refuses until a person types the line (TC-VAL-06, TC-ACC-08).
+    - [x] (3b) A new measure in both reports: lines paired with the wrong PO line, goal 0 (TC-AI-08).
+    - [x] (3c) Prompt v3 (`PROMPT_VERSION = 3`): the line_no rule and the check before answering clear numbering the
+      document does not print.
+    - [x] (3d) NFR-11 restated (REQUIREMENTS, SCORING §7, the pipeline report).
+    - [x] (3e) A quick check of v3 on 18 documents (the 9 with no line numbers, 3 with the vendor's own numbering, 6
+      with real line numbers in each format). **Done 2026-11-25:** T-1 and T-2 100%, no line paired wrongly, no
+      control worse; but the 14b still numbered the lines of 6 of the 9 documents that print none.
+    - [x] (3f) **The owner's go-ahead, 2026-11-26 (DEC-80 (5)):** a line number counts only when the document prints
+      one; checked in code before matching, the model's reply kept (TC-AI-09). On the stored v2 answers T-3 is 100%.
+    - [x] (3g) The whole run again on prompt v3 with the check. **Done 2026-11-27** (pipeline 00:43 to 04:10, text only
+      to 10:13): whole pipeline T-1 100% (none wrong), T-2 100%, **T-3 100% (252/252)**, no line paired with the wrong PO
+      line, T-4 0, T-5 0 of 48, no wrong PO; NFR-11 met (1.5 hours for 50 documents, none over 10 minutes; middle
+      113 s, slowest 179 s). Text only: T-3 99.6% (the one miss an OCR quantity), stability 2. Not targets, a little
+      lower than v2: promised dates on the company's own POs (89.8%, never used by Accept) and units on invoices that
+      print none (85.3%). DEF-032 and DEF-033 closed; `evals/golden_baseline.json` set from the pipeline run.
   - [ ] (4) The test inbox, after the score passes (DEC-78): it holds made-up and real vendor mail. The owner names and
     confirms each real email first (DEC-13), and how the others are kept from being read is settled then. The app reads
     the inbox with the 14b and the owner checks each result in Review; not scored. Until then the app is not run with the

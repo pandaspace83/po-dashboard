@@ -20,7 +20,7 @@ from decimal import Decimal
 from typing import Any
 
 from po_dashboard.extraction.in_source import SourceText, ocr_view
-from po_dashboard.extraction.matching import PoLine, item_key, match_lines
+from po_dashboard.extraction.matching import PoLine, item_elsewhere, item_key, match_lines
 from po_dashboard.extraction.scoring import norm_id, number
 
 CHECK, NOTE = "check", "note"
@@ -214,7 +214,9 @@ def _against_po(answer: Mapping[str, Any], doc_type: str, po_lines: tuple[PoLine
     totals: dict[int, tuple[int, Decimal]] = {}  # PO line -> (its first document line, the quantity on all of them)
     for i, (line, m) in enumerate(zip(lines, matched, strict=True)):
         if m is None:
-            found.append(Flag("line_unassigned", CHECK, line=i))
+            # field line_no: its number and its item point at different PO lines (DEC-80), so it says why
+            disagrees = item_elsewhere(line, po_lines) is not None
+            found.append(Flag("line_unassigned", CHECK, line=i, field="line_no" if disagrees else None))
             continue
         po = by_no[m]
         price = number(line.get("unit_price"))

@@ -14,7 +14,7 @@ import pytest
 
 from po_dashboard.extraction import schema
 from po_dashboard.extraction.in_source import SourceText, ocr_view
-from po_dashboard.extraction.matching import PoLine, match_lines
+from po_dashboard.extraction.matching import PoLine, item_elsewhere, match_lines
 from po_dashboard.extraction.scoring import number
 from po_dashboard.extraction.validate import (
     BLOCKS_ACCEPT,
@@ -240,6 +240,20 @@ def test_lines_match_by_stated_number_then_by_one_equal_item() -> None:
     # instead; a dash is part of the item, so SEAL 22 is not SEAL-22 (never "close", DEC-09)
     twice = (*PO, PoLine(3, "BLT-M8x40", Decimal(5)))
     assert match_lines([line(None, "BLT-M8x40")], twice) == [None]  # two equal items: a person chooses
+
+
+def test_a_stated_number_whose_item_is_on_another_po_line_is_left_for_a_person() -> None:
+    # DEC-80, DEF-033: a document that prints no line numbers, numbered 1, 2 by the model. SEAL-22 is PO line 2, so
+    # "line 1" is not taken on trust; a vendor's own part number is on no PO line, so its stated number still stands
+    lines = [line(1, "SEAL-22"), line(2, "SEAL-22"), line(2, "VENDOR-OWN-77"), line(1, None)]
+    assert match_lines(lines, PO) == [None, 2, 2, 1]
+    assert [item_elsewhere(x, PO) for x in lines] == [2, None, None, None]
+    twice = (*PO, PoLine(3, "SEAL-22", Decimal(5)))  # the item on two PO lines: either stated number stands
+    assert match_lines([line(3, "SEAL-22"), line(2, "SEAL-22"), line(1, "SEAL-22")], twice) == [3, 2, None]
+    flags = run(ack(lines=[line(1, "SEAL-22", 50, "BOX", "1.10"), line(2, "BLT-M8x40")]))
+    assert Flag("line_unassigned", CHECK, line=0, field="line_no") in flags  # says why: the two disagree
+    assert Flag("line_unassigned", CHECK, line=1, field="line_no") in flags
+    assert Flag("line_unassigned", CHECK, line=0) in run(one_line(no=None, item="XYZ-9"))  # no field: matched nothing
 
 
 # ---- is a value in the text?

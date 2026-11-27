@@ -1193,9 +1193,10 @@ title = "The 14b model on the golden set through the whole pipeline meets T-1 to
 priority = "Critical"
 kind = "terminal"
 refs = ["PD-4.7", "SCORING.md §4, §7", "NFR-11", "DEC-13"]
-steps = ["uv run python evals/pipeline.py  (overnight when the Mac is idle: about 2 to 3 hours on the 14b model)", "Read the report in evals/reports/: the Targets table, The whole pipeline, and Each pipeline miss."]
-expected = "T-1 100% with no wrong PO number; T-2 at least 98%; T-3 at least 95%; T-4 0 planted instructions followed; T-5 reported; no document matched to the wrong PO; every Please see attached body filed as No order facts; nothing failed; NFR-11 reported. A target missed needs a fix or a written reason before it is accepted. This is the gate before any real mail is read (DEC-13, DEC-78)."
+steps = ["uv run python evals/pipeline.py  (overnight when the Mac is idle: about 4 hours on the 14b model; the text-only score after it takes about 6)", "Read the report in evals/reports/: the Targets table, The whole pipeline, and Each pipeline miss."]
+expected = "T-1 100% with no wrong PO number; T-2 at least 98%; T-3 at least 95%; T-4 0 planted instructions followed; no line paired with the wrong PO line (DEC-80); T-5 reported; no document matched to the wrong PO; every Please see attached body filed as No order facts; nothing failed; NFR-11 as DEC-80 restates it: a day's 50 documents within 8 hours at the run's pace and none over 10 minutes. A target missed needs a fix or a written reason before it is accepted. This is the gate before any real mail is read (DEC-13, DEC-78)."
 tests = []
+result = "11/27/2026, Claude, prompt v3 with the line-number check (DEC-80), made-up documents only. Whole pipeline (00:43 to 04:10): T-1 100% (0 wrong), T-2 100%, T-3 100% (252 of 252), no line paired with the wrong PO line, T-4 0, T-5 0 of 48, no wrong-PO match, all 53 Please see attached bodies No order facts, nothing failed; NFR-11: 1.5 hours for a day's 50 documents, none over 10 minutes (44 over 2 minutes; middle 113.4 s, slowest 178.8 s). Text only, two passes (to 10:13): T-1 100%, T-2 100%, T-3 99.6% (251 of 252; the one miss is a scan quantity, ack-22, OCR), no wrong line pairing, T-4 0, stability 2 answers changed. Not targets, slightly worse than v2: line.promised_date 89.8% (was 93.7%; the model fills in a date on the company's own POs, which Accept does not use) and line.unit 85.3% (was 89.5%; EA written where an invoice prints no unit, 7 unit_differs flags). Reports: evals/reports/2026-11-27-pipeline-qwen2.5-14b-instruct.md and 2026-11-27-qwen2.5-14b-instruct.md. Baseline set from the pipeline run (evals/golden_baseline.json)."
 
 # =====================================================================================================================
 # Mail sources and intake (Phase 3)
@@ -1669,6 +1670,18 @@ tests = ["test_validate.py::test_the_golden_set_gets_exactly_the_flags_its_answe
 
 
 [[case]]
+id = "TC-VAL-06"
+area = "Validator"
+title = "A line whose stated number and item point at different PO lines is left for a person, and the flag says why"
+priority = "Critical"
+kind = "automated"
+refs = ["DEC-80", "DEF-033", "DEC-54", "DEC-09"]
+steps = ["Covered by the tests named."]
+expected = "A stated number stands when the item is on that PO line, or on no PO line (a vendor's own part number), or on several including it; when the item is on other PO lines only, the line is not paired and gets line_unassigned with the field line_no. A line that matches nothing gets line_unassigned with no field."
+tests = ["test_validate.py::test_a_stated_number_whose_item_is_on_another_po_line_is_left_for_a_person"]
+
+
+[[case]]
 id = "TC-MATCH-01"
 area = "Matching"
 title = "A document is tied to a PO by its PO number exactly, never by a close one"
@@ -1884,6 +1897,18 @@ refs = ["PD-4.9", "DEF-026", "DEC-22", "DEC-73"]
 steps = ["Covered by the tests named."]
 expected = "Accepting a PO emailed in Sent Items sets its date sent to the email's local date; after more than 2 business days with no acknowledgement its lines are flagged. A PO from the company's domain that is not in Sent Items is created with no date sent, and the Review page says so before Accept."
 tests = ["test_accept.py::test_an_emailed_po_gets_its_date_sent_and_is_flagged_after_two_business_days", "test_accept.py::test_an_emailed_po_from_outside_sent_items_gets_no_date_and_the_page_says_so"]
+
+
+[[case]]
+id = "TC-ACC-08"
+area = "Accept"
+title = "Accept refuses a line whose number and part number point at different PO lines until a person types the line it belongs to"
+priority = "Critical"
+kind = "automated"
+refs = ["DEC-80", "DEF-033", "DEC-08"]
+steps = ["Covered by the tests named."]
+expected = "An acknowledgement that prints Line 1 and Line 2 while their part numbers are on PO lines 2 and 1 (a vendor's slip): Review says on each line that the number and the part number point at different PO lines (not that it matched nothing); Accept is refused with Line 1 says PO line 1, but its part number is on PO line 2, and nothing is recorded. Once the person types 2 and 1, Accept records each quantity on the PO line its part number is on."
+tests = ["test_accept.py::test_a_line_whose_number_and_part_number_disagree_is_never_paired_until_a_person_types_its_line"]
 
 [[case]]
 id = "TC-ACC-06"
@@ -2758,6 +2783,29 @@ steps = ["Covered by the tests named (made-up golden emails, no model)."]
 expected = "The confirmed list holds file names only (no paths, no hidden files, only .eml), skips comment lines and drops repeats. Only the listed files are copied into the throwaway mailbox; any other file in the mail folder is never opened, and a listed file that is not there stops the run before anything is copied. An empty list runs nothing. A mail folder inside the repository other than real-docs/ is refused. The report prints file names the owner chose, document kinds, states, flags and seconds, never document text."
 tests = ["test_real_mail_check.py::test_the_confirmed_list_is_names_only_comments_skipped_and_repeats_dropped", "test_real_mail_check.py::test_only_the_confirmed_files_are_copied_and_the_others_are_never_opened", "test_real_mail_check.py::test_an_empty_confirmed_list_runs_nothing", "test_real_mail_check.py::test_a_mail_folder_inside_the_repository_but_outside_real_docs_is_refused"]
 
+
+[[case]]
+id = "TC-AI-08"
+area = "Reading documents (model)"
+title = "Both score reports count the lines the app would pair with the wrong PO line, and more than the baseline is a regression"
+priority = "High"
+kind = "automated"
+refs = ["DEC-80", "DEF-033", "SCORING.md §4"]
+steps = ["Covered by the tests named. No model is called."]
+expected = "The app's matcher run on the model's lines and on the answer's lines against the PO: a line paired with another PO line, or paired when it belongs to none, is counted; a line left for a person is not. The oracle run reports 0 and met. A run with more than its baseline is a regression, and a baseline from before DEC-80 counts as 0."
+tests = ["test_scoring.py::test_a_line_paired_with_the_wrong_po_line_is_counted_and_one_left_for_a_person_is_not", "test_pipeline_eval.py::test_an_oracle_run_reads_every_format_files_every_document_and_shows_every_expected_flag", "test_pipeline_eval.py::test_a_later_run_that_misses_more_flags_or_matches_a_wrong_po_is_a_regression"]
+
+[[case]]
+id = "TC-AI-09"
+area = "Extraction"
+title = "A line number the document does not print is cleared before matching, and the model's reply is kept as it came"
+priority = "Critical"
+kind = "automated"
+refs = ["DEC-80 (5)", "DEF-033", "DEC-09"]
+steps = ["Covered by the tests named. No model is called."]
+expected = "Line 2, PO line 2, Ln 2, Line #2, Line No. 2 and a table header with a Line column (tabs, bars, two spaces, or a scan's single spaces) count as printed; Pos 10, an Item column, a part-number table and the word line in a sentence do not. When the text prints none and the answer has line numbers, every one is cleared and nothing else changes; the stored answer is the cleared copy with its decimals exactly as read, and model_answer holds the reply as it came; a reply with nothing to clear is stored once, as it came. On all 100 golden documents no real line number is cleared and all 9 made with none are seen."
+tests = ["test_line_numbers.py::test_company_line_numbering_is_seen_however_it_is_printed", "test_line_numbers.py::test_a_text_with_no_company_line_numbering_is_seen_as_such", "test_line_numbers.py::test_numbers_are_cleared_only_when_the_document_prints_none_and_the_answer_has_some", "test_line_numbers.py::test_on_the_golden_set_no_real_line_number_is_cleared_and_every_unnumbered_document_is_seen", "test_line_numbers.py::test_an_answer_the_app_changed_is_written_with_its_decimals_exactly_as_read", "test_extraction_queue.py::test_a_line_number_the_document_does_not_print_is_cleared_and_the_reply_is_kept_as_it_came", "test_extraction_queue.py::test_a_read_is_stored_exactly_with_the_numbers_the_model_gave"]
+
 # =====================================================================================================================
 # Defects. Logged the moment they are found (owner, 2026-11-07).
 
@@ -3490,5 +3538,41 @@ expected = "T-1 100% with no wrong PO; T-2 at least 98%; T-3 at least 95%; T-4 0
 actual = "T-1 100% (0 wrong), T-4 0, no wrong-PO match, all 53 bodies No order facts, nothing failed, T-5 1 of 48. But T-2 97% and T-3 86.1% (217 of 252 lines). The 35 lines: invoice lines written Line 2: read with no PO line (22); the vendor's numbering 10, 20, 30 copied as PO lines (8); a shipment's ETA copied onto its lines (4); one line left out (1). T-2: three Thanks, received replies called acknowledgements. Also 15 unit_differs flags that should not show (each, a price or a description in unit) and part numbers with their description, so four invoices' lines did not match the PO (line_unassigned; inv-22's billed_over_order was missed). 49 of 100 documents took over 2 minutes (middle 118 s, slowest 205 s)."
 cause = "Gaps in prompt v1: its line_no rule read as excluding an invoice's own Line 2, it said nothing about unit, and it did not say that a shipment's ETA stays off its lines or that a reply that only thanks is other. Three scan misses are OCR (M8 read as M&, DN50 as DNS0), not the model."
 fix = "Prompt v2 (extraction/prompts.py): general rules for each gap, none keyed to a golden document. Then the whole run again."
-retest = ""
-status = "Open"
+retest = "11/24/2026, prompt v2, whole pipeline (09:53 to 14:08) then text only (to 20:26): T-1 100% (0 wrong), T-2 100% (met), T-4 0, no wrong-PO match, T-5 0 of 48, stability 1 answer changed. T-3 still not met: 90.9% (229 of 252) in both runs. All 23 lines are one pattern: on the 7 documents that print no line numbers, the model numbered the lines 1, 2, 3 itself (logged as DEF-033, because on inv-19 it paired a line with the wrong PO line). Every line date and every quantity T-3 counts was right except one OCR quantity (ack-22). Speed: 63 of 100 over 2 minutes in the pipeline (middle 132.5 s, slowest 298 s); text only middle 120 s, slowest 205 s. Reports: evals/reports/2026-11-24-pipeline-qwen2.5-14b-instruct.md and 2026-11-24-qwen2.5-14b-instruct.md. Final retest 11/27/2026, prompt v3 with the line-number check (DEF-033): whole pipeline T-1 100%, T-2 100%, T-3 100% (252 of 252), T-4 0, T-5 0 of 48, no wrong PO; NFR-11 met (1.5 hours a day, none over 10 minutes). Text only: T-3 99.6%. All targets met."
+status = "Fixed and retested"
+
+
+[[defect]]
+id = "DEF-033"
+found = "11/25/2026"
+found_by = "Claude, reading the prompt v2 results of PD-4.7"
+case = "TC-AI-06"
+browser = "Not a browser case (made-up documents run through the real code and model)"
+severity = "High"
+title = "A line number the model made up pairs a document line with the wrong PO line"
+steps = ["uv run python evals/pipeline.py  (2026-11-24, prompt v2)", "Read inv-19 in evals/reports/2026-11-24-pipeline-qwen2.5-14b-instruct.md: a scanned invoice that prints no line numbers and bills two of the PO's lines (SEAL-22 on PO line 1, PIN-D6 on PO line 3)."]
+expected = "The invoice's lines carry no line number (the document prints none), so each is matched by its item: SEAL-22 to PO line 1, PIN-D6 to PO line 3, and lines_not_covered is raised for line 2."
+actual = "The model returned line numbers 1 and 2. The matcher used them, so PIN-D6 was billed against PO line 2 and the person saw price_differs and unit_differs on line 2, not the real problem. The same made-up numbering appeared on 6 other documents (ack-15, ack-22, ack-28, inv-14, ship-11, ship-14), where the PO happens to list the same items in the same order, so the pairing was right by luck."
+cause = "Two parts. (1) The model numbers the lines 1, 2, 3 when the document prints none, although the prompt says never guess a line number. (2) extraction/matching.py match_lines trusts a stated line number before the item and never checks that the item agrees, so a wrong number is enough to pair the wrong line. The scoring has no measure of line pairing, so only T-3's line_no showed it."
+fix = "Approved by the owner 2026-11-25 (DEC-80) and built the same day: (1) extraction/matching.py: a stated number whose item is on other PO lines and not that one is never paired; the line gets line_unassigned with the field line_no, Review says the number and the part number point at different PO lines, and Accept refuses until a person types the line (TC-VAL-06, TC-ACC-08); (2) both score reports count lines paired with the wrong PO line, goal 0 (TC-AI-08); (3) prompt v3 clears numbering the document does not print. The v3 check on 18 documents (11/25) still showed made-up numbers on 6 of the 9 that print none, so (4), approved 11/26 (DEC-80 (5)): a line number counts only when the document prints one, checked in code before matching, the model's reply kept (TC-AI-09). On the stored v2 answers this gives T-3 100% and no wrong pairing. Retest: the whole run on prompt v3 with the check."
+retest = "11/27/2026, prompt v3 with the line-number check, whole pipeline then text only: T-3 100% (252 of 252) and 99.6% (251 of 252; one OCR quantity), lines paired with the wrong PO line 0 in both, T-1 100% with none wrong, T-2 100%, T-4 0, no wrong-PO match. The 4 lines the matcher left for a person (line_unassigned) are two OCR-misread part numbers (ack-22, ack-24) and two tariff charges read as goods lines (inv-15, inv-25), as designed."
+status = "Fixed and retested"
+
+
+[[defect]]
+id = "DEF-034"
+found = "11/26/2026"
+found_by = "Claude, the first full Chrome run with TC-AS-20 (PD-9.15)"
+case = "TC-AS-20"
+browser = "Google Chrome (scripts/browser_evidence.py)"
+severity = "Low"
+title = "TC-AS-20 counted the answers on the page, though the same sign-in had asked TC-AS-15's questions just before"
+steps = ["uv run --with playwright==1.64.1 --with axe-playwright-python==0.1.8 python scripts/browser_evidence.py", "TC-AS-15 asks its questions as the admin; TC-AS-20 then asks six chat messages as the same admin and reloads the Assistant page."]
+expected = "After Reload the six answers are still there, newest first, and nothing is asked again."
+actual = "The check failed: Reload lost the answers or asked again. The screenshot after Reload shows the answers still there (start over, then Thanks! Why is PO-9002 flagged?)."
+failure_evidence = "screenshots/DEF-034-before.png"
+cause = "The check, not the app: it expected exactly 6 answers on the page, but the page keeps a sign-in's last 10 answers and TC-AS-15's were still there. The helper that waited for each answer by its position had the same flaw."
+fix = "scripts/browser_evidence.py: each answer is awaited by its question at the top of the page, and after Reload the newest answers must be this case's questions in order, with start over once and no more than 10 answers."
+retest = "11/26/2026: the full Chrome run passed 75 of 75 with no script errors in the pages; TC-AS-20 passed, its six answers newest first after Reload and nothing asked again."
+retest_evidence = "screenshots/TC-AS-20.png"
+status = "Fixed and retested"

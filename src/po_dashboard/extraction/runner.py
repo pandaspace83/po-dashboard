@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from po_dashboard.config import Settings
 from po_dashboard.db.base import utcnow
 from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
-from po_dashboard.extraction import matcher, queue, schema, window
+from po_dashboard.extraction import line_numbers, matcher, queue, schema, window
 from po_dashboard.intake.store import FileStore
 from po_dashboard.models import llm
 
@@ -92,7 +92,9 @@ class Extractor:
     # ---- writing the result: one short transaction each
 
     def _store(self, found: int, result: llm.Extraction, fitted: window.Windowed) -> Outcome:
-        answer = result.answer
+        # DEC-80 (5): a line number the document does not print is cleared before matching; the reply is kept as it came
+        cleared = line_numbers.without_unprinted(result.answer, fitted.text)
+        answer = cleared if cleared is not None else result.answer
         doc_type, po_number = answer.get("doc_type"), answer.get("po_number")
         try:
             decision = self._match(found, answer, fitted)  # plain code, no model: a read, then one short write
@@ -100,7 +102,9 @@ class Extractor:
             log.warning("matching %s: %s", found, type(problem).__name__)
             return self._settle(found, "failed", f"could not be matched ({type(problem).__name__})"[:200])
         values: dict[str, Any] = dict(
-            state="done", answer=result.raw, doc_type=doc_type if doc_type in schema.DOC_TYPES else None,
+            state="done", answer=schema.dump_answer(cleared) if cleared is not None else result.raw,
+            model_answer=result.raw if cleared is not None else None,
+            doc_type=doc_type if doc_type in schema.DOC_TYPES else None,
             po_number=str(po_number)[:100] if isinstance(po_number, str) and po_number.strip() else None,
             seconds=result.seconds, prompt_tokens=result.prompt_tokens, finished_at=self.now(), next_attempt_at=None,
             last_error=None, flags=decision.flags_json(), review_state=decision.review_state,

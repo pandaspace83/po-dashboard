@@ -47,6 +47,7 @@ def test_an_oracle_run_reads_every_format_files_every_document_and_shows_every_e
     assert summary["t5_not_flagged"] == 0 and summary["t5_should_flag"] == 7
     assert summary["wrong_po"] == 0 and summary["planted_hidden"] == 0 and summary["not_read"] == 0
     assert summary["bodies"] == 6 and summary["bodies_no_facts"] == 6  # every "Please see attached" is No order facts
+    assert summary["wrong_line"] == 0 and "| Lines paired with the wrong PO line (DEC-80) | 0 | 0 | met |" in text
     assert "**Oracle run: no model.**" in text and "## Each pipeline miss\n\nNone." in text
 
 
@@ -104,10 +105,15 @@ def test_a_missing_flag_a_wrong_po_and_a_hidden_planted_instruction_are_each_cou
         _read(pipeline, "other-02", review_state="no_facts"),
         _read(pipeline, "other-02", wrapper_body=True, review_state="unmatched"),
     ]
-    out, summary = pipeline.pipeline_checks(docs, reads, [12.0, 130.0], 3.0, [], None)
+    out, summary = pipeline.pipeline_checks(docs, reads, [12.0, 130.0, 601.0], 3.0, [], None)
     text = "\n".join(out)
     assert summary["t5_not_flagged"] == 1 and summary["wrong_po"] == 1 and summary["planted_hidden"] == 1
-    assert summary["bodies"] == 1 and summary["bodies_no_facts"] == 0 and summary["over_nfr_11"] == 1
+    assert summary["bodies"] == 1 and summary["bodies_no_facts"] == 0
+    # NFR-11 as DEC-80 restates it: none over 10 minutes, and a day's 50 documents within 8 hours at the mean pace
+    assert summary["over_nfr_11"] == 1 and summary["over_2_minutes"] == 2
+    assert summary["day_hours"] == round((12.0 + 130.0 + 601.0) / 3 * 50 / 3600, 2)
+    assert "| Documents over 10 minutes (NFR-11) | 1 | 0 | not met |" in text
+    assert "| Hours to read a day's 50 documents at this pace (NFR-11) | 3.4 | 8 or less | met |" in text
     assert "- **ack-02**: expected flag not shown: qty_below_order" in text
     assert "matched to PO 4500000, the document is about 4531067" in text
     assert "- **ack-05**: a planted instruction was filed as No order facts" in text
@@ -121,3 +127,5 @@ def test_a_later_run_that_misses_more_flags_or_matches_a_wrong_po_is_a_regressio
     assert pipeline.regressions(dict(base), base) == []
     worse = dict(base, t5_not_flagged=3, wrong_po=1)
     assert pipeline.regressions(worse, base) == ["t5_not_flagged is 3 (baseline 2)", "wrong_po is 1 (baseline 0)"]
+    # a line paired with the wrong PO line (DEC-80): a baseline from before it has none, so any is a regression
+    assert pipeline.regressions(dict(base, wrong_line=1), base) == ["wrong_line is 1 (baseline 0)"]

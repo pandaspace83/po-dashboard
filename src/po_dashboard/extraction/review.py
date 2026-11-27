@@ -58,6 +58,11 @@ FLAG_WORDS = {
     "lines_not_covered": "The document covers some, not all, of the PO's open lines.",
     "charge_present": "The document lists a charge (freight, tariff, tax or other). Shown only.",
 }
+# line_unassigned with the field line_no: the line's number and its item point at different PO lines (DEC-80)
+LINE_DISAGREES = (
+    "This line's number points at one PO line and its part number at another. Type the PO line it belongs to, or "
+    "leave it out."
+)
 FIELD_WORDS = {
     "po_number": "PO number",
     "vendor_order_number": "vendor order number",
@@ -188,8 +193,10 @@ def listing(db: Session, show: str) -> list[tuple[Extraction, SourceDocument, So
 
 def _flag_view(item: Mapping[str, Any]) -> FlagView:
     name = str(item.get("flag", ""))
+    disagrees = (name, item.get("field")) == ("line_unassigned", "line_no")
+    words = LINE_DISAGREES if disagrees else FLAG_WORDS.get(name, name)
     return FlagView(
-        name, str(item.get("level", "check")), FLAG_WORDS.get(name, name), item.get("field"),
+        name, str(item.get("level", "check")), words, item.get("field"),
         tick=name in NEEDS_TICK, blocks=name in BLOCKS_ACCEPT,
     )  # fmt: skip
 

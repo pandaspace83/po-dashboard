@@ -1,6 +1,7 @@
-"""Matching a document's lines to its PO's lines (ARCHITECTURE section 6.2, DEC-54). Exactly or not at all, never
-"close": a line matches the PO line with the company line number the document states; else the one PO line whose item
-is the same, ignoring case and spaces; else it is left for a person to assign.
+"""Matching a document's lines to its PO's lines (ARCHITECTURE section 6.2, DEC-54, DEC-80). Exactly or not at all,
+never "close": a line matches the PO line with the company line number the document states, unless its item is on
+other PO lines and not that one; else the one PO line whose item is the same, ignoring case and spaces; else it is left
+for a person to assign.
 
 The validator needs the line rule for its flags (PD-4.2). Finding the PO and the vendor comes with PD-4.3."""
 
@@ -39,16 +40,35 @@ def item_key(item: Any) -> str:
     return re.sub(r"\s+", "", str(item)).upper() if item is not None else ""
 
 
+def _stated(line: Mapping[str, Any], po_lines: Sequence[PoLine]) -> int | None:
+    """The company line number the document line states, when that number is on the PO."""
+    stated = line.get("line_no")
+    numbers = {po.line_no for po in po_lines}
+    return stated if isinstance(stated, int) and not isinstance(stated, bool) and stated in numbers else None
+
+
+def _item_lines(line: Mapping[str, Any], po_lines: Sequence[PoLine]) -> list[int]:
+    """The PO lines whose item is the document line's item."""
+    key = item_key(line.get("item"))
+    return [po.line_no for po in po_lines if key and item_key(po.item) == key]
+
+
+def item_elsewhere(line: Mapping[str, Any], po_lines: Sequence[PoLine]) -> int | None:
+    """When the document line's number and its item point at different PO lines (DEF-033), the PO line its item is
+    on (the first, if more than one); else None. A vendor's own part number is on no PO line, so it never disagrees."""
+    stated, same = _stated(line, po_lines), _item_lines(line, po_lines)
+    return same[0] if stated is not None and same and stated not in same else None
+
+
 def match_lines(doc_lines: Sequence[Mapping[str, Any]], po_lines: Sequence[PoLine]) -> list[int | None]:
-    """For each document line, the PO line number it matches, or None (`line_unassigned`)."""
-    numbers = {line.line_no for line in po_lines}
+    """For each document line, the PO line number it matches, or None (`line_unassigned`). A stated number wins unless
+    the line's item is on other PO lines and not that one: then a person decides (DEC-80), because a number the model
+    made up, or a vendor's slip, must not pair a line with the wrong PO line by itself."""
     found: list[int | None] = []
     for line in doc_lines:
-        stated = line.get("line_no")
-        if isinstance(stated, int) and not isinstance(stated, bool) and stated in numbers:
-            found.append(stated)
-            continue
-        key = item_key(line.get("item"))
-        same = [po.line_no for po in po_lines if key and item_key(po.item) == key]
-        found.append(same[0] if len(same) == 1 else None)
+        stated, same = _stated(line, po_lines), _item_lines(line, po_lines)
+        if stated is not None:
+            found.append(None if same and stated not in same else stated)
+        else:
+            found.append(same[0] if len(same) == 1 else None)
     return found

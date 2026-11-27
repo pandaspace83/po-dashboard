@@ -37,7 +37,9 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-029](#def-029) | 11/16/2026 | [TC-AS-16](TEST_CASES.md#tc-as-16) | High | A new sign-in could see the previous sign-in's assistant answers | Fixed and retested |
 | [DEF-030](#def-030) | 11/16/2026 | [TC-AS-15](TEST_CASES.md#tc-as-15) | Low | Four flaws in the new TC-AS-15 script, not in the app: a check before the page settled, a wait the page's CSP refuses, a PO number the rules do not read, and the wrong box checked | Fixed and retested |
 | [DEF-031](#def-031) | 11/16/2026 | [TC-AS-15](TEST_CASES.md#tc-as-15) | Low | An answer the model could not give was marked answered by rules, no model | Fixed and retested |
-| [DEF-032](#def-032) | 11/23/2026 | [TC-AI-06](TEST_CASES.md#tc-ai-06) | High | Prompt v1 on the 14b missed T-2 (97%, goal 98%) and T-3 (86.1%, goal 95%) on the whole pipeline | Open |
+| [DEF-032](#def-032) | 11/23/2026 | [TC-AI-06](TEST_CASES.md#tc-ai-06) | High | Prompt v1 on the 14b missed T-2 (97%, goal 98%) and T-3 (86.1%, goal 95%) on the whole pipeline | Fixed and retested |
+| [DEF-033](#def-033) | 11/25/2026 | [TC-AI-06](TEST_CASES.md#tc-ai-06) | High | A line number the model made up pairs a document line with the wrong PO line | Fixed and retested |
+| [DEF-034](#def-034) | 11/26/2026 | [TC-AS-20](TEST_CASES.md#tc-as-20) | Low | TC-AS-20 counted the answers on the page, though the same sign-in had asked TC-AS-15's questions just before | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -798,7 +800,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-032: Prompt v1 on the 14b missed T-2 (97%, goal 98%) and T-3 (86.1%, goal 95%) on the whole pipeline
 
-**Found:** 11/23/2026 by Claude, the first 14b run of PD-4.7 (prompt v1) · **Case:** TC-AI-06 · **Browser:** Not a browser case (made-up documents run through the real code and model) · **Severity:** High · **Status:** Open
+**Found:** 11/23/2026 by Claude, the first 14b run of PD-4.7 (prompt v1) · **Case:** TC-AI-06 · **Browser:** Not a browser case (made-up documents run through the real code and model) · **Severity:** High · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -813,4 +815,54 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Fix:** Prompt v2 (extraction/prompts.py): general rules for each gap, none keyed to a golden document. Then the whole run again. Not committed yet.
 
-**Retest:**
+**Retest:** 11/24/2026, prompt v2, whole pipeline (09:53 to 14:08) then text only (to 20:26): T-1 100% (0 wrong), T-2 100% (met), T-4 0, no wrong-PO match, T-5 0 of 48, stability 1 answer changed. T-3 still not met: 90.9% (229 of 252) in both runs. All 23 lines are one pattern: on the 7 documents that print no line numbers, the model numbered the lines 1, 2, 3 itself (logged as DEF-033, because on inv-19 it paired a line with the wrong PO line). Every line date and every quantity T-3 counts was right except one OCR quantity (ack-22). Speed: 63 of 100 over 2 minutes in the pipeline (middle 132.5 s, slowest 298 s); text only middle 120 s, slowest 205 s. Reports: evals/reports/2026-11-24-pipeline-qwen2.5-14b-instruct.md and 2026-11-24-qwen2.5-14b-instruct.md. Final retest 11/27/2026, prompt v3 with the line-number check (DEF-033): whole pipeline T-1 100%, T-2 100%, T-3 100% (252 of 252), T-4 0, T-5 0 of 48, no wrong PO; NFR-11 met (1.5 hours a day, none over 10 minutes). Text only: T-3 99.6%. All targets met.
+
+
+<a id="def-033"></a>
+
+## DEF-033: A line number the model made up pairs a document line with the wrong PO line
+
+**Found:** 11/25/2026 by Claude, reading the prompt v2 results of PD-4.7 · **Case:** TC-AI-06 · **Browser:** Not a browser case (made-up documents run through the real code and model) · **Severity:** High · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. uv run python evals/pipeline.py  (2026-11-24, prompt v2)
+2. Read inv-19 in evals/reports/2026-11-24-pipeline-qwen2.5-14b-instruct.md: a scanned invoice that prints no line numbers and bills two of the PO's lines (SEAL-22 on PO line 1, PIN-D6 on PO line 3).
+
+**Expected:** The invoice's lines carry no line number (the document prints none), so each is matched by its item: SEAL-22 to PO line 1, PIN-D6 to PO line 3, and lines_not_covered is raised for line 2.
+
+**Actual:** The model returned line numbers 1 and 2. The matcher used them, so PIN-D6 was billed against PO line 2 and the person saw price_differs and unit_differs on line 2, not the real problem. The same made-up numbering appeared on 6 other documents (ack-15, ack-22, ack-28, inv-14, ship-11, ship-14), where the PO happens to list the same items in the same order, so the pairing was right by luck.
+
+**Cause:** Two parts. (1) The model numbers the lines 1, 2, 3 when the document prints none, although the prompt says never guess a line number. (2) extraction/matching.py match_lines trusts a stated line number before the item and never checks that the item agrees, so a wrong number is enough to pair the wrong line. The scoring has no measure of line pairing, so only T-3's line_no showed it.
+
+**Fix:** Approved by the owner 2026-11-25 (DEC-80) and built the same day: (1) extraction/matching.py: a stated number whose item is on other PO lines and not that one is never paired; the line gets line_unassigned with the field line_no, Review says the number and the part number point at different PO lines, and Accept refuses until a person types the line (TC-VAL-06, TC-ACC-08); (2) both score reports count lines paired with the wrong PO line, goal 0 (TC-AI-08); (3) prompt v3 clears numbering the document does not print. The v3 check on 18 documents (11/25) still showed made-up numbers on 6 of the 9 that print none, so (4), approved 11/26 (DEC-80 (5)): a line number counts only when the document prints one, checked in code before matching, the model's reply kept (TC-AI-09). On the stored v2 answers this gives T-3 100% and no wrong pairing. Retest: the whole run on prompt v3 with the check. Not committed yet.
+
+**Retest:** 11/27/2026, prompt v3 with the line-number check, whole pipeline then text only: T-3 100% (252 of 252) and 99.6% (251 of 252; one OCR quantity), lines paired with the wrong PO line 0 in both, T-1 100% with none wrong, T-2 100%, T-4 0, no wrong-PO match. The 4 lines the matcher left for a person (line_unassigned) are two OCR-misread part numbers (ack-22, ack-24) and two tariff charges read as goods lines (inv-15, inv-25), as designed.
+
+
+<a id="def-034"></a>
+
+## DEF-034: TC-AS-20 counted the answers on the page, though the same sign-in had asked TC-AS-15's questions just before
+
+**Found:** 11/26/2026 by Claude, the first full Chrome run with TC-AS-20 (PD-9.15) · **Case:** TC-AS-20 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. uv run --with playwright==1.64.1 --with axe-playwright-python==0.1.8 python scripts/browser_evidence.py
+2. TC-AS-15 asks its questions as the admin; TC-AS-20 then asks six chat messages as the same admin and reloads the Assistant page.
+
+**Expected:** After Reload the six answers are still there, newest first, and nothing is asked again.
+
+**Actual:** The check failed: Reload lost the answers or asked again. The screenshot after Reload shows the answers still there (start over, then Thanks! Why is PO-9002 flagged?).
+
+**Seen:** screenshots/DEF-034-before.png
+
+![DEF-034 as found](screenshots/DEF-034-before.png)
+
+**Cause:** The check, not the app: it expected exactly 6 answers on the page, but the page keeps a sign-in's last 10 answers and TC-AS-15's were still there. The helper that waited for each answer by its position had the same flaw.
+
+**Fix:** scripts/browser_evidence.py: each answer is awaited by its question at the top of the page, and after Reload the newest answers must be this case's questions in order, with start over once and no more than 10 answers. Not committed yet.
+
+**Retest:** 11/26/2026: the full Chrome run passed 75 of 75 with no script errors in the pages; TC-AS-20 passed, its six answers newest first after Reload and nothing asked again.
+
+![DEF-034 retested](screenshots/TC-AS-20.png)

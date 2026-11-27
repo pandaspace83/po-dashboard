@@ -5,9 +5,12 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
+
+from po_dashboard.extraction.matching import PoLine, match_lines
 
 # Result of one field: CORRECT, WRONG (a different value), MISSING (null where there is a value) or INVENTED (a value
 # where the answer is null). Invented is counted on its own: it is worse than missing, because it looks real.
@@ -174,6 +177,24 @@ def pair_lines(got: list[dict[str, Any]], want: list[dict[str, Any]]) -> list[tu
     pairs.extend((wi, None) for wi in unmatched)
     pairs.extend((None, gi) for gi in free)
     return [p for p in pairs if p[0] is not None] + [p for p in pairs if p[0] is None]
+
+
+def wrong_pairings(
+    got: Mapping[str, Any], want: Mapping[str, Any], po_lines: Sequence[PoLine]
+) -> list[tuple[int, int, int | None]]:
+    """Lines the app's matcher pairs with a PO line other than the one the answer file's line belongs to (DEC-80):
+    (answer line index, the PO line it was paired with, the PO line it belongs to or None). A line left for a person
+    is not wrong: nothing is recorded until they choose."""
+    got_lines = [line for line in got.get("lines") or [] if isinstance(line, dict)]
+    want_lines = [line for line in want.get("lines") or [] if isinstance(line, dict)]
+    paired, belongs = match_lines(got_lines, po_lines), match_lines(want_lines, po_lines)
+    out: list[tuple[int, int, int | None]] = []
+    for wi, gi in pair_lines(got_lines, want_lines):
+        if wi is not None and gi is not None:
+            made = paired[gi]
+            if made is not None and made != belongs[wi]:
+                out.append((wi, made, belongs[wi]))
+    return out
 
 
 def score_charges(got: list[dict[str, Any]], want: list[dict[str, Any]]) -> list[FieldResult]:

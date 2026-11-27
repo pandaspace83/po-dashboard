@@ -301,9 +301,27 @@ def test_a_read_is_stored_exactly_with_the_numbers_the_model_gave(env, db: Sessi
         700,
     )
     assert "1234.5000" in (row.answer or "")  # the reply as it came: no float in between
+    assert row.answer == raw and row.model_answer is None  # nothing to clear (DEC-80 (5)): kept once, as it came
     assert row.attempts == 1 and row.last_error is None and row.finished_at == T0
     assert row.review_state == "unmatched" and row.po_id is None  # PO 4521 is not in this database (PD-4.3)
     assert stub.calls[0][1] == row.model
+
+
+def test_a_line_number_the_document_does_not_print_is_cleared_and_the_reply_is_kept_as_it_came(
+    env, db: Session, store: FileStore
+) -> None:  # noqa: ANN001, F811
+    # DEC-80 (5): the text, "Acknowledging PO 4521, item 0", prints no line numbers, so the model's 1 and 2 go
+    queued(db, store, 1)
+    raw = ('{"doc_type": "order_acknowledgement", "po_number": "4521", "lines": [{"line_no": 1, "item": "A-1", '
+           '"qty": 10, "unit_price": 14.90}, {"line_no": 2, "item": "B-2", "qty": 5, '
+           '"unit_price": 1.10}]}')
+    stub = Stub(llm.Extraction(answer=schema.parse_answer(raw), seconds=2.0, raw=raw))
+    assert extractor(env, store, stub).run_once().kind == "done"
+    (row,) = rows(db)
+    assert row.model_answer == raw  # what the model said is kept
+    stored = schema.parse_answer(row.answer or "")
+    assert [x["line_no"] for x in stored["lines"]] == [None, None] and "14.90" in (row.answer or "")
+    assert [x["item"] for x in stored["lines"]] == ["A-1", "B-2"]
 
 
 def test_the_text_the_model_reads_is_the_stored_text_of_the_document(env, db: Session, store: FileStore) -> None:  # noqa: ANN001, F811

@@ -1854,29 +1854,39 @@ def assistant_chat(r: Run) -> None:
     r.new_po(r.a, "PO-9002", "Acme", "Spring", "8", "EA", "1.5", sent=TODAY - timedelta(days=10))
     r.go(r.a, "/assistant")
     r.settle(r.a, 400)
+    # the same sign-in asked TC-AS-15's questions just before, and the page keeps the last 10 answers (DEF-034): so an
+    # answer is awaited by its question at the top, never by how many answers the page shows
+    asked: list[str] = []
+    headings = "#answers article.answer h2.question"
 
-    def ask(question: str, answers: int) -> str:
+    def ask(question: str) -> str:
         r.a.fill("#question", question)
         r.a.click("#ask button[type=submit]")
-        r.a.locator("#answers article.answer").nth(answers - 1).wait_for()
+        r.a.wait_for_function(
+            "([sel, q]) => (document.querySelector(sel)?.innerText || '').trim() === q", arg=[headings, question]
+        )
         r.settle(r.a, 300)
+        asked.append(question)
         return r.a.locator("#answers article.answer").first.inner_text()
 
-    hello = ask("Hello!", 1)
+    hello = ask("Hello!")
     check("How can I help with your purchase orders today?" in hello, "Hello did not get the greeting")
     check("answered by rules, no model" in hello, "Hello asked the model")
-    check("Hello again!" in ask("hi", 2), "a second Hello did not get Hello again")
-    check("You're welcome!" in ask("Thanks \U0001f44d", 3), "Thanks with an emoji did not get the reply")
-    check("Sorry that wasn't helpful." in ask("that's wrong", 4), "That's wrong did not get the reply")
-    beside = ask("Thanks! Why is PO-9002 flagged?", 5)
+    check("Hello again!" in ask("hi"), "a second Hello did not get Hello again")
+    check("You're welcome!" in ask("Thanks \U0001f44d"), "Thanks with an emoji did not get the reply")
+    check("Sorry that wasn't helpful." in ask("that's wrong"), "That's wrong did not get the reply")
+    beside = ask("Thanks! Why is PO-9002 flagged?")
     check("no acknowledgement" in beside and "welcome" not in beside, "chat beside a real question was not dropped")
-    check("Let's start again." in ask("start over", 6), "Start over did not get its reply")
+    check("Let's start again." in ask("start over"), "Start over did not get its reply")
     problems = _axe_problems(r.a)
     check(not problems, "accessibility violations with chat replies shown: " + "; ".join(problems))
     r.shot(r.a, full=True)
     r.a.reload()
     r.settle(r.a, 500)
-    check(r.a.locator("#answers article.answer").count() == 6, "Reload lost the answers or asked again")
+    after = [t.strip() for t in r.a.locator(headings).all_inner_texts()]
+    newest = list(reversed(asked))
+    check(after[: len(newest)] == newest and after.count("start over") == 1 and len(after) <= 10,
+          f"Reload lost the answers or asked again: {after[: len(newest) + 1]}")  # fmt: skip
 
 
 @case("TC-WEB-06")

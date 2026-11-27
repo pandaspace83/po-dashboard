@@ -30,7 +30,7 @@ from po_dashboard.db.ledger import (
 from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
 from po_dashboard.db.models import AuditLog
 from po_dashboard.extraction import queue
-from po_dashboard.extraction.review import NO_DATE_SENT, shown
+from po_dashboard.extraction.review import LINE_DISAGREES, NO_DATE_SENT, shown
 from po_dashboard.intake.reading import read_pending
 from po_dashboard.intake.store import FileStore
 from po_dashboard.ledger.reports import open_items
@@ -182,6 +182,30 @@ def test_a_line_matching_nothing_blocks_accept_until_it_is_assigned_or_left_out(
     assert assigned.status_code == 303
     db.expire_all()
     assert len(db.scalars(select(AckLine)).all()) == 2
+
+
+def test_a_line_whose_number_and_part_number_disagree_is_never_paired_until_a_person_types_its_line(
+    env, db, store, world, client: TestClient
+) -> None:  # noqa: ANN001
+    # DEC-80, DEF-033: the vendor printed Line 1 and Line 2, but SEAL-22 is PO line 2 and BLT-M8x40 PO line 1 (a slip;
+    # a number the document does not print at all is cleared before matching, DEC-80 (5), so it never gets here)
+    reply = ack_reply(lines=[line(1, "SEAL-22", 50, "1.10"), line(2, "BLT-M8x40", 100, "14.90")])
+    body = "Our order SO-1 for PO 4569586.\nLine 1  SEAL-22  50 EA\nLine 2  BLT-M8x40  100 EA"
+    (row,) = read(env, db, store, reply, body=body)
+    page = client.get(f"/review/message/{db.scalars(select(SourceMessage)).one().id}").text
+    # Review says why the two lines are unassigned, not that they matched nothing
+    assert LINE_DISAGREES.split("'s ", 1)[1] in page and "This line matched no line on the PO" not in page
+    blocked = accept(client, row)
+    assert blocked.status_code == 400
+    assert "Line 1 says PO line 1, but its part number is on PO line 2" in blocked.text
+    assert db.scalars(select(Acknowledgement)).first() is None
+    fixed = accept(client, row, line_0_line_no="2", line_1_line_no="1")  # the person types where each belongs
+    assert fixed.status_code == 303
+    db.expire_all()
+    numbers = {pl.id: pl.line_no for pl in db.scalars(select(POLine))}
+    items = {pl.id: pl.item for pl in db.scalars(select(POLine))}
+    confirmed = {items[a.po_line_id]: (numbers[a.po_line_id], a.confirmed_qty) for a in db.scalars(select(AckLine))}
+    assert confirmed["SEAL-22"] == (2, Decimal(50)) and confirmed["BLT-M8x40"] == (1, Decimal(100))
 
 
 def test_a_line_can_be_left_out(env, db, store, world, client: TestClient) -> None:  # noqa: ANN001

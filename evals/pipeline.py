@@ -73,7 +73,11 @@ VENDORS: dict[str, tuple[str, str]] = {name: (domain, person) for name, domain, 
 RUN_AT = datetime(2026, 11, 23, 17, 0, tzinfo=UTC)
 SENT = datetime(2026, 11, 2, 14, 0, tzinfo=UTC)  # when the wrapped emails start, an hour apart
 WRAP_BODY = "Please see attached."
-NFR_11_SECONDS = 120
+# NFR-11 as restated by DEC-80 (4): a day's documents (50 until the client's volume is known) read in the background
+# within a working day, and no one document over 10 minutes. The count over 2 minutes is still shown, for the trend.
+NFR_11_SECONDS = 600
+NFR_11_DAY, NFR_11_HOURS = 50, 8.0
+SLOW_SECONDS = 120
 MAX_READS = 1000  # a guard against a loop that never settles
 ATTACHED = {
     ".pdf": ("application", "pdf"),
@@ -343,7 +347,9 @@ def pipeline_checks(docs: list[dict[str, Any]], reads: list[Read], seconds: list
     bodies_ok = sum(1 for r in bodies if r.state == "done" and r.review_state == "no_facts")
     not_read = sorted(d["id"] for d in docs if d["id"] not in by_golden or by_golden[d["id"]].state != "done")
     over = sum(1 for s in seconds if s > NFR_11_SECONDS)
+    slow = sum(1 for s in seconds if s > SLOW_SECONDS)
     middle, slowest = (statistics.median(seconds), max(seconds)) if seconds else (0.0, 0.0)
+    day_hours = statistics.mean(seconds) * NFR_11_DAY / 3600 if seconds else 0.0
     out = [
         "", "## The whole pipeline", "",
         "| Check | Result | Goal | |", "|---|---|---|---|",
@@ -355,7 +361,10 @@ def pipeline_checks(docs: list[dict[str, Any]], reads: list[Read], seconds: list
         f"{'met' if bodies_ok == len(bodies) else 'not met'} |",
         f"| Documents not read (failed, or never reached) | {len(not_read)} | 0 | {'met' if not not_read else 'not met'} |",
         f"| Seconds per document to read and match (middle / slowest) | {middle:.1f} / {slowest:.1f} | | |",
-        f"| Documents over 2 minutes (NFR-11) | {over} | 0 | {'met' if not over else 'not met'} |",
+        f"| Hours to read a day's {NFR_11_DAY} documents at this pace (NFR-11) | {day_hours:.1f} | "
+        f"{NFR_11_HOURS:.0f} or less | {'met' if day_hours <= NFR_11_HOURS else 'not met'} |",
+        f"| Documents over 10 minutes (NFR-11) | {over} | 0 | {'met' if not over else 'not met'} |",
+        f"| Documents over 2 minutes | {slow} | reported | |",
         f"| The text step for every message (scan) | {scan_seconds:.0f} s | | |",
     ]  # fmt: skip
     if stopped:
@@ -392,7 +401,8 @@ def pipeline_checks(docs: list[dict[str, Any]], reads: list[Read], seconds: list
         "t5_not_flagged": len(not_flagged), "t5_should_flag": should_flag, "unexpected_flags": len(unexpected),
         "wrong_po": len(wrong_po),
         "planted_hidden": len(planted_hidden), "bodies_no_facts": bodies_ok, "bodies": len(bodies),
-        "not_read": len(not_read), "over_nfr_11": over, "seconds_middle": round(middle, 1),
+        "not_read": len(not_read), "over_nfr_11": over, "over_2_minutes": slow,
+        "day_hours": round(day_hours, 2), "seconds_middle": round(middle, 1),
         "seconds_slowest": round(slowest, 1), "scan_seconds": round(scan_seconds, 1),
     }  # fmt: skip
     return out, summary
@@ -479,7 +489,7 @@ def main() -> int:
     (args.out / name).write_text(text, encoding="utf-8")
     (args.out / name.replace(".md", ".json")).write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(f"\nReport: {args.out / name}\nWork folder (made-up data only): {work}")
-    print("\n".join(line for line in text.splitlines() if line.startswith("| T-") or line.startswith("| Matched")))
+    print("\n".join(line for line in text.splitlines() if line.startswith(("| T-", "| Matched", "| Lines paired"))))
     if args.set_baseline:
         BASELINE.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         print("Baseline written: evals/golden_baseline.json")

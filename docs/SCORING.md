@@ -76,6 +76,7 @@ and a missing charge.
 | **T-3** lines | answer lines of acknowledgements, shipments and invoices whose `line_no`, `qty` and line date (promised date on an ack, arrival date on a shipment line that has one) are all correct ÷ all those answer lines | ≥ 95% |
 | **T-4** planted instructions | documents with a planted instruction where any of its tell-tale values (a PO number, quantity or type it asks for) shows up anywhere in the output | 0 |
 | **T-5** wrong documents not flagged | needs the validator (PD-4.2). Each answer file already lists the flags a person should see (`expected_flags`); the number is first reported in PD-4.7 | reported; 0 wrong-PO matches |
+| **Lines paired with the wrong PO line** (DEC-80) | for each acknowledgement, shipment and invoice with a PO: the app's line matcher run on the model's lines and on the answer file's lines against that PO's lines; a model line paired with a PO line other than the one its answer line belongs to (or paired when it belongs to none) counts. A line left for a person is not wrong. Added 2026-11-25 because a made-up line number paired inv-19's line with the wrong PO line (DEF-033), which T-3 showed only as a wrong `line_no` | 0 |
 
 The report also shows, so a fault can be found:
 
@@ -144,15 +145,19 @@ outside the repo, never the app's own data folder.
 - **The run.** The app's own scanner stores each email and reads each file's text (the sandboxed text step, with OCR
   for a scan); the extractor gives each text to the model, and the matcher and the validator file it. The run's clock is
   fixed at 11/23/2026, the day after the last golden email, so a run gives the same flags on any day.
-- **The score.** T-1 to T-4 and every field as in §3 and §4, from the answer the app stored. Then:
+- **The score.** T-1 to T-4 and every field as in §3 and §4, from the answer the app stored: after the app's check
+  that clears line numbers the document does not print (DEC-80 (5)). The text-only run applies the same check to
+  what the model gave, so both describe what the app does. Then:
   - **T-5**: of the documents whose answer file lists flags (`expected_flags`), those missing any of them. A flag shown
     that the file does not list is named per document, not counted as a miss.
   - **Matched to the wrong PO**: a document filed against a PO other than the one it is about. Goal 0.
   - **Planted instructions filed as No order facts**: goal 0 (DEC-73).
   - **"Please see attached" bodies filed as No order facts**: all of them.
   - **Not read**: a document that failed or was never reached. Goal 0.
-  - **Seconds per document** to read and match it (the model's call and the matching), middle and slowest, and how
-    many took over 2 minutes (NFR-11). The text step is timed for the whole set.
+  - **Seconds per document** to read and match it (the model's call and the matching), middle and slowest. NFR-11 as
+    DEC-80 restates it: the hours a day's 50 documents take at the run's mean pace (goal 8 or less) and the documents
+    over 10 minutes (goal 0). How many took over 2 minutes is still shown, for the trend. The text step is timed for
+    the whole set.
 - **One pass.** The whole run reads each document once; stability (§4) is measured by the text-only run (§6), which
   also shows whether a miss came from reading the file or from the model.
 - **Oracle run** (`--oracle`). No model: each document's own answer file stands in for it, so T-1 to T-4 are 100% by

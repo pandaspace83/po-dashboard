@@ -156,7 +156,7 @@ appear in the open-items report.
 | NFR-13 | Sign-in: argon2id password hashes, roles (admin, buyer), session idle timeout, lockout after repeated failures, CSRF protection, and a second factor (TOTP, paused until Sign in with Microsoft is settled, DEC-34). An unauthenticated request reaches nothing but the sign-in page, its stylesheet and an up-or-down health check (DEC-20, DEC-26). | Must |
 | NFR-14 | People reach the app from a browser on their own laptops, on the office network. A laptop installs nothing, and trusts the app's certificate once (DEC-28). | Must |
 | NFR-10 | The extraction model is a setting, and every model call goes through one gateway module (DEC-05). | Must |
-| NFR-11 | One document is processed in 2 minutes or less on the target machine. | Should |
+| NFR-11 | Documents are read in the background, one at a time. A day's vendor documents (50 until the client's volume is known, OPEN-34) are read within a working day (8 hours) at the measured pace on the target machine, and no one document takes over 10 minutes. Restated by DEC-80 from "one document in 2 minutes or less", for the client's answer that a little lag in the background is fine but faster must cost nothing and not slow their computer (OPEN-38). | Should |
 | NFR-12 | The UI works with a keyboard and has no accessibility violations on its main screens (automated check). | Should |
 
 ## 5. Targets

@@ -266,7 +266,13 @@ Nothing is guessed (DEC-09). Matching either finds one answer or leaves the choi
   differs, and Accept changes nothing: a person edits the PO by hand (owner, 2026-11-12).
 - **Lines.** A line matches the PO line with the company line number the document states; else the one PO line whose
   item is the same (ignoring case and spaces); else it is left unassigned (`line_unassigned`) for the person to assign
-  from a list of the PO's lines, or to leave out.
+  from a list of the PO's lines, or to leave out. **A stated number and an item that disagree are never paired
+  (DEC-80):** when the line's item is on other PO lines and not the stated one, it is left unassigned with the field
+  `line_no`, and Review says the number and the part number point at different PO lines. A vendor's own part number,
+  on no PO line, leaves the stated number standing. Accept applies the same rule to what is in the form. **A line
+  number counts only when the document prints one (DEC-80 (5)):** before matching, every line number of a document
+  whose text shows no company line numbering is cleared (`extraction/line_numbers.py`); the model's reply is kept as
+  it came in `extraction.model_answer`.
 - **No order facts.** A document read as `other`, or with no PO number, no lines, no tracking number and no invoice
   number, is filed under **No order facts**: kept, searchable, and one click from Review, but never in the queue (owner,
   2026-11-12). The "please see attached" body of a message whose attachment carries the facts lands here. So does any
