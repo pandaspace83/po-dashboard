@@ -84,3 +84,31 @@ def test_zero_and_the_largest_are_allowed(boss: TestClient, env) -> None:  # noq
 def test_a_post_without_the_csrf_token_is_refused(boss: TestClient, env) -> None:  # noqa: ANN001
     assert boss.post("/admin/settings", data=form(overdue_grace_days="9"), headers=ORIGIN).status_code == 403
     assert loaded(env) == thresholds.DEFAULTS
+
+
+# ---- who may forward vendor mail (DEC-82)
+
+
+def test_company_domains_are_saved_lower_case_audited_and_shown_again(boss: TestClient, env) -> None:  # noqa: ANN001
+    sent = post(boss, "/admin/settings/domains", {"domains": " racecorp.example; example.org,racecorp.example "})
+    assert sent.status_code == 303 and sent.headers["location"] == "/admin/settings?domains=1"
+    with Session(env[1]) as db:
+        assert db.execute(text("select value from setting where key = 'company_domains'")).scalar_one() == (
+            "example.org, racecorp.example"
+        )
+    assert [(r.object, r.after) for r in audited(env)] == [("company_domains", '"example.org, racecorp.example"')]
+    page = boss.get("/admin/settings?domains=1")
+    assert 'value="example.org, racecorp.example"' in page.text and "Saved." in page.text
+    body = page.text.split("<body", 1)[1]  # in the page itself, not in its title
+    assert "Company email domains" in body and "Save domains" in body
+
+
+def test_a_public_mailbox_domain_or_a_bad_domain_is_refused_and_nothing_is_saved(boss: TestClient, env) -> None:  # noqa: ANN001
+    for bad in ("gmail.com", "not a domain", "racecorp.example, outlook.com"):
+        refused = post(boss, "/admin/settings/domains", {"domains": bad})
+        assert refused.status_code == 400 and "is not a company domain" in refused.text, bad
+    assert audited(env) == []
+
+
+def test_a_buyer_cannot_change_who_may_forward(env, client: TestClient) -> None:  # noqa: ANN001
+    assert post(client, "/admin/settings/domains", {"domains": "example.org"}).status_code == 403

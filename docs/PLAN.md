@@ -464,6 +464,27 @@ PD-8.4 rules review. Synthetic data only until the owner shows a real export (OP
 **Demo:** upload a synthetic QuickBooks export; the order list shows matched, partial, over-invoiced, not found and needs
 review, each linked to its evidence; a person settles an ambiguous match and the audit trail shows it.
 
+## Demo and real-mail UAT (owner, 2026-11-30, DEC-81)
+
+Goal: a client demo on this Mac by mid-week (Wed 2026-12-02), on the client's real documents, as close to real use as
+possible. Throwaway demo data folder from `scripts/real_mail_check.py`, with the test Gmail inbox connected (read-only).
+
+- [x] (1) PD-4.7 closed: prompt v3 met every target (committed 19a13a7); the six real emails were read (11/27).
+- [x] (2) Vendors Nexus Electronics and ATP Turbo and POs 8097, 8099, 8100 entered from the PO PDFs (stand-ins, units set
+  to EA); documents re-matched: four documents match PO 8097. Backup: scratchpad `po-dashboard-before-load.db`.
+- [ ] (3) The client's reply (owner is asking for): the QuickBooks open-PO CSV with 8097/8099/8100, vendor names and
+  email domains, the original `.eml` files, what each document should be. Replace the stand-ins with it.
+- [ ] (4) UAT script in Chrome on the demo data: sign in, Review each document, Accept, line statuses, a late line,
+  a follow-up and its draft (Copy), the Assistant. Each failure is a DEF-nnn with a screenshot.
+- [ ] (5) Look at the observations from 11/30 with the owner: the Confirmation PDF has no PO number; PO PDFs raise
+  value_not_in_source on quantities (the text glues the part number to the quantity); a shipment line is
+  line_unassigned. Fix only what blocks the demo.
+- [ ] (6) A written demo script and a reset (a fresh data folder from a backup) so it starts clean.
+- [x] (7) **Forwarded mail (DEC-82, owner 2026-12-01):** (a) `extraction/forwarded.py` reads the From: addresses of a forward;
+  (b) the setting `company_domains` (Settings page); (c) the matcher uses the original sender's vendor, and the new note
+  flag `forwarded_by_company`; (d) tests and one Chrome check (TC-FWD-01 to 03); (e) the demo data re-matched. **(a) to (e) done 2026-12-01**: 1854 tests, Chrome 76 of 76 (DEF-035, a one-off screenshot timeout, logged and retested); the demo data re-matched: four documents lost sender_not_vendor and show the forward note.
+- Not in the demo: the app sending email (OPEN-41), phone (OPEN-40), the cloud.
+
 ## Phase 9: Assistant: questions about the records (approved 2026-11-13)
 
 *The owner's brief of 2026-11-12. Design: ARCHITECTURE §17; DEC-64 to DEC-69; OPEN-26 to OPEN-31. **Go-ahead given by the

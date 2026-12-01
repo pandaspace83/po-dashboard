@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -15,8 +16,10 @@ from sqlalchemy import select
 from sqlalchemy import text as sql
 
 from po_dashboard.auth import passwords, service
+from po_dashboard.customers import config as settings_table
 from po_dashboard.db.base import utcnow
 from po_dashboard.db.models import AppUser
+from po_dashboard.extraction import forwarded
 from po_dashboard.ledger import thresholds
 from po_dashboard.pages import tables
 from po_dashboard.pages.common import Admin, Db, client_address, context, render, require_admin
@@ -119,11 +122,15 @@ LABELS: dict[str, tuple[str, str]] = {
 def _settings_page(
     request: Request, db: Db, admin: AppUser, values: dict[str, str] | None = None,
     errors: dict[str, str] | None = None, saved: bool = False, status: int = 200,
+    domains_text: str | None = None, domains_error: str | None = None,
 ) -> HTMLResponse:  # fmt: skip
     current = thresholds.load(db)
     shown = values or {name: str(getattr(current, name)) for name in thresholds.NAMES}
+    stored = ", ".join(sorted(settings_table.names(db, forwarded.SETTING)))
+    domains = domains_text if domains_text is not None else stored
     return render(request, "settings.html", admin, status=status, labels=LABELS, values=shown, errors=errors or {},
-                  defaults=thresholds.DEFAULTS, largest=thresholds.LARGEST, saved=saved)  # fmt: skip
+                  defaults=thresholds.DEFAULTS, largest=thresholds.LARGEST, saved=saved, domains=domains,
+                  domains_error=domains_error, domains_saved=request.query_params.get("domains") == "1")  # fmt: skip
 
 
 @router.get("/settings", response_class=HTMLResponse)
@@ -158,3 +165,33 @@ async def save_settings(request: Request, db: Db, admin: Admin) -> HTMLResponse 
     if changed:
         alerts.refresh_quietly(db)  # the new thresholds apply to the alerts at once
     return RedirectResponse("/admin/settings?saved=1", status_code=303)
+
+
+# ---- who may forward vendor mail to the mailbox (DEC-82)
+
+_DOMAIN = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$")
+
+
+@router.post("/settings/domains", response_class=HTMLResponse, response_model=None)
+async def save_company_domains(
+    request: Request, db: Db, admin: Admin, domains: Annotated[str, Form()] = ""
+) -> HTMLResponse | RedirectResponse:
+    wanted = sorted({part.strip().lower() for part in domains.replace(";", ",").split(",") if part.strip()})
+    bad = [d for d in wanted if not _DOMAIN.match(d) or d in forwarded.PUBLIC_DOMAINS]
+    if bad or len(wanted) > 10:
+        why = (f"{', '.join(bad)} is not a company domain (write it like example.com; a public mailbox such as "
+               "gmail.com cannot be trusted)." if bad else "At most 10 domains.")  # fmt: skip
+        return _settings_page(request, db, admin, domains_text=domains, domains_error=why, status=400)
+    old = ", ".join(sorted(settings_table.names(db, forwarded.SETTING)))
+    new = ", ".join(wanted)
+    if new != old:
+        stamp = utcnow().astimezone(UTC).replace(tzinfo=None).isoformat(sep=" ")
+        db.execute(
+            sql("insert into setting (key, value, updated_at, updated_by) values (:k, :v, :t, :u) "
+                "on conflict(key) do update set value = :v, updated_at = :t, updated_by = :u"),
+            {"k": forwarded.SETTING, "v": new, "t": stamp, "u": admin.id},
+        )  # fmt: skip
+        service.audit(db, "setting.update", admin, obj=forwarded.SETTING, before=old, after=new,
+                      client_address=client_address(request))  # fmt: skip
+        db.commit()
+    return RedirectResponse("/admin/settings?domains=1", status_code=303)

@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -44,6 +44,7 @@ from po_dashboard.db.ledger import (
     Shipment,
     ShipmentLine,
     ShipmentTracking,
+    Vendor,
     VendorDomain,
 )
 from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
@@ -51,6 +52,7 @@ from po_dashboard.extraction import schema
 from po_dashboard.extraction.matching import PoLine, item_key
 from po_dashboard.extraction.scoring import norm_id, number
 from po_dashboard.extraction.validate import (
+    NOTE,
     VENDOR_DOCS,
     Context,
     Flag,
@@ -104,6 +106,31 @@ def date_sent_of(message: SourceMessage) -> str | None:
 
 def vendor_of_domain(db: Session, domain: str | None) -> int | None:
     return db.scalar(select(VendorDomain.vendor_id).where(VendorDomain.domain == domain)) if domain else None
+
+
+# a note flag: the vendor was read from a message the company's own people forwarded (DEC-82)
+FORWARDED = "forwarded_by_company"
+
+
+def forwarded_vendor(
+    db: Session, message: SourceMessage, addresses: Iterable[str], company_domains: frozenset[str]
+) -> int | None:
+    """The vendor that wrote a message the company's own people forwarded (DEC-82), or None. The message must have been
+    sent from a company domain: a From: line in a message from outside is just text. The company's own addresses are
+    dropped and each other address is a vendor's domain or contact address; exactly one vendor is the answer."""
+    if address_domain(message.sender) not in company_domains:
+        return None
+    vendors: set[int] = set()
+    for address in addresses:
+        domain = address_domain(address)
+        if domain is None or domain in company_domains:
+            continue
+        vendor = vendor_of_domain(db, domain) or db.scalar(
+            select(Vendor.id).where(func.lower(Vendor.contact_email) == address.lower())
+        )
+        if vendor is not None:
+            vendors.add(vendor)
+    return next(iter(vendors)) if len(vendors) == 1 else None
 
 
 def recipient_vendors(db: Session, recipients: str | None, own_domain: str | None) -> set[int]:
@@ -299,16 +326,20 @@ def _earlier(db: Session, po_id: int, own_id: int | None) -> list[Mapping[str, A
 def decide(
     db: Session, answer: Mapping[str, Any], text: str, message: SourceMessage, document: SourceDocument, *,
     own_domain: str | None, today: date, read_in_part: bool = False, own_id: int | None = None,
-    force_po_id: int | None = None,
+    force_po_id: int | None = None, forwarded: Iterable[str] = (), company_domains: frozenset[str] = frozenset(),
 ) -> Decision:  # fmt: skip
     """Match one read document and compute its flags. `force_po_id` is a person's own choice from the Unmatched list
-    (PD-4.4's Attach to a PO): the PO is not searched for, and the document is validated against it."""
+    (PD-4.4's Attach to a PO): the PO is not searched for, and the document is validated against it. `forwarded` holds
+    the From: addresses in the message's body and `company_domains` who may forward (DEC-82)."""
     doc_type = str(answer.get("doc_type"))
     ocr = document.kind == "image"  # scanned PDFs read by OCR are not told apart yet (PD-4.3 follow-up)
     sender_vendor = vendor_of_domain(db, address_domain(message.sender))
+    via_forward = False
 
     def validated(po_id: int | None, vendor_id: int | None, state: str, **context: Any) -> Decision:
         flags = validate(answer, text, Context(today=today, ocr=ocr, read_in_part=read_in_part, **context))
+        if via_forward:
+            flags.append(Flag(FORWARDED, NOTE))
         return Decision(state, po_id, vendor_id, flags)
 
     if doc_type == "purchase_order":  # an emailed PO (DEC-17): the vendor from the recipients
@@ -324,6 +355,8 @@ def decide(
             return validated(None, sender_vendor, UNMATCHED)
         # the company's own mail never changes a PO, so Sent Items that are not POs are filed here too
         return Decision(NO_FACTS, flags=[Flag("read_in_part", "check")] if read_in_part else [])
+    if sender_vendor is None and (vendor := forwarded_vendor(db, message, forwarded, company_domains)) is not None:
+        sender_vendor, via_forward = vendor, True  # a person on the company's side forwarded a vendor's mail (DEC-82)
     if force_po_id is not None:
         po_id: int | None = force_po_id
         backed_by_number_only = False

@@ -40,6 +40,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-032](#def-032) | 11/23/2026 | [TC-AI-06](TEST_CASES.md#tc-ai-06) | High | Prompt v1 on the 14b missed T-2 (97%, goal 98%) and T-3 (86.1%, goal 95%) on the whole pipeline | Fixed and retested |
 | [DEF-033](#def-033) | 11/25/2026 | [TC-AI-06](TEST_CASES.md#tc-ai-06) | High | A line number the model made up pairs a document line with the wrong PO line | Fixed and retested |
 | [DEF-034](#def-034) | 11/26/2026 | [TC-AS-20](TEST_CASES.md#tc-as-20) | Low | TC-AS-20 counted the answers on the page, though the same sign-in had asked TC-AS-15's questions just before | Fixed and retested |
+| [DEF-035](#def-035) | 12/01/2026 | [TC-QB-05](TEST_CASES.md#tc-qb-05) | Low | TC-QB-05 failed once: the page screenshot timed out after 30 seconds | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -866,3 +867,27 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Retest:** 11/26/2026: the full Chrome run passed 75 of 75 with no script errors in the pages; TC-AS-20 passed, its six answers newest first after Reload and nothing asked again.
 
 ![DEF-034 retested](screenshots/TC-AS-20.png)
+
+
+<a id="def-035"></a>
+
+## DEF-035: TC-QB-05 failed once: the page screenshot timed out after 30 seconds
+
+**Found:** 12/01/2026 by Claude, the Chrome run for TC-FWD-03 · **Case:** TC-QB-05 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. uv run --with playwright==1.64.1 --with axe-playwright-python==0.1.8 python scripts/browser_evidence.py
+2. The first run on 12/01/2026 (the Mac was also busy: load average about 11, the demo app and its Gmail scan were running).
+
+**Expected:** TC-QB-05 passes and its screenshot is saved.
+
+**Actual:** Fail TC-QB-05 [Page.screenshot: Timeout 30000ms exceeded.]. 75 of 76 passed; no script errors in the pages. No screenshot of the failure was taken (the screenshot itself timed out).
+
+**Cause:** Not found in the app: the case passed on the very next run with nothing changed. The Mac was under heavy load when it failed, so the screenshot call ran out of time.
+
+**Fix:** None needed for the app. If it fails again under no load, look at that page's rendering (fonts or a long table) before anything else. Not committed yet.
+
+**Retest:** 12/01/2026: the full Chrome run again, with the Mac idle (load average about 3): 76 of 76 passed, including TC-QB-05, TC-FWD-03 and TC-ALERT-07, no script errors in the pages.
+
+![DEF-035 retested](screenshots/TC-QB-05.png)

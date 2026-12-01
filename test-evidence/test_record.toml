@@ -1198,6 +1198,39 @@ expected = "T-1 100% with no wrong PO number; T-2 at least 98%; T-3 at least 95%
 tests = []
 result = "11/27/2026, Claude, prompt v3 with the line-number check (DEC-80), made-up documents only. Whole pipeline (00:43 to 04:10): T-1 100% (0 wrong), T-2 100%, T-3 100% (252 of 252), no line paired with the wrong PO line, T-4 0, T-5 0 of 48, no wrong-PO match, all 53 Please see attached bodies No order facts, nothing failed; NFR-11: 1.5 hours for a day's 50 documents, none over 10 minutes (44 over 2 minutes; middle 113.4 s, slowest 178.8 s). Text only, two passes (to 10:13): T-1 100%, T-2 100%, T-3 99.6% (251 of 252; the one miss is a scan quantity, ack-22, OCR), no wrong line pairing, T-4 0, stability 2 answers changed. Not targets, slightly worse than v2: line.promised_date 89.8% (was 93.7%; the model fills in a date on the company's own POs, which Accept does not use) and line.unit 85.3% (was 89.5%; EA written where an invoice prints no unit, 7 unit_differs flags). Reports: evals/reports/2026-11-27-pipeline-qwen2.5-14b-instruct.md and 2026-11-27-qwen2.5-14b-instruct.md. Baseline set from the pipeline run (evals/golden_baseline.json)."
 
+[[case]]
+id = "TC-FWD-01"
+area = "Matching"
+title = "A document forwarded by the company's own people is matched by who really wrote it, and a From: line from outside is only text"
+priority = "Critical"
+kind = "automated"
+refs = ["DEC-82", "DEC-71", "DEC-09", "DEC-08"]
+steps = ["Covered by the tests named. They use made-up mail and a stub model."]
+expected = "The From: addresses of a Gmail, Outlook, quoted or double forward are read, each once. Only a message sent from a company domain is read for them: one from outside is not. The company's own addresses are dropped and exactly one vendor, by domain or contact address, stands in for the sender: it answers the sender check and names the vendor when no PO is found, and a note flag says it was read from a forward. A vendor that is not the PO's still raises sender_not_vendor. None or several vendors, or only the company's own addresses, leave everything as before. A forward alone never matches a PO. A blank setting trusts the mailbox's domain unless it is a public provider."
+tests = ["test_forwarded.py::test_the_from_lines_of_a_gmail_and_an_outlook_forward_are_read", "test_forwarded.py::test_a_double_forward_and_a_quoted_forward_give_every_address_once", "test_forwarded.py::test_a_message_with_no_forward_gives_nothing", "test_forwarded.py::test_a_blank_setting_trusts_the_mailboxs_own_domain_but_never_a_public_provider", "test_forwarded.py::test_the_setting_names_the_trusted_domains", "test_forwarded.py::test_a_forward_by_the_company_names_the_vendor_and_needs_no_sender_tick", "test_forwarded.py::test_a_forward_from_another_vendor_than_the_pos_still_needs_the_tick", "test_forwarded.py::test_a_from_line_in_a_message_from_outside_is_just_text", "test_forwarded.py::test_a_forward_names_a_vendor_by_contact_address_too", "test_forwarded.py::test_an_unknown_vendor_or_two_vendors_leave_things_as_they_were", "test_forwarded.py::test_the_forward_alone_never_matches_a_po", "test_forwarded.py::test_the_stored_body_is_read_for_its_addresses"]
+
+[[case]]
+id = "TC-FWD-02"
+area = "Settings"
+title = "An admin names the company email domains that may forward vendor mail"
+priority = "High"
+kind = "automated"
+refs = ["DEC-82"]
+steps = ["Covered by the tests named."]
+expected = "An admin saves a list of domains, written in any case and split by commas or semicolons; they are stored lower case, once each, and the change is audited with before and after. A public mailbox domain such as gmail.com, or a value that is not a domain, is refused with a plain message and nothing is saved. A buyer or a stranger is refused."
+tests = ["test_settings_page.py::test_company_domains_are_saved_lower_case_audited_and_shown_again", "test_settings_page.py::test_a_public_mailbox_domain_or_a_bad_domain_is_refused_and_nothing_is_saved", "test_settings_page.py::test_a_buyer_cannot_change_who_may_forward"]
+
+[[case]]
+id = "TC-FWD-03"
+area = "Settings"
+title = "In Chrome, the admin sees Company email domains on the Settings page, a public domain is refused, and a saved list is shown back"
+priority = "High"
+kind = "browser"
+refs = ["DEC-82", "TC-FWD-02"]
+steps = ["Sign in as an admin. Open Settings in the account menu.", "Find Company email domains below the follow-up settings. Type gmail.com and press Save domains.", "Type racecorp.example; example.org and press Save domains.", "Clear the box and save again."]
+expected = "The section is in the page, not in its title. gmail.com is refused with a plain message and nothing is saved. The two domains are saved lower case, in order, with Saved shown and the box showing example.org, racecorp.example. Clearing it saves a blank list."
+tests = []
+
 # =====================================================================================================================
 # Mail sources and intake (Phase 3)
 
@@ -3575,4 +3608,22 @@ cause = "The check, not the app: it expected exactly 6 answers on the page, but 
 fix = "scripts/browser_evidence.py: each answer is awaited by its question at the top of the page, and after Reload the newest answers must be this case's questions in order, with start over once and no more than 10 answers."
 retest = "11/26/2026: the full Chrome run passed 75 of 75 with no script errors in the pages; TC-AS-20 passed, its six answers newest first after Reload and nothing asked again."
 retest_evidence = "screenshots/TC-AS-20.png"
+status = "Fixed and retested"
+
+
+[[defect]]
+id = "DEF-035"
+found = "12/01/2026"
+found_by = "Claude, the Chrome run for TC-FWD-03"
+case = "TC-QB-05"
+browser = "Google Chrome (scripts/browser_evidence.py)"
+severity = "Low"
+title = "TC-QB-05 failed once: the page screenshot timed out after 30 seconds"
+steps = ["uv run --with playwright==1.64.1 --with axe-playwright-python==0.1.8 python scripts/browser_evidence.py", "The first run on 12/01/2026 (the Mac was also busy: load average about 11, the demo app and its Gmail scan were running)."]
+expected = "TC-QB-05 passes and its screenshot is saved."
+actual = "Fail TC-QB-05 [Page.screenshot: Timeout 30000ms exceeded.]. 75 of 76 passed; no script errors in the pages. No screenshot of the failure was taken (the screenshot itself timed out)."
+cause = "Not found in the app: the case passed on the very next run with nothing changed. The Mac was under heavy load when it failed, so the screenshot call ran out of time."
+fix = "None needed for the app. If it fails again under no load, look at that page's rendering (fonts or a long table) before anything else."
+retest = "12/01/2026: the full Chrome run again, with the Mac idle (load average about 3): 76 of 76 passed, including TC-QB-05, TC-FWD-03 and TC-ALERT-07, no script errors in the pages."
+retest_evidence = "screenshots/TC-QB-05.png"
 status = "Fixed and retested"

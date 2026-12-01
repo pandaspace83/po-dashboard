@@ -15,6 +15,7 @@ DEFAULTS: dict[str, str] = {
     "unbilled_days": "30",  # a PO with no invoice is "possibly unbilled" only after this many days (owner, 2026-11-12)
     "charge_items": "shipping,freight,handling,fuel surcharge,tax,sales tax,discount",  # not goods (DEC-55, DEC-58)
     "default_currency": "USD",  # when an export has no currency column (DEC-41)
+    "company_domains": "",  # who may forward vendor mail to the mailbox (DEC-82); blank: the mailbox's own domain
     "customer_job_split": "1",  # "Customer:Job" counts as the customer before the colon (OPEN-24: assumed)
 }
 

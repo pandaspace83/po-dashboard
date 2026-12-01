@@ -1072,19 +1072,19 @@ def settings_page(r: Run) -> None:
     r.settle(r.a, 300)
     check(r.focus_id(r.a) == "no_ack_business_days", "the cursor is not in the first box")
     r.a.fill("#overdue_grace_days", "3")
-    r.a.click("button.primary")
+    r.a.click("form[action='/admin/settings'] button.primary")
     r.a.wait_for_url(re.compile(r".*/admin/settings\?saved=1$"))
     check("Saved" in r.main(r.a) and r.a.input_value("#overdue_grace_days") == "3", "the save was not shown")
     r.shot(r.a)
     r.a.fill("#due_soon_days", "400")  # passes the browser's own check, so the server's answer is what is seen
-    r.a.click("button.primary")
+    r.a.click("form[action='/admin/settings'] button.primary")
     r.a.wait_for_selector("#due_soon_days-error")
     check("Nothing was saved" in r.main(r.a), "a bad number was not refused")
     check(r.a.input_value("#overdue_grace_days") == "3", "the typed values were lost")
     r.shot(r.a)
     r.go(r.a, "/admin/settings")
     r.a.fill("#overdue_grace_days", "1")  # put the default back for the cases that follow
-    r.a.click("button.primary")
+    r.a.click("form[action='/admin/settings'] button.primary")
     r.a.wait_for_url(re.compile(r".*/admin/settings\?saved=1$"))
     r.go(r.b, "/")
     if r.b.locator("input[name=password]").count():  # the buyer's window may have been signed out by an earlier case
@@ -1094,6 +1094,28 @@ def settings_page(r: Run) -> None:
     check(r.b.locator("nav a[href='/admin/settings']").count() == 0, "a buyer has a Settings link")
     r.go(r.b, "/admin/settings")
     check("Admins only" in r.main(r.b), "a buyer can open Settings: " + r.main(r.b)[:80].replace("\n", " "))
+
+
+@case("TC-FWD-03")
+def company_domains(r: Run) -> None:
+    r.go(r.a, "/admin/settings")
+    check(r.a.locator("h2:has-text('Company email domains')").count() == 1, "the domains section is missing")
+    check("<h2" not in r.a.title(), "the section is in the page title")
+    r.a.fill("#domains", "gmail.com")
+    r.a.click("form[action='/admin/settings/domains'] button.primary")
+    r.a.wait_for_selector("#domains-error")
+    check("is not a company domain" in r.main(r.a), "a public mailbox domain was not refused")
+    r.shot(r.a)
+    r.a.fill("#domains", "racecorp.example; example.org")
+    r.a.click("form[action='/admin/settings/domains'] button.primary")
+    r.a.wait_for_url(re.compile(r".*/admin/settings\?domains=1$"))
+    check("Saved" in r.main(r.a), "the save was not shown")
+    check(r.a.input_value("#domains") == "example.org, racecorp.example", "the domains were not shown normalised")
+    r.shot(r.a)
+    r.a.fill("#domains", "")  # back to blank, for the cases that follow
+    r.a.click("form[action='/admin/settings/domains'] button.primary")
+    r.a.wait_for_url(re.compile(r".*/admin/settings\?domains=1$"))
+    check(r.a.input_value("#domains") == "", "the domains were not cleared")
 
 
 @case("TC-FU-04")

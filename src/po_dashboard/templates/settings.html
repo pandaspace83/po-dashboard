@@ -18,4 +18,17 @@
   {% endfor %}
   <p><button class="primary" type="submit">{{ icon("check") }}Save settings</button></p>
 </form>
+<div class="page-head"><h2>Company email domains</h2><span class="muted">Who may forward vendor mail to the mailbox. A forwarded message is read for the vendor who wrote it only when it was sent from one of these.</span></div>
+{% if domains_saved %}<p class="notice" role="status">{{ icon("check-circle") }}<span>Saved.</span></p>{% endif %}
+<form method="post" action="/admin/settings/domains" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="form-row">
+    <div class="wide"><label for="domains">Domains, separated by commas</label>
+      <input id="domains" name="domains" type="text" maxlength="400" value="{{ domains }}" placeholder="example.com"
+             aria-describedby="domains-help{% if domains_error %} domains-error{% endif %}" {% if domains_error %}aria-invalid="true"{% endif %}>
+      <p class="muted" id="domains-help">Left empty, the mailbox's own domain is used, unless it is a public one such as gmail.com.</p>
+      {% if domains_error %}<p class="error" id="domains-error">{{ domains_error }}</p>{% endif %}</div>
+  </div>
+  <p><button class="primary" type="submit">{{ icon("check") }}Save domains</button></p>
+</form>
 {% endblock %}

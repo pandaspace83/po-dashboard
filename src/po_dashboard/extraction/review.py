@@ -21,9 +21,9 @@ from sqlalchemy.orm import Session
 from po_dashboard.auth.service import audit
 from po_dashboard.db.base import utcnow
 from po_dashboard.db.ledger import POLine, PurchaseOrder
-from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
+from po_dashboard.db.mail import Extraction, Mailbox, SourceDocument, SourceMessage
 from po_dashboard.db.models import AppUser
-from po_dashboard.extraction import matcher, schema, window
+from po_dashboard.extraction import forwarded, matcher, schema, window
 from po_dashboard.extraction.matching import PoLine, match_lines
 from po_dashboard.extraction.scoring import norm_id
 from po_dashboard.extraction.validate import BLOCKS_ACCEPT, NEEDS_TICK, VENDOR_DOCS
@@ -57,6 +57,7 @@ FLAG_WORDS = {
     "read_in_part": "The document was longer than the reading window, so part of it was not read.",
     "lines_not_covered": "The document covers some, not all, of the PO's open lines.",
     "charge_present": "The document lists a charge (freight, tariff, tax or other). Shown only.",
+    "forwarded_by_company": "Forwarded by someone at the company; the vendor was read from the message it forwarded.",
 }
 # line_unassigned with the field line_no: the line's number and its item point at different PO lines (DEC-80)
 LINE_DISAGREES = (
@@ -231,6 +232,11 @@ def _lines(db: Session, row: Extraction, answer: Mapping[str, Any], flags: list[
     return out
 
 
+def _mailbox_address(db: Session, message: SourceMessage) -> str | None:
+    mailbox = db.get(Mailbox, message.mailbox_id)
+    return mailbox.address if mailbox else None
+
+
 def _document_text(store: FileStore, document: SourceDocument) -> str:
     if not document.text_path:
         return ""
@@ -397,6 +403,8 @@ def attach(
         read_in_part=fitted.read_in_part,
         own_id=row.id,
         force_po_id=po.id,
+        forwarded=forwarded.body_addresses(db, store, message),
+        company_domains=forwarded.company_domains(db, _mailbox_address(db, message)),
     )
     before = {"state": row.review_state, "po_id": row.po_id}
     row.po_id, row.vendor_id, row.review_state = found.po_id, found.vendor_id, found.review_state

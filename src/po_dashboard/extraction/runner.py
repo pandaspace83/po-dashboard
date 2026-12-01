@@ -22,8 +22,8 @@ from sqlalchemy.orm import Session
 
 from po_dashboard.config import Settings
 from po_dashboard.db.base import utcnow
-from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
-from po_dashboard.extraction import line_numbers, matcher, queue, schema, window
+from po_dashboard.db.mail import Extraction, Mailbox, SourceDocument, SourceMessage
+from po_dashboard.extraction import forwarded, line_numbers, matcher, queue, schema, window
 from po_dashboard.intake.store import FileStore
 from po_dashboard.models import llm
 
@@ -130,6 +130,10 @@ class Extractor:
                 today=self.now().date(),
                 read_in_part=fitted.read_in_part,
                 own_id=found,
+                forwarded=forwarded.body_addresses(db, self.store, message),
+                company_domains=forwarded.company_domains(
+                    db, mailbox.address if (mailbox := db.get(Mailbox, message.mailbox_id)) else None
+                ),
             )
 
     def _settle(
