@@ -21,6 +21,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from po_dashboard.config import DEFAULT_MODEL
+from po_dashboard.customers import config as settings_table
 from po_dashboard.db.base import utcnow
 from po_dashboard.db.mail import Mailbox, ScanState, SourceDocument
 from po_dashboard.extraction import queue
@@ -64,7 +65,8 @@ class Scanner:
         batch: int = BATCH, max_messages: int = MAX_MESSAGES_PER_SCAN, max_reads: int = MAX_READS_PER_SCAN,
         now: Callable[[], datetime] = utcnow, model: str = DEFAULT_MODEL,
     ) -> None:  # fmt: skip
-        self.engine, self.store, self.open_mailbox, self.model = engine, store, open_mailbox, model
+        self.engine, self.store, self.model = engine, store, model
+        self.open_mailbox = open_mailbox if open_mailbox is not open_source else self._open_by_setting
         self.batch, self.max_messages, self.max_reads, self.now = batch, max_messages, max_reads, now
         self._running = threading.Lock()
 
@@ -83,6 +85,11 @@ class Scanner:
             return report
         finally:
             self._running.release()
+
+    def _open_by_setting(self, mailbox: Mailbox) -> MailSource:
+        with Session(self.engine) as db:
+            unread_only = settings_table.flag(db, "unread_only")
+        return open_source(mailbox, unread_only=unread_only)
 
     # ---- storing
 

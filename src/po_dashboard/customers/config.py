@@ -16,6 +16,7 @@ DEFAULTS: dict[str, str] = {
     "charge_items": "shipping,freight,handling,fuel surcharge,tax,sales tax,discount",  # not goods (DEC-55, DEC-58)
     "default_currency": "USD",  # when an export has no currency column (DEC-41)
     "company_domains": "",  # who may forward vendor mail to the mailbox (DEC-82); blank: the mailbox's own domain
+    "unread_only": "0",  # Gmail: read only unread mail (DEC-83); the owner marks the mail to be read
     "customer_job_split": "1",  # "Customer:Job" counts as the customer before the colon (OPEN-24: assumed)
 }
 

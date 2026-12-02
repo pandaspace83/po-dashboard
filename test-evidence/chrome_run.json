@@ -1,11 +1,11 @@
 {
   "date": "12/01/2026",
-  "started": "2026-12-01T13:53:47",
+  "started": "2026-12-01T18:07:18",
   "browser": "Google Chrome 158.0.8127.37",
   "by": "Claude, scripts/browser_evidence.py",
-  "commit": "19a13a7 with uncommitted changes",
-  "passed": 76,
-  "total": 76,
+  "commit": "6d82ae8 with uncommitted changes",
+  "passed": 77,
+  "total": 77,
   "problems": [],
   "cases": {
     "TC-SIGN-01": {
@@ -30,7 +30,7 @@
       "screenshots": [
         "screenshots/TC-SIGN-03.png"
       ],
-      "seconds": 1.6
+      "seconds": 1.7
     },
     "TC-SIGN-04": {
       "result": "Pass",
@@ -38,7 +38,7 @@
       "screenshots": [
         "screenshots/TC-SIGN-04.png"
       ],
-      "seconds": 2.7
+      "seconds": 2.9
     },
     "TC-SIGN-05": {
       "result": "Pass",
@@ -46,7 +46,7 @@
       "screenshots": [
         "screenshots/TC-SIGN-05.png"
       ],
-      "seconds": 3.6
+      "seconds": 3.7
     },
     "TC-SIGN-06": {
       "result": "Pass",
@@ -54,7 +54,7 @@
       "screenshots": [
         "screenshots/TC-SIGN-06.png"
       ],
-      "seconds": 0.7
+      "seconds": 0.8
     },
     "TC-SIGN-07": {
       "result": "Pass",
@@ -86,7 +86,7 @@
       "screenshots": [
         "screenshots/TC-VIMP-01.png"
       ],
-      "seconds": 2.6
+      "seconds": 2.7
     },
     "TC-VIMP-02": {
       "result": "Pass",
@@ -94,7 +94,7 @@
       "screenshots": [
         "screenshots/TC-VIMP-02.png"
       ],
-      "seconds": 1.7
+      "seconds": 1.8
     },
     "TC-VIMP-03": {
       "result": "Pass",
@@ -110,7 +110,7 @@
       "screenshots": [
         "screenshots/TC-VIMP-05.png"
       ],
-      "seconds": 1.7
+      "seconds": 1.8
     },
     "TC-VEN-01": {
       "result": "Pass",
@@ -182,7 +182,7 @@
       "screenshots": [
         "screenshots/TC-PO-01.png"
       ],
-      "seconds": 3.6
+      "seconds": 3.7
     },
     "TC-PO-02": {
       "result": "Pass",
@@ -206,7 +206,7 @@
       "screenshots": [
         "screenshots/TC-PO-04.png"
       ],
-      "seconds": 2.9
+      "seconds": 2.8
     },
     "TC-PO-05": {
       "result": "Pass",
@@ -214,7 +214,7 @@
       "screenshots": [
         "screenshots/TC-PO-05.png"
       ],
-      "seconds": 2.3
+      "seconds": 2.4
     },
     "TC-PO-07": {
       "result": "Pass",
@@ -262,7 +262,7 @@
       "screenshots": [
         "screenshots/TC-PIMP-06.png"
       ],
-      "seconds": 2.8
+      "seconds": 2.9
     },
     "TC-QB-01": {
       "result": "Pass",
@@ -270,7 +270,7 @@
       "screenshots": [
         "screenshots/TC-QB-01.png"
       ],
-      "seconds": 2.7
+      "seconds": 2.8
     },
     "TC-QB-02": {
       "result": "Pass",
@@ -336,7 +336,7 @@
       "screenshots": [
         "screenshots/TC-QB-10.png"
       ],
-      "seconds": 1.8
+      "seconds": 1.7
     },
     "TC-EVT-01": {
       "result": "Pass",
@@ -417,7 +417,7 @@
       "screenshots": [
         "screenshots/TC-HOME-01.png"
       ],
-      "seconds": 0.4
+      "seconds": 0.5
     },
     "TC-HOME-02": {
       "result": "Pass",
@@ -441,7 +441,7 @@
       "screenshots": [
         "screenshots/TC-HOME-04.png"
       ],
-      "seconds": 3.2
+      "seconds": 3.3
     },
     "TC-AUD-01": {
       "result": "Pass",
@@ -500,6 +500,14 @@
       ],
       "seconds": 0.6
     },
+    "TC-FWD-05": {
+      "result": "Pass",
+      "detail": "",
+      "screenshots": [
+        "screenshots/TC-FWD-05.png"
+      ],
+      "seconds": 0.5
+    },
     "TC-MAIL-27": {
       "result": "Pass",
       "detail": "",
@@ -554,7 +562,7 @@
         "screenshots/TC-CO-08-7.png",
         "screenshots/TC-CO-08-8.png"
       ],
-      "seconds": 4.5
+      "seconds": 4.6
     },
     "TC-CO-09": {
       "result": "Pass",
@@ -567,7 +575,7 @@
         "screenshots/TC-CO-09-5.png",
         "screenshots/TC-CO-09-6.png"
       ],
-      "seconds": 5.1
+      "seconds": 5.2
     },
     "TC-CO-17": {
       "result": "Pass",
@@ -621,7 +629,7 @@
       "screenshots": [
         "screenshots/TC-ACCESS-01.png"
       ],
-      "seconds": 8.5
+      "seconds": 8.7
     },
     "TC-ACCESS-02": {
       "result": "Pass",
@@ -639,7 +647,7 @@
         "screenshots/TC-AS-15-2.png",
         "screenshots/TC-AS-15-3.png"
       ],
-      "seconds": 6.2
+      "seconds": 6.1
     },
     "TC-AS-20": {
       "result": "Pass",
@@ -647,7 +655,7 @@
       "screenshots": [
         "screenshots/TC-AS-20.png"
       ],
-      "seconds": 6.7
+      "seconds": 6.6
     }
   }
 }

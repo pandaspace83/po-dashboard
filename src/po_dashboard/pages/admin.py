@@ -130,7 +130,9 @@ def _settings_page(
     domains = domains_text if domains_text is not None else stored
     return render(request, "settings.html", admin, status=status, labels=LABELS, values=shown, errors=errors or {},
                   defaults=thresholds.DEFAULTS, largest=thresholds.LARGEST, saved=saved, domains=domains,
-                  domains_error=domains_error, domains_saved=request.query_params.get("domains") == "1")  # fmt: skip
+                  domains_error=domains_error, domains_saved=request.query_params.get("domains") == "1",
+                  unread_only=settings_table.flag(db, "unread_only"),
+                  unread_saved=request.query_params.get("unread") == "1")  # fmt: skip
 
 
 @router.get("/settings", response_class=HTMLResponse)
@@ -195,3 +197,24 @@ async def save_company_domains(
                       client_address=client_address(request))  # fmt: skip
         db.commit()
     return RedirectResponse("/admin/settings?domains=1", status_code=303)
+
+
+# ---- read only unread mail (DEC-83)
+
+
+@router.post("/settings/unread", response_class=HTMLResponse, response_model=None)
+async def save_unread_only(
+    request: Request, db: Db, admin: Admin, unread_only: Annotated[str, Form()] = ""
+) -> RedirectResponse:
+    old, new = settings_table.text(db, "unread_only"), "1" if unread_only == "1" else "0"
+    if new != old:
+        stamp = utcnow().astimezone(UTC).replace(tzinfo=None).isoformat(sep=" ")
+        db.execute(
+            sql("insert into setting (key, value, updated_at, updated_by) values (:k, :v, :t, :u) "
+                "on conflict(key) do update set value = :v, updated_at = :t, updated_by = :u"),
+            {"k": "unread_only", "v": new, "t": stamp, "u": admin.id},
+        )  # fmt: skip
+        service.audit(db, "setting.update", admin, obj="unread_only", before=old, after=new,
+                      client_address=client_address(request))  # fmt: skip
+        db.commit()
+    return RedirectResponse("/admin/settings?unread=1", status_code=303)

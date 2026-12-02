@@ -112,3 +112,18 @@ def test_a_public_mailbox_domain_or_a_bad_domain_is_refused_and_nothing_is_saved
 
 def test_a_buyer_cannot_change_who_may_forward(env, client: TestClient) -> None:  # noqa: ANN001
     assert post(client, "/admin/settings/domains", {"domains": "example.org"}).status_code == 403
+
+
+def test_read_only_unread_mail_is_saved_audited_and_shown_again(boss: TestClient, env) -> None:  # noqa: ANN001
+    assert 'name="unread_only" value="1" checked' not in boss.get("/admin/settings").text
+    sent = post(boss, "/admin/settings/unread", {"unread_only": "1"})
+    assert sent.status_code == 303 and sent.headers["location"] == "/admin/settings?unread=1"
+    assert [(r.object, r.after) for r in audited(env)] == [("unread_only", '"1"')]
+    page = boss.get("/admin/settings?unread=1")
+    assert 'value="1" checked' in page.text and "Saved." in page.text
+    post(boss, "/admin/settings/unread", {})
+    assert 'name="unread_only" value="1" checked' not in boss.get("/admin/settings").text
+
+
+def test_a_buyer_cannot_change_read_only_unread(env, client: TestClient) -> None:  # noqa: ANN001
+    assert post(client, "/admin/settings/unread", {"unread_only": "1"}).status_code == 403

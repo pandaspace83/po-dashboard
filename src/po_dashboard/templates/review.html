@@ -4,7 +4,7 @@
 {% block title %}Review · {{ app_name }}{% endblock %}
 {% block content %}
 <h1>Review</h1>
-<p class="muted">What the model read from the mailbox. Nothing here changes a purchase order until a person accepts it (the Accept button arrives with PD-4.5).</p>
+<p class="muted">What the model read from the mailbox. Nothing here changes a purchase order until a person accepts it.</p>
 <nav class="filters" aria-label="Where documents wait">
   {% for key, title in titles.items() %}
   <a class="button small{{ ' primary' if key == show }}" href="/review?show={{ key }}" {% if key == show %}aria-current="page"{% endif %}>{{ title }} ({{ counts[key] }})</a>

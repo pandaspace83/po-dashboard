@@ -41,10 +41,11 @@ FALLBACK_DAYS = 7  # the window re-read when Google no longer knows the saved po
 class GmailSource:
     def __init__(
         self, token: Callable[[], str], renew: Callable[[], str], *, since: datetime | None = None,
-        http: httpx.Client | None = None, sleep: Callable[[float], None] = time.sleep,
+        unread_only: bool = False, http: httpx.Client | None = None, sleep: Callable[[float], None] = time.sleep,
         jitter: Callable[[], float] = random.random,
     ) -> None:  # fmt: skip
         self._token, self._renew, self._since = token, renew, since
+        self._unread_only = unread_only  # DEC-83: read only mail that is still unread (the owner marks the wanted mail)
         self._http = http or httpx.Client(timeout=TIMEOUT, follow_redirects=False)
         self._sleep, self._jitter = sleep, jitter
 
@@ -150,6 +151,8 @@ class GmailSource:
         for message_id in ready:
             try:
                 raw = self._raw(message_id)
+                if raw is None:  # read already, and only unread mail is wanted
+                    continue
             except _NotFound:  # deleted since it was listed: nothing to read
                 skipped.append(Skipped(message_id, folder, "the message was removed before it was read"))
                 continue
@@ -188,7 +191,8 @@ class GmailSource:
         ids: list[str] = []
         token = ""
         while len(ids) < BACKLOG_CAP:
-            params: dict[str, str | int] = {"labelIds": LABELS[folder], "q": f"after:{int(since.timestamp())}",
+            params: dict[str, str | int] = {"labelIds": LABELS[folder], "q": f"after:{int(since.timestamp())}"
+                                                 + (" is:unread" if self._unread_only else ""),
                                             "maxResults": 100}  # fmt: skip
             if token:
                 params["pageToken"] = token
@@ -214,8 +218,10 @@ class GmailSource:
             if not token:
                 return found, str(page.get("historyId") or history)
 
-    def _raw(self, message_id: str) -> bytes:
+    def _raw(self, message_id: str) -> bytes | None:
         body = self._get(f"/messages/{quote(message_id, safe='')}", {"format": "raw"}, missing_ok=True)
+        if self._unread_only and "UNREAD" not in (body.get("labelIds") or []):
+            return None
         try:
             return base64.urlsafe_b64decode(str(body["raw"]) + "=" * (-len(str(body["raw"])) % 4))
         except (KeyError, binascii.Error, ValueError):

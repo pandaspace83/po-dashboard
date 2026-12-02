@@ -4,9 +4,9 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**233 cases:** 57 Critical, 154 High, 22 Medium; 4 terminal, 149 automated, 76 browser, 4 owner only.
+**235 cases:** 57 Critical, 155 High, 23 Medium; 4 terminal, 150 automated, 77 browser, 4 owner only.
 
-Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.37, by Claude, scripts/browser_evidence.py, on commit 19a13a7 with uncommitted changes: **76 of 76** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
+Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.37, by Claude, scripts/browser_evidence.py, on commit 6d82ae8 with uncommitted changes: **77 of 77** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
 **To run them by hand:**
 
@@ -116,6 +116,8 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 | [TC-FWD-01](#tc-fwd-01) | A document forwarded by the company's own people is matched by who really wrote it, and a From: line from outside is only text | Critical | Automated | Automated tests | — |
 | [TC-FWD-02](#tc-fwd-02) | An admin names the company email domains that may forward vendor mail | High | Automated | Automated tests | — |
 | [TC-FWD-03](#tc-fwd-03) | In Chrome, the admin sees Company email domains on the Settings page, a public domain is refused, and a saved list is shown back | High | Browser | Pass 12/01/2026 | — |
+| [TC-FWD-04](#tc-fwd-04) | With Read only unread mail on, a first Gmail scan reads only unread mail, and later mail already read is skipped | High | Automated | Automated tests | — |
+| [TC-FWD-05](#tc-fwd-05) | In Chrome, the admin can switch Read only unread mail on and off on the Settings page, and a buyer cannot | Medium | Browser | Pass 12/01/2026 | — |
 | [TC-MAIL-01](#tc-mail-01) | Mail is read-only: nothing in the app can send, move, flag or delete a message | Critical | Automated | Automated tests | — |
 | [TC-MAIL-02](#tc-mail-02) | Every mail source passes the same contract (folder now; Gmail and Microsoft 365 later) | High | Automated | Automated tests | — |
 | [TC-MAIL-03](#tc-mail-03) | The folder reader ignores what is not mail and cannot be tricked out of its folder | High | Automated | Automated tests | — |
@@ -2312,6 +2314,51 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 <details><summary>Screenshot 2</summary>
 
 ![TC-FWD-03 in Chrome](screenshots/TC-FWD-03-2.png)
+
+</details>
+
+
+## Mail sources
+
+<a id="tc-fwd-04"></a>
+
+### TC-FWD-04: With Read only unread mail on, a first Gmail scan reads only unread mail, and later mail already read is skipped
+
+**Priority:** High · **How:** Automated · **Refs:** DEC-83, DEC-07
+
+**Steps**
+
+1. A fake Gmail holds one unread and one read message; read it with unread_only on and off.
+2. Scan again after a read and an unread message arrive.
+
+**Expected:** On: only the unread message is returned, then only the new unread one. Off: both are returned. Only GET requests are made.
+
+**Automated tests:** `test_gmail.py::test_unread_only_reads_just_the_unread_mail_on_a_first_read`, `test_gmail.py::test_unread_only_skips_new_mail_that_was_read_before_the_scan`, `test_settings_page.py::test_read_only_unread_mail_is_saved_audited_and_shown_again`, `test_settings_page.py::test_a_buyer_cannot_change_read_only_unread`
+
+**Latest:** Owner: not recorded.
+
+
+## Settings
+
+<a id="tc-fwd-05"></a>
+
+### TC-FWD-05: In Chrome, the admin can switch Read only unread mail on and off on the Settings page, and a buyer cannot
+
+**Priority:** Medium · **How:** Browser · **Refs:** DEC-83, TC-FWD-04
+
+**Steps**
+
+1. Sign in as an admin. Open Settings.
+2. Tick Read only unread mail and Save.
+3. Untick it and Save.
+
+**Expected:** The Read only unread mail section is in the page. After the first save Saved is shown and the box is ticked; after the second it is clear. A buyer gets a refusal.
+
+**Latest:** Claude, Chrome: Pass 12/01/2026. Owner: not recorded.
+
+<details><summary>Screenshot</summary>
+
+![TC-FWD-05 in Chrome](screenshots/TC-FWD-05.png)
 
 </details>
 

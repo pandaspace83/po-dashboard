@@ -94,7 +94,11 @@ class FakeGmail:
         if path == "/profile":
             return httpx.Response(200, json={"emailAddress": "Test.Account@gmail.com", "historyId": str(self.clock)})
         if path == "/messages":
-            ids = [i for i, (labels, _) in self.mail.items() if query["labelIds"] in labels]
+            ids = [
+                i
+                for i, (labels, _) in self.mail.items()
+                if query["labelIds"] in labels and ("is:unread" not in query.get("q", "") or "UNREAD" in labels)
+            ]
             return httpx.Response(200, json={"messages": [{"id": i} for i in reversed(ids)]})
         if path == "/history":
             if self.history_gone:
@@ -110,7 +114,10 @@ class FakeGmail:
             if match[1] not in self.mail:
                 return httpx.Response(404, json={"error": {"code": 404}})
             assert query.get("format") == "raw"
-            return httpx.Response(200, json={"id": match[1], "raw": b64(self.mail[match[1]][1])})
+            return httpx.Response(
+                200,
+                json={"id": match[1], "raw": b64(self.mail[match[1]][1]), "labelIds": sorted(self.mail[match[1]][0])},
+            )
         return httpx.Response(404)
 
 
@@ -241,6 +248,26 @@ def test_a_first_read_asks_only_for_mail_since_the_start_date() -> None:
     source_for(fake, since=since).fetch_new(INBOX, None)
     listing = next(r for r in fake.requests if r.url.path.endswith("/messages"))
     assert f"after:{int(since.timestamp())}" in listing.url.params["q"]
+
+
+def test_unread_only_reads_just_the_unread_mail_on_a_first_read() -> None:
+    fake = FakeGmail()
+    wanted, _other = fake.put("INBOX", b"Subject: a\r\n\r\nx"), fake.put("INBOX", b"Subject: b\r\n\r\ny")
+    fake.mail[wanted][0].add("UNREAD")
+    result = source_for(fake, since=datetime(2026, 11, 1, tzinfo=UTC), unread_only=True).fetch_new(INBOX, None)
+    assert [m.provider_id for m in result.messages] == [wanted]
+    everything = source_for(fake, since=datetime(2026, 11, 1, tzinfo=UTC)).fetch_new(INBOX, None)
+    assert len(everything.messages) == 2
+
+
+def test_unread_only_skips_new_mail_that_was_read_before_the_scan() -> None:
+    fake = FakeGmail()
+    source = source_for(fake, since=datetime(2026, 11, 1, tzinfo=UTC), unread_only=True)
+    position = source.fetch_new(INBOX, None).position
+    read, unread = fake.put("INBOX", b"Subject: a\r\n\r\nx"), fake.put("INBOX", b"Subject: b\r\n\r\ny")
+    fake.mail[unread][0].add("UNREAD")
+    assert [m.provider_id for m in source.fetch_new(INBOX, position).messages] == [unread]
+    assert read != unread
 
 
 # ---- retries

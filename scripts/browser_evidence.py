@@ -1118,6 +1118,21 @@ def company_domains(r: Run) -> None:
     check(r.a.input_value("#domains") == "", "the domains were not cleared")
 
 
+@case("TC-FWD-05")
+def read_only_unread(r: Run) -> None:
+    r.go(r.a, "/admin/settings")
+    check(r.a.locator("h2:has-text('Read only unread mail')").count() == 1, "the unread section is missing")
+    r.a.check("input[name='unread_only']")
+    r.a.click("form[action='/admin/settings/unread'] button.primary")
+    r.a.wait_for_url(re.compile(r".*/admin/settings\?unread=1$"))
+    check(r.a.is_checked("input[name='unread_only']"), "the box was not ticked after saving")
+    r.shot(r.a)
+    r.a.uncheck("input[name='unread_only']")
+    r.a.click("form[action='/admin/settings/unread'] button.primary")
+    r.a.wait_for_url(re.compile(r".*/admin/settings\?unread=1$"))
+    check(not r.a.is_checked("input[name='unread_only']"), "the box was not cleared")
+
+
 @case("TC-FU-04")
 def follow_ups(r: Run) -> None:
     r.new_po(r.a, "PO-FU-1", "Acme", "Bolt", "5", "EA", "1", sent=date.today() - timedelta(days=14))

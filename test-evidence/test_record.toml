@@ -1231,6 +1231,28 @@ steps = ["Sign in as an admin. Open Settings in the account menu.", "Find Compan
 expected = "The section is in the page, not in its title. gmail.com is refused with a plain message and nothing is saved. The two domains are saved lower case, in order, with Saved shown and the box showing example.org, racecorp.example. Clearing it saves a blank list."
 tests = []
 
+[[case]]
+id = "TC-FWD-04"
+area = "Mail sources"
+title = "With Read only unread mail on, a first Gmail scan reads only unread mail, and later mail already read is skipped"
+priority = "High"
+kind = "automated"
+refs = ["DEC-83", "DEC-07"]
+steps = ["A fake Gmail holds one unread and one read message; read it with unread_only on and off.", "Scan again after a read and an unread message arrive."]
+expected = "On: only the unread message is returned, then only the new unread one. Off: both are returned. Only GET requests are made."
+tests = ["test_gmail.py::test_unread_only_reads_just_the_unread_mail_on_a_first_read", "test_gmail.py::test_unread_only_skips_new_mail_that_was_read_before_the_scan", "test_settings_page.py::test_read_only_unread_mail_is_saved_audited_and_shown_again", "test_settings_page.py::test_a_buyer_cannot_change_read_only_unread"]
+
+[[case]]
+id = "TC-FWD-05"
+area = "Settings"
+title = "In Chrome, the admin can switch Read only unread mail on and off on the Settings page, and a buyer cannot"
+priority = "Medium"
+kind = "browser"
+refs = ["DEC-83", "TC-FWD-04"]
+steps = ["Sign in as an admin. Open Settings.", "Tick Read only unread mail and Save.", "Untick it and Save."]
+expected = "The Read only unread mail section is in the page. After the first save Saved is shown and the box is ticked; after the second it is clear. A buyer gets a refusal."
+tests = []
+
 # =====================================================================================================================
 # Mail sources and intake (Phase 3)
 
