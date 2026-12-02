@@ -491,9 +491,27 @@ possible. Throwaway demo data folder from `scripts/real_mail_check.py`, with the
 - [ ] (9) **After the demo (owner, 2026-12-02):** (a) label the company's own PO copies in Unmatched ("Our PO, nothing to do")
   once the client confirms; (b) fold **Load from QuickBooks** and **Import CSV or Excel** into one **Upload POs**
   button (each page already recognises the other's file and hands it over); (c) the model glues a line number onto
-  some PDF item codes (`6918-18352`); (d) the Assistant's "Insufficient information" line before its list of open
+  some PDF item codes (`3857-20462`); (d) the Assistant's "Insufficient information" line before its list of open
   lines; (e) consider dropping the Home tab (the logo already goes home) if the top bar stays crowded.
 - Not in the demo: the app sending email (OPEN-41), phone (OPEN-40), the cloud.
+
+## Fewer touches (owner, 2026-12-02)
+
+Goal: the app does by itself what a person does by hand in the demo, and a person sees only the exceptions. Work on the
+branch `fewer-touches` in a separate worktree (`~/Projects/po-dashboard-fewer-touches`), so `main` stays the demo
+version until after the demo. Merge only when the owner says so.
+
+- [ ] FT-1 DEC-85: fewer false `value_not_in_source` checks (`$.3000`; codes and quantities glued in PDF text). Tests;
+  golden-set check on the stored v3 answers (no model run); count the false checks on the real demo documents before
+  and after.
+- [ ] FT-2 DEC-86: a missing PO number is taken from the email thread (`po_from_thread`). Tests, including a stray
+  reference code (DEF-025) and two PO numbers in one thread.
+- [ ] FT-3 DEC-87: the second copy of a shipment in the same email is filed when the first is accepted. Tests and a
+  Chrome case.
+- [ ] FT-4 Re-run the demo documents through the new rules on a copy (re-match the stored answers, no model run) and
+  report what still needs a person.
+- [ ] FT-5 OPEN-43, vendor part numbers: waits for the owner's choice and the client's item list.
+- [ ] FT-6 OPEN-42, shadow mode then auto-accept: waits for the owner's go-ahead; Opus design and security review.
 
 ## Phase 9: Assistant: questions about the records (approved 2026-11-13)
 

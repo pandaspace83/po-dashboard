@@ -909,7 +909,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Actual:** Both were accepted without a duplicate flag. Shipped quantities doubled (line 2: 500 shipped of 250 ordered; line 1: 288 of 250) and the PO showed Closed.
 
-**Cause:** `duplicate` is worked out when a document is read, against documents already accepted at that moment; both were still waiting, and the PDF's item text differs (the model glues a line number onto it, such as 6189-08911), so the line comparison does not match either. The tracking number is the same on both but is only compared with accepted shipments, at read time.
+**Cause:** `duplicate` is worked out when a document is read, against documents already accepted at that moment; both were still waiting, and the PDF's item text differs (the model glues a line number onto it, such as 7402-15631), so the line comparison does not match either. The tracking number is the same on both but is only compared with accepted shipments, at read time.
 
 **Fix:** DEC-84: when the Review page is shown and again at Accept, a shipment notice is compared with the shipments already recorded on its PO: a tracking number in common, or exactly the same PO lines and quantities, shows the check 'already recorded on this PO' and needs the tick 'I checked'; Accept without it is refused. Worked out at that moment, not when the document was read. Invoices were already refused by their number. Not committed yet.
 
