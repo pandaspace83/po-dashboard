@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**238 cases:** 59 Critical, 156 High, 23 Medium; 4 terminal, 152 automated, 78 browser, 4 owner only.
+**239 cases:** 59 Critical, 157 High, 23 Medium; 4 terminal, 153 automated, 78 browser, 4 owner only.
 
 Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit e84cbf0 with uncommitted changes: **78 of 78** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -160,6 +160,7 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-VAL-04](#tc-val-04) | A document's lines match the PO line by stated number, else by one equal item, else not at all | High | Automated | Automated tests | — |
 | [TC-VAL-05](#tc-val-05) | Each golden answer gets exactly the flags its answer file expects | High | Automated | Automated tests | — |
 | [TC-VAL-06](#tc-val-06) | A line whose stated number and item point at different PO lines is left for a person, and the flag says why | Critical | Automated | Automated tests | — |
+| [TC-VAL-07](#tc-val-07) | A price written with no digit before the point, and a quantity glued to its own part number, are found in the text; an invented value is still caught | High | Automated | Automated tests | — |
 | [TC-MATCH-01](#tc-match-01) | A document is tied to a PO by its PO number exactly, never by a close one | High | Automated | Automated tests | — |
 | [TC-MATCH-02](#tc-match-02) | The sender narrows and raises the tick but never ties a document to a PO | High | Automated | Automated tests | — |
 | [TC-MATCH-03](#tc-match-03) | A recorded tracking, invoice or vendor order number ties a document to one PO; more than one PO is left to a person | High | Automated | Automated tests | — |
@@ -3136,6 +3137,24 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** A stated number stands when the item is on that PO line, or on no PO line (a vendor's own part number), or on several including it; when the item is on other PO lines only, the line is not paired and gets line_unassigned with the field line_no. A line that matches nothing gets line_unassigned with no field.
 
 **Automated tests:** `test_validate.py::test_a_stated_number_whose_item_is_on_another_po_line_is_left_for_a_person`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-val-07"></a>
+
+### TC-VAL-07: A price written with no digit before the point, and a quantity glued to its own part number, are found in the text; an invented value is still caught
+
+**Priority:** High · **How:** Automated · **Refs:** DEC-85, DEC-09
+
+**Steps**
+
+1. Covered by the tests named.
+2. By hand: invent qty+1 and price+0.01 on every line of the 100 golden documents and count the flags, on main and on this change; count the checks on the real demo documents' answers.
+
+**Expected:** $.3000 is 0.3, and not inside 1.4 or v.2. 7402-1563250 holds 250 after 7402-1563, and QRS-PLM-0712 holds 2 after QRS-PLM-071, but only right after the line's own part number, never as a plain number or for a price. 12/02/2026: invented values caught 492 of 502 both before and after (the same 10 missed, where the wrong number is elsewhere in the text); no false check on the true golden answers; the false checks on the real demo documents went from 12 to 0.
+
+**Automated tests:** `test_validate.py::test_a_price_with_no_digit_before_the_point_is_found`, `test_validate.py::test_a_quantity_glued_to_its_own_part_number_is_found_there_only`, `test_validate.py::test_a_glued_quantity_raises_no_check_but_a_made_up_one_still_does`
 
 **Latest:** Owner: not recorded.
 

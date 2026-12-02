@@ -501,7 +501,7 @@ Goal: the app does by itself what a person does by hand in the demo, and a perso
 branch `fewer-touches` in a separate worktree (`~/Projects/po-dashboard-fewer-touches`), so `main` stays the demo
 version until after the demo. Merge only when the owner says so.
 
-- [ ] FT-1 DEC-85: fewer false `value_not_in_source` checks (`$.3000`; codes and quantities glued in PDF text). Tests;
+- [x] FT-1 DEC-85: fewer false `value_not_in_source` checks (`$.3000`; codes and quantities glued in PDF text). Tests;
   golden-set check on the stored v3 answers (no model run); count the false checks on the real demo documents before
   and after.
 - [ ] FT-2 DEC-86: a missing PO number is taken from the email thread (`po_from_thread`). Tests, including a stray

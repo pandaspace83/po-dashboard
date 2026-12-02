@@ -1737,6 +1737,17 @@ tests = ["test_validate.py::test_a_stated_number_whose_item_is_on_another_po_lin
 
 
 [[case]]
+id = "TC-VAL-07"
+area = "Validator"
+title = "A price written with no digit before the point, and a quantity glued to its own part number, are found in the text; an invented value is still caught"
+priority = "High"
+kind = "automated"
+refs = ["DEC-85", "DEC-09"]
+steps = ["Covered by the tests named.", "By hand: invent qty+1 and price+0.01 on every line of the 100 golden documents and count the flags, on main and on this change; count the checks on the real demo documents' answers."]
+expected = "$.3000 is 0.3, and not inside 1.4 or v.2. 7402-1563250 holds 250 after 7402-1563, and QRS-PLM-0712 holds 2 after QRS-PLM-071, but only right after the line's own part number, never as a plain number or for a price. 12/02/2026: invented values caught 492 of 502 both before and after (the same 10 missed, where the wrong number is elsewhere in the text); no false check on the true golden answers; the false checks on the real demo documents went from 12 to 0."
+tests = ["test_validate.py::test_a_price_with_no_digit_before_the_point_is_found", "test_validate.py::test_a_quantity_glued_to_its_own_part_number_is_found_there_only", "test_validate.py::test_a_glued_quantity_raises_no_check_but_a_made_up_one_still_does"]
+
+[[case]]
 id = "TC-MATCH-01"
 area = "Matching"
 title = "A document is tied to a PO by its PO number exactly, never by a close one"
