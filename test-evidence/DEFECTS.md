@@ -41,6 +41,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-033](#def-033) | 11/25/2026 | [TC-AI-06](TEST_CASES.md#tc-ai-06) | High | A line number the model made up pairs a document line with the wrong PO line | Fixed and retested |
 | [DEF-034](#def-034) | 11/26/2026 | [TC-AS-20](TEST_CASES.md#tc-as-20) | Low | TC-AS-20 counted the answers on the page, though the same sign-in had asked TC-AS-15's questions just before | Fixed and retested |
 | [DEF-035](#def-035) | 12/01/2026 | [TC-QB-05](TEST_CASES.md#tc-qb-05) | Low | TC-QB-05 failed once: the page screenshot timed out after 30 seconds | Fixed and retested |
+| [DEF-036](#def-036) | 12/01/2026 | [TC-ACC-11](TEST_CASES.md#tc-acc-11) | High | The email body and the packing-list PDF of one shipment were both accepted and counted twice | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -891,3 +892,27 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Retest:** 12/01/2026: the full Chrome run again, with the Mac idle (load average about 3): 76 of 76 passed, including TC-QB-05, TC-FWD-03 and TC-ALERT-07, no script errors in the pages.
 
 ![DEF-035 retested](screenshots/TC-QB-05.png)
+
+
+<a id="def-036"></a>
+
+## DEF-036: The email body and the packing-list PDF of one shipment were both accepted and counted twice
+
+**Found:** 12/01/2026 by Claude, the full-flow walk for the demo (UAT) on a restored copy of the demo data · **Case:** TC-ACC-11 · **Browser:** Google Chrome (Playwright, scratchpad script on a copy of the demo data) · **Severity:** High · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Read the vendor's shipment mail for PO 8097: the body and the attached packing-list PDF describe one shipment and carry the same tracking number.
+2. Accept the body (lines 1 to 6), then the packing-list PDF.
+
+**Expected:** The second document is flagged as a duplicate of the first, or its Accept is refused until a person ticks that it is a different shipment, so the shipped quantities stay as the vendor sent them.
+
+**Actual:** Both were accepted without a duplicate flag. Shipped quantities doubled (line 2: 500 shipped of 250 ordered; line 1: 288 of 250) and the PO showed Closed.
+
+**Cause:** `duplicate` is worked out when a document is read, against documents already accepted at that moment; both were still waiting, and the PDF's item text differs (the model glues a line number onto it, such as 6189-08911), so the line comparison does not match either. The tracking number is the same on both but is only compared with accepted shipments, at read time.
+
+**Fix:** DEC-84: when the Review page is shown and again at Accept, a shipment notice is compared with the shipments already recorded on its PO: a tracking number in common, or exactly the same PO lines and quantities, shows the check 'already recorded on this PO' and needs the tick 'I checked'; Accept without it is refused. Worked out at that moment, not when the document was read. Invoices were already refused by their number. Not committed yet.
+
+**Retest:** 12/01/2026: TC-ACC-10 (three tests) and TC-ACC-11 in Chrome: the packing-list copy says the shipment is already recorded and Accept without the tick is refused; a second shipment with another tracking number needs no tick.
+
+![DEF-036 retested](screenshots/TC-ACC-11.png)

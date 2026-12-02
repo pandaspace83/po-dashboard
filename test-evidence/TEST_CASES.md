@@ -4,9 +4,9 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**236 cases:** 57 Critical, 156 High, 23 Medium; 4 terminal, 151 automated, 77 browser, 4 owner only.
+**238 cases:** 59 Critical, 156 High, 23 Medium; 4 terminal, 152 automated, 78 browser, 4 owner only.
 
-Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 44aa824 with uncommitted changes: **77 of 77** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
+Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit e84cbf0 with uncommitted changes: **78 of 78** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
 **To run them by hand:**
 
@@ -180,6 +180,8 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-ACC-07](#tc-acc-07) | An emailed PO from Sent Items gets its date sent and is flagged with no acknowledgement; one from elsewhere gets none and the page says so | High | Automated | Automated tests | — |
 | [TC-ACC-08](#tc-acc-08) | Accept refuses a line whose number and part number point at different PO lines until a person types the line it belongs to | Critical | Automated | Automated tests | — |
 | [TC-ACC-09](#tc-acc-09) | After a person types the right item and accepts, the document shows that line as matched and no longer says Accept is blocked | High | Automated | Automated tests | — |
+| [TC-ACC-10](#tc-acc-10) | A shipment notice that repeats a shipment already recorded on the PO needs a tick before Accept; a different shipment does not | Critical | Automated | Automated tests | — |
+| [TC-ACC-11](#tc-acc-11) | In Chrome, after the body of a shipment is accepted, its packing-list copy says the shipment is already recorded and is not accepted without the tick | Critical | Browser | Pass 12/01/2026 | — |
 | [TC-ACC-06](#tc-acc-06) | The PO's timeline shows each accepted line's source document | Medium | Automated | Automated tests | — |
 | [TC-PIPE-01](#tc-pipe-01) | Mail in a folder mailbox flows to Review, and accepting each document moves the PO's lines from Sent to Closed | Critical | Automated | Automated tests | — |
 | [TC-PIPE-02](#tc-pipe-02) | Scanning again and restarting the extractor read nothing twice | High | Automated | Automated tests | — |
@@ -3526,6 +3528,53 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Automated tests:** `test_accept.py::test_an_accepted_document_shows_its_accepted_line_as_matched_and_no_blocking_note`
 
 **Latest:** Owner: not recorded.
+
+
+<a id="tc-acc-10"></a>
+
+### TC-ACC-10: A shipment notice that repeats a shipment already recorded on the PO needs a tick before Accept; a different shipment does not
+
+**Priority:** Critical · **How:** Automated · **Refs:** DEC-84, DEF-036, DEC-08
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** The same shipment read twice (same tracking number, or with no tracking number the same PO lines and quantities): after the first is accepted, the second's Review page says the shipment is already recorded and shows a box to tick. Accept without the tick is refused and nothing is recorded; with the tick it is recorded and the tick is kept. A second shipment with another tracking number and quantity needs no tick.
+
+**Automated tests:** `test_accept.py::test_a_second_copy_of_a_recorded_shipment_needs_a_tick_and_is_refused_without_one`, `test_accept.py::test_the_same_lines_and_quantities_without_a_tracking_number_are_caught_too`, `test_accept.py::test_a_different_shipment_on_the_same_po_needs_no_tick`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-acc-11"></a>
+
+### TC-ACC-11: In Chrome, after the body of a shipment is accepted, its packing-list copy says the shipment is already recorded and is not accepted without the tick
+
+**Priority:** Critical · **How:** Browser · **Refs:** DEC-84, DEF-036, TC-ACC-10
+
+**Steps**
+
+1. Two made-up messages for PO SC-7001 carry one shipment (same UPS tracking number, line 1, 60 EA).
+2. Accept the first.
+3. Open the second: read the check and the box.
+4. Press Accept without ticking that box.
+
+**Expected:** The second shows the check 'already recorded on this PO' and a box 'I checked'. Accept without the box is refused with a plain message, and the document stays waiting.
+
+**Latest:** Claude, Chrome: Pass 12/01/2026. Owner: not recorded.
+
+<details><summary>Screenshot</summary>
+
+![TC-ACC-11 in Chrome](screenshots/TC-ACC-11.png)
+
+</details>
+
+<details><summary>Screenshot 2</summary>
+
+![TC-ACC-11 in Chrome](screenshots/TC-ACC-11-2.png)
+
+</details>
 
 
 <a id="tc-acc-06"></a>

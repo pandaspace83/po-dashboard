@@ -24,7 +24,7 @@ from po_dashboard.db.ledger import POLine, PurchaseOrder
 from po_dashboard.db.mail import SourceMessage
 from po_dashboard.db.models import AppUser
 from po_dashboard.db.types import Money
-from po_dashboard.extraction import matcher, review, schema
+from po_dashboard.extraction import matcher, review, schema, scoring
 from po_dashboard.extraction.matching import item_elsewhere, match_lines
 from po_dashboard.extraction.review import DEFAULT_CURRENCY, TOP_FIELDS, _message_of, _open, shown
 from po_dashboard.extraction.validate import NEEDS_TICK
@@ -182,6 +182,20 @@ def _entry(
     return "invoice", invoice.id
 
 
+def _repeats_a_shipment(db: Session, row: Any, answer: Mapping[str, Any], form: Mapping[str, str]) -> bool:
+    """Whether the shipment notice, with the values in the form, repeats a shipment already recorded on its PO."""
+    if str(answer.get("doc_type")) != "shipment_notice" or row.po_id is None:
+        return False
+    po = db.get(PurchaseOrder, row.po_id)
+    if po is None:
+        return False
+    count = min(len([x for x in answer.get("lines") or [] if isinstance(x, Mapping)]), MAX_LINES)
+    shipped = [(line_id, qty) for _, line_id, v in _assign(db, po, "shipment_notice", form, count)
+               if (qty := scoring.number(v["qty"])) is not None and qty > 0]  # fmt: skip
+    tracking = _tracking(_field(form, "f_tracking_numbers"))
+    return matcher.same_shipment(db, po.id, tracking, shipped) is not None
+
+
 def _new_po(
     db: Session, row: Any, form: Mapping[str, str], count: int, actor: AppUser, client_address: str | None
 ) -> tuple[str, int]:
@@ -275,6 +289,10 @@ def accept(
             + ", ".join(m.replace("_", " ") for m in missing)
             + "."
         )
+    if _repeats_a_shipment(db, row, answer, form):  # checked now: the other copy may have been accepted since (DEC-84)
+        if _field(form, f"tick_{matcher.ALREADY_SHIPPED}") != "1":
+            raise LedgerError(review.ALREADY_SHIPPED_REFUSED)
+        needed.append(matcher.ALREADY_SHIPPED)
     kind, entry_id = _entry(db, row, answer, form, actor, client_address)
     before = row.review_state
     row.review_state, row.reviewed_by, row.reviewed_at = "accepted", actor.id, utcnow()

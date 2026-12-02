@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -49,7 +49,7 @@ from po_dashboard.db.ledger import (
 )
 from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
 from po_dashboard.extraction import schema
-from po_dashboard.extraction.matching import PoLine, item_key
+from po_dashboard.extraction.matching import PoLine, item_key, match_lines
 from po_dashboard.extraction.scoring import norm_id, number
 from po_dashboard.extraction.validate import (
     NOTE,
@@ -386,6 +386,50 @@ def decide(
         sender_is_vendor=sender_is_vendor, earlier=earlier, recorded_invoice_numbers=invoices,
         recorded_tracking_numbers=tracking,
     )  # fmt: skip
+
+
+# ---- a shipment already recorded (DEC-84)
+
+ALREADY_SHIPPED = "already_shipped"  # worked out when the page is shown and again at Accept, never stored as a flag
+
+
+def same_shipment(
+    db: Session, po_id: int, tracking: Iterable[Any], lines: Sequence[tuple[int, Decimal]]
+) -> Shipment | None:
+    """The shipment already recorded for this PO that a shipment notice repeats: one with a tracking number in common,
+    or with exactly the same PO lines and quantities. A vendor often sends one shipment twice, in the email body and in
+    the attached packing list, and accepting both would count the goods twice (DEF-036)."""
+    boxes = {_tracking_key(t) for t in tracking if t is not None and _tracking_key(t)}
+    wanted = sorted((line_id, qty.normalize()) for line_id, qty in lines)
+    shipments = db.scalars(select(Shipment).where(Shipment.po_id == po_id).order_by(Shipment.id))
+    for shipment in shipments:
+        recorded = {_tracking_key(t) for t in db.scalars(
+            select(ShipmentTracking.tracking_number).where(ShipmentTracking.shipment_id == shipment.id))}  # fmt: skip
+        if shipment.tracking_number:
+            recorded.add(_tracking_key(shipment.tracking_number))
+        if boxes & recorded:
+            return shipment
+        rows = db.execute(
+            select(ShipmentLine.po_line_id, ShipmentLine.qty).where(ShipmentLine.shipment_id == shipment.id)
+        )
+        got = sorted((line_id, qty.normalize()) for line_id, qty in rows)
+        if wanted and got == wanted:
+            return shipment
+    return None
+
+
+def shipped_lines_of(db: Session, po_id: int, answer: Mapping[str, Any]) -> list[tuple[int, Decimal]]:
+    """A shipment notice's lines as (PO line id, quantity), matched the way Accept matches them; a line that matches
+    no PO line, or has no quantity, is left out (Accept refuses such a line anyway)."""
+    lines = [x for x in answer.get("lines") or [] if isinstance(x, Mapping)]
+    matched = match_lines(lines, po_lines_for(db, po_id, "shipment_notice"))
+    ids = {n: i for i, n in db.execute(select(POLine.id, POLine.line_no).where(POLine.po_id == po_id))}
+    out: list[tuple[int, Decimal]] = []
+    for line, m in zip(lines, matched, strict=True):
+        qty = number(line.get("qty"))
+        if m is not None and m in ids and qty is not None and qty > 0:
+            out.append((ids[m], qty))
+    return out
 
 
 def own_domain_of(db: Session, message: SourceMessage) -> str | None:

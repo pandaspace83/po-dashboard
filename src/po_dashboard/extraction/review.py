@@ -58,7 +58,13 @@ FLAG_WORDS = {
     "lines_not_covered": "The document covers some, not all, of the PO's open lines.",
     "charge_present": "The document lists a charge (freight, tariff, tax or other). Shown only.",
     "forwarded_by_company": "Forwarded by someone at the company; the vendor was read from the message it forwarded.",
+    matcher.ALREADY_SHIPPED: "A shipment with the same tracking number, or the same lines and quantities, is already "
+    "recorded on this PO. Accepting this one counts the goods again, so do it only for a second shipment.",
 }
+ALREADY_SHIPPED_REFUSED = (
+    "A shipment with the same tracking number, or the same lines and quantities, is already recorded on this PO. If "
+    "this really is a second shipment, tick the box to say you checked; if it is the same one, reject this document."
+)
 # line_unassigned with the field line_no: the line's number and its item point at different PO lines (DEC-80)
 LINE_DISAGREES = (
     "This line's number points at one PO line and its part number at another. Type the PO line it belongs to, or "
@@ -323,6 +329,11 @@ def message_view(db: Session, store: FileStore, message_id: int) -> tuple[Source
         lines = _lines(db, row, answer, raw, final.get("lines") if final is not None else None) if answer else []
         if final is not None:  # what a person accepted, not what the model read
             _show_accepted(final, top, lines)
+        if row.review_state in OPEN_STATES and doc_type == "shipment_notice" and row.po_id and answer and (
+            matcher.same_shipment(db, row.po_id, answer.get("tracking_numbers") or [],
+                                  matcher.shipped_lines_of(db, row.po_id, answer))  # fmt: skip
+        ):  # worked out now, not when it was read: the other copy may have been accepted since (DEC-84)
+            flags = [*flags, FlagView(matcher.ALREADY_SHIPPED, "check", FLAG_WORDS[matcher.ALREADY_SHIPPED], tick=True)]
         unassigned = sum(1 for f in flags if f.blocks)
         po = db.get(PurchaseOrder, row.po_id) if row.po_id else None
         views.append(DocView(

@@ -415,3 +415,62 @@ def test_an_accepted_document_shows_its_accepted_line_as_matched_and_no_blocking
     after = client.get(f"/review/message/{message.id}").text
     assert "No PO line matched" not in after and "Accept is blocked" not in after
     assert 'value="BLT-M8x40"' in after and "Line 1: BLT-M8x40" in after
+
+
+# ---- the same shipment twice: in the body and in the packing list (DEC-84, DEF-036)
+
+
+def ship_reply(qty: int = 60, tracking: tuple[str, ...] = ("1Z999AA10123456784",)) -> dict[str, Any]:
+    return answer(doc_type="shipment_notice", po_number="4569586", carrier="UPS", ship_date="2026-11-30",
+                  tracking_numbers=list(tracking), lines=[line(1, "BLT-M8x40", qty)])  # fmt: skip
+
+
+def two_copies(env, db, store, first: dict[str, Any], second: dict[str, Any]) -> tuple[Extraction, Extraction]:  # noqa: ANN001
+    (one,) = read(env, db, store, first, body="PO 4569586 shipped UPS 1Z999AA10123456784 BLT-M8x40 60", subject="Ship")
+    _, two = read(env, db, store, second, body="Packing list PO 4569586 1Z999AA10123456784 BLT-M8x40 60",
+                  subject="Packing list")  # fmt: skip
+    return one, two
+
+
+def packing_list(db: Session) -> int:
+    return db.scalars(select(SourceMessage.id).where(SourceMessage.subject == "Packing list")).one()
+
+
+def test_a_second_copy_of_a_recorded_shipment_needs_a_tick_and_is_refused_without_one(
+    env, db, store, world, client: TestClient
+) -> None:  # noqa: ANN001
+    one, two = two_copies(env, db, store, ship_reply(), ship_reply())
+    assert accept(client, one).status_code == 303
+    page = client.get(f"/review/message/{packing_list(db)}").text
+    assert 'name="tick_already_shipped"' in page and "already recorded on this PO" in page
+    db.expire_all()
+    refused = accept(client, two)
+    assert refused.status_code == 400 and "already recorded on this PO" in refused.text
+    db.expire_all()
+    assert len(db.scalars(select(Shipment)).all()) == 1 and rows(db)[1].review_state == "waiting"
+    assert accept(client, two, tick_already_shipped="1").status_code == 303  # a person says it is a second shipment
+    db.expire_all()
+    assert len(db.scalars(select(Shipment)).all()) == 2
+    assert "already_shipped" in json.loads(rows(db)[1].final or "")["ticks"]
+
+
+def test_the_same_lines_and_quantities_without_a_tracking_number_are_caught_too(
+    env, db, store, world, client: TestClient
+) -> None:  # noqa: ANN001
+    one, two = two_copies(env, db, store, ship_reply(tracking=()), ship_reply(tracking=()))
+    assert accept(client, one).status_code == 303
+    db.expire_all()
+    refused = accept(client, two)
+    assert refused.status_code == 400 and "already recorded on this PO" in refused.text
+    assert len(db.scalars(select(Shipment)).all()) == 1
+
+
+def test_a_different_shipment_on_the_same_po_needs_no_tick(env, db, store, world, client: TestClient) -> None:  # noqa: ANN001
+    one, two = two_copies(env, db, store, ship_reply(qty=60), ship_reply(qty=40, tracking=("1Z999AA10999999999",)))
+    assert accept(client, one).status_code == 303
+    page = client.get(f"/review/message/{packing_list(db)}").text
+    assert 'name="tick_already_shipped"' not in page
+    db.expire_all()
+    assert accept(client, two).status_code == 303
+    db.expire_all()
+    assert len(db.scalars(select(Shipment)).all()) == 2
