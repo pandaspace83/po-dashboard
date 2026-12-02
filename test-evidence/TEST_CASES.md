@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**239 cases:** 59 Critical, 157 High, 23 Medium; 4 terminal, 153 automated, 78 browser, 4 owner only.
+**240 cases:** 60 Critical, 157 High, 23 Medium; 4 terminal, 154 automated, 78 browser, 4 owner only.
 
 Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit e84cbf0 with uncommitted changes: **78 of 78** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -167,6 +167,7 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-MATCH-04](#tc-match-04) | With no number at all, equal items and quantities on one open PO of the sender's vendor propose it | High | Automated | Automated tests | — |
 | [TC-MATCH-05](#tc-match-05) | Emailed POs find their vendor; documents with no order facts and the company's own mail are filed | High | Automated | Automated tests | — |
 | [TC-MATCH-06](#tc-match-06) | The extractor stores the match, the state and the flags (no text), and the lists and candidates work | High | Automated | Automated tests | — |
+| [TC-MATCH-07](#tc-match-07) | A document that prints no PO number takes it from its email (subject or quoted message), only for one PO of its own vendor named after a PO label | Critical | Automated | Automated tests | — |
 | [TC-REV-01](#tc-rev-01) | A person reviews a read document: the lists, the text beside the fields and the PO line, Reject, Attach and File | High | Browser | Pass 12/01/2026 | Not yet run |
 | [TC-REV-02](#tc-rev-02) | The lists and Home count what waits, and an unknown place shows the first list | High | Automated | Automated tests | — |
 | [TC-REV-03](#tc-rev-03) | The message page shows the escaped text, editable fields, the PO line beside each line and the ticks | High | Automated | Automated tests | — |
@@ -3259,6 +3260,23 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** A read document ends waiting, unmatched or no_facts with its PO and vendor; flags hold names, lines and fields only; a bug in matching fails the document once in fixed words; the PO lines carry what is open, the last promised date and closed lines; duplicates, a person's choice and a planted instruction naming another vendor's PO are handled; the Unmatched and No order facts lists are newest first and the candidates put the numbers' POs first.
 
 **Automated tests:** `test_matching.py::test_the_extractor_stores_the_match_the_state_and_flags_without_document_text`, `test_matching.py::test_a_bug_in_matching_fails_the_document_once_with_fixed_words`, `test_matching.py::test_the_pos_lines_carry_what_is_open_for_each_kind_and_the_last_promised_date`, `test_matching.py::test_a_second_copy_of_a_waiting_document_is_a_duplicate`, `test_matching.py::test_a_persons_choice_is_validated_against_the_chosen_po`, `test_matching.py::test_a_planted_instruction_naming_another_vendors_po_is_flagged_for_a_person`, `test_matching.py::test_the_unmatched_candidates_put_the_numbers_first_then_the_senders_open_pos`, `test_matching.py::test_the_two_lists_hold_their_documents_newest_first`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-match-07"></a>
+
+### TC-MATCH-07: A document that prints no PO number takes it from its email (subject or quoted message), only for one PO of its own vendor named after a PO label
+
+**Priority:** Critical · **How:** Automated · **Refs:** DEC-86, DEF-025, DEC-71, DEC-08
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** Subject 'Confirmation for your Purchase Order#: 4569586' or a quoted 'Purchase Order 4569586' in the body matches PO 4569586 with the note po_from_thread and no sender tick. Two of the vendor's POs, another vendor's PO, an unknown sender, a number with no PO label or inside a longer number: unmatched. The document's own PO number always wins; one the app does not have leaves it for a person. Through the real reading pipeline too.
+
+**Automated tests:** `test_thread_po.py::test_the_subject_names_the_po_of_a_document_that_prints_none`, `test_thread_po.py::test_the_quoted_earlier_message_in_the_body_counts_too`, `test_thread_po.py::test_two_pos_of_the_vendor_in_the_thread_leave_it_for_a_person`, `test_thread_po.py::test_another_vendors_po_or_an_unknown_sender_never_matches`, `test_thread_po.py::test_a_number_needs_a_po_label_and_must_stand_alone`, `test_thread_po.py::test_the_documents_own_po_number_always_wins`, `test_thread_po.py::test_a_document_read_from_the_mailbox_takes_the_po_from_its_email`
 
 **Latest:** Owner: not recorded.
 

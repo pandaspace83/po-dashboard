@@ -1820,6 +1820,17 @@ tests = ["test_matching.py::test_the_extractor_stores_the_match_the_state_and_fl
 
 
 [[case]]
+id = "TC-MATCH-07"
+area = "Matching"
+title = "A document that prints no PO number takes it from its email (subject or quoted message), only for one PO of its own vendor named after a PO label"
+priority = "Critical"
+kind = "automated"
+refs = ["DEC-86", "DEF-025", "DEC-71", "DEC-08"]
+steps = ["Covered by the tests named."]
+expected = "Subject 'Confirmation for your Purchase Order#: 4569586' or a quoted 'Purchase Order 4569586' in the body matches PO 4569586 with the note po_from_thread and no sender tick. Two of the vendor's POs, another vendor's PO, an unknown sender, a number with no PO label or inside a longer number: unmatched. The document's own PO number always wins; one the app does not have leaves it for a person. Through the real reading pipeline too."
+tests = ["test_thread_po.py::test_the_subject_names_the_po_of_a_document_that_prints_none", "test_thread_po.py::test_the_quoted_earlier_message_in_the_body_counts_too", "test_thread_po.py::test_two_pos_of_the_vendor_in_the_thread_leave_it_for_a_person", "test_thread_po.py::test_another_vendors_po_or_an_unknown_sender_never_matches", "test_thread_po.py::test_a_number_needs_a_po_label_and_must_stand_alone", "test_thread_po.py::test_the_documents_own_po_number_always_wins", "test_thread_po.py::test_a_document_read_from_the_mailbox_takes_the_po_from_its_email"]
+
+[[case]]
 id = "TC-REV-01"
 area = "Review screens"
 title = "A person reviews a read document: the lists, the text beside the fields and the PO line, Reject, Attach and File"

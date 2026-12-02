@@ -504,8 +504,8 @@ version until after the demo. Merge only when the owner says so.
 - [x] FT-1 DEC-85: fewer false `value_not_in_source` checks (`$.3000`; codes and quantities glued in PDF text). Tests;
   golden-set check on the stored v3 answers (no model run); count the false checks on the real demo documents before
   and after.
-- [ ] FT-2 DEC-86: a missing PO number is taken from the email thread (`po_from_thread`). Tests, including a stray
-  reference code (DEF-025) and two PO numbers in one thread.
+- [x] FT-2 DEC-86: a missing PO number is taken from the email thread (`po_from_thread`). Tests, including a stray
+  reference code (DEF-025) and two PO numbers in one thread. **Done 2026-12-02 (branch):** TC-MATCH-07, 7 tests.
 - [ ] FT-3 DEC-87: the second copy of a shipment in the same email is filed when the first is accepted. Tests and a
   Chrome case.
 - [ ] FT-4 Re-run the demo documents through the new rules on a copy (re-match the stored answers, no model run) and

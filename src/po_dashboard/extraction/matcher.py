@@ -110,6 +110,9 @@ def vendor_of_domain(db: Session, domain: str | None) -> int | None:
 
 # a note flag: the vendor was read from a message the company's own people forwarded (DEC-82)
 FORWARDED = "forwarded_by_company"
+FROM_THREAD = "po_from_thread"  # a note: the PO number came from the email the document came in (DEC-86)
+# "PO 8097", "P.O. #8097", "Purchase Order#: 8097", "Order No. 8097": a number counts only after such a label
+_PO_LABEL = r"(?:p\.?\s*o\.?|purchase\s+order|order)\s*(?:#|no\.?|number)?\s*[:#]?\s*"
 
 
 def forwarded_vendor(
@@ -274,6 +277,25 @@ def _same_lines(db: Session, po_id: int, answer: Mapping[str, Any]) -> bool:
     return True
 
 
+def po_from_thread(db: Session, text: str, vendor_id: int) -> int | None:
+    """The one PO of this vendor that the email's subject and body name after a PO label (DEC-86), or None when they
+    name none or several. Only POs already in the app count, and only the vendor's own: a stray reference code or
+    another vendor's PO never matches (DEF-025)."""
+    if not text.strip():
+        return None
+    found: set[int] = set()
+    for po_id, number_ in db.execute(
+        select(PurchaseOrder.id, PurchaseOrder.po_number).where(PurchaseOrder.vendor_id == vendor_id)
+    ):
+        written = str(number_ or "").strip()
+        if not written:
+            continue
+        pattern = _PO_LABEL + re.escape(written) + r"(?![A-Za-z0-9])"
+        if re.search(r"(?<![A-Za-z0-9])" + pattern, text, re.IGNORECASE):
+            found.add(po_id)
+    return next(iter(found)) if len(found) == 1 else None
+
+
 def find_po(db: Session, answer: Mapping[str, Any], sender_vendor: int | None) -> tuple[int | None, bool]:
     """(the PO, whether a PO number alone backed it). A PO of None means a person must choose."""
     by_number = _by_number(db)
@@ -327,6 +349,7 @@ def decide(
     db: Session, answer: Mapping[str, Any], text: str, message: SourceMessage, document: SourceDocument, *,
     own_domain: str | None, today: date, read_in_part: bool = False, own_id: int | None = None,
     force_po_id: int | None = None, forwarded: Iterable[str] = (), company_domains: frozenset[str] = frozenset(),
+    thread_text: str = "",
 ) -> Decision:  # fmt: skip
     """Match one read document and compute its flags. `force_po_id` is a person's own choice from the Unmatched list
     (PD-4.4's Attach to a PO): the PO is not searched for, and the document is validated against it. `forwarded` holds
@@ -334,12 +357,14 @@ def decide(
     doc_type = str(answer.get("doc_type"))
     ocr = document.kind == "image"  # scanned PDFs read by OCR are not told apart yet (PD-4.3 follow-up)
     sender_vendor = vendor_of_domain(db, address_domain(message.sender))
-    via_forward = False
+    via_forward = via_thread = False
 
     def validated(po_id: int | None, vendor_id: int | None, state: str, **context: Any) -> Decision:
         flags = validate(answer, text, Context(today=today, ocr=ocr, read_in_part=read_in_part, **context))
         if via_forward:
             flags.append(Flag(FORWARDED, NOTE))
+        if via_thread:
+            flags.append(Flag(FROM_THREAD, NOTE))
         return Decision(state, po_id, vendor_id, flags)
 
     if doc_type == "purchase_order":  # an emailed PO (DEC-17): the vendor from the recipients
@@ -362,6 +387,10 @@ def decide(
         backed_by_number_only = False
     else:
         po_id, backed_by_number_only = find_po(db, answer, sender_vendor)
+        if po_id is None and sender_vendor is not None and not norm_id(answer.get("po_number")):
+            # the document prints no PO number: the email it came in may name one of this vendor's POs (DEC-86)
+            po_id = po_from_thread(db, f"{message.subject or ''}\n{thread_text}", sender_vendor)
+            via_thread = po_id is not None
     if po_id is None:
         return validated(None, sender_vendor, UNMATCHED)
     po = db.get(PurchaseOrder, po_id)
