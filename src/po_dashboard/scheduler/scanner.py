@@ -89,6 +89,8 @@ class Scanner:
     def _open_by_setting(self, mailbox: Mailbox) -> MailSource:
         with Session(self.engine) as db:
             unread_only = settings_table.flag(db, "unread_only")
+        if unread_only:
+            mailbox.read_since = None  # the copy in hand, not the stored row: unread mail needs no start date (DEC-83)
         return open_source(mailbox, unread_only=unread_only)
 
     # ---- storing

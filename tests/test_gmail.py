@@ -260,6 +260,13 @@ def test_unread_only_reads_just_the_unread_mail_on_a_first_read() -> None:
     assert len(everything.messages) == 2
 
 
+def test_unread_only_asks_for_no_date() -> None:
+    fake = FakeGmail()
+    source_for(fake, since=datetime(2026, 11, 1, tzinfo=UTC), unread_only=True).fetch_new(INBOX, None)
+    listing = next(r for r in fake.requests if r.url.path.endswith("/messages"))
+    assert listing.url.params["q"] == "is:unread"
+
+
 def test_unread_only_skips_new_mail_that_was_read_before_the_scan() -> None:
     fake = FakeGmail()
     source = source_for(fake, since=datetime(2026, 11, 1, tzinfo=UTC), unread_only=True)

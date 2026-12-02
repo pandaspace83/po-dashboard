@@ -190,10 +190,9 @@ class GmailSource:
         since = self._since or datetime.now(UTC) - timedelta(days=FALLBACK_DAYS)
         ids: list[str] = []
         token = ""
+        query = "is:unread" if self._unread_only else f"after:{int(since.timestamp())}"  # DEC-83: no date for unread
         while len(ids) < BACKLOG_CAP:
-            params: dict[str, str | int] = {"labelIds": LABELS[folder], "q": f"after:{int(since.timestamp())}"
-                                                 + (" is:unread" if self._unread_only else ""),
-                                            "maxResults": 100}  # fmt: skip
+            params: dict[str, str | int] = {"labelIds": LABELS[folder], "q": query, "maxResults": 100}
             if token:
                 params["pageToken"] = token
             page = self._get("/messages", params)
