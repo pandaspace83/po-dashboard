@@ -483,6 +483,16 @@ possible. Throwaway demo data folder from `scripts/real_mail_check.py`, with the
 - [x] (7) **Forwarded mail (DEC-82, owner 2026-12-01):** (a) `extraction/forwarded.py` reads the From: addresses of a forward;
   (b) the setting `company_domains` (Settings page); (c) the matcher uses the original sender's vendor, and the new note
   flag `forwarded_by_company`; (d) tests and one Chrome check (TC-FWD-01 to 03); (e) the demo data re-matched. **(a) to (e) done 2026-12-01**: 1854 tests, Chrome 76 of 76 (DEF-035, a one-off screenshot timeout, logged and retested); the demo data re-matched: four documents lost sender_not_vendor and show the forward note.
+- [x] (8) **Done 2026-12-01/02:** DEC-83 (Gmail reads only unread mail, no start-date check, a Settings switch); Review page
+  fixes (stale intro text, wider line table, an accepted document shows its accepted lines as matched, TC-ACC-09);
+  DEF-036 fixed by DEC-84 (a shipment already recorded on the PO needs a tick, TC-ACC-10 and 11); the full-flow walk
+  (Review, Accept, attach, follow-up draft, Assistant) on a restored copy. Clean demo folder `po-dashboard-demo-data/demo`,
+  backup `backup-2026-12-01-clean`.
+- [ ] (9) **After the demo (owner, 2026-12-02):** (a) label the company's own PO copies in Unmatched ("Our PO, nothing to do")
+  once the client confirms; (b) fold **Load from QuickBooks** and **Import CSV or Excel** into one **Upload POs**
+  button (each page already recognises the other's file and hands it over); (c) the model glues a line number onto
+  some PDF item codes (`6918-18352`); (d) the Assistant's "Insufficient information" line before its list of open
+  lines; (e) consider dropping the Home tab (the logo already goes home) if the top bar stays crowded.
 - Not in the demo: the app sending email (OPEN-41), phone (OPEN-40), the cloud.
 
 ## Phase 9: Assistant: questions about the records (approved 2026-11-13)
