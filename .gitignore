@@ -57,6 +57,9 @@ scratch/
 # Test-cycle workbooks hold a tester's results and signature; they stay on this Mac (owner, 2026-11-07)
 test-evidence/workbooks/
 
+# Model scoring reports and run logs: kept on this Mac (PLAN PD-9.13, SCORING.md)
+evals/reports/
+
 # Laptop-only notes
 LEARNING_JOURNAL.md
 

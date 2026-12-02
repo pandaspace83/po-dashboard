@@ -16,7 +16,8 @@ Python (FastAPI, SQLite), server-rendered pages with HTMX, and Ollama with `qwen
 
 The company's own system (QuickBooks) holds the records. This app is an **early warning** on top of it. It catches what
 a vendor said by email, shows which PO lines are late, short, slipped or unanswered, and tells the purchaser before they
-would notice on their own. It is judged by whether it helps with that, not by whether it keeps records.
+would notice on their own. It is judged by whether it helps with that, not by whether it keeps records. It never
+connects to QuickBooks: everything it knows comes from the mailbox, and uploads are an optional extra (DEC-88).
 
 ## Scope
 
@@ -32,14 +33,18 @@ would notice on their own. It is judged by whether it helps with that, not by wh
 **Not in version 1**
 - Sending, moving or deleting mail: the app only ever reads (DEC-07). Automatic vendor email is a later decision.
 - Cloud services of any kind: no cloud model, no cloud hosting, no telemetry (DEC-01).
-- More than one mailbox, carrier look-ups, and automatic acceptance of what the model reads.
+- More than one mailbox, carrier look-ups, and automatic acceptance of what the model reads (Phase 10 adds it after a
+  measured gate, DEC-96).
 
 ## Approach
 
 - **Spec first.** Requirements, decisions, architecture and a phased plan are written and agreed before code, and each
   phase starts by bringing the documents in line with what really happened.
-- **A person accepts everything.** The model is the best local option, not a certain one, so nothing it reads changes a
-  PO until someone accepts it (DEC-08). It never guesses a PO.
+- **A person accepts everything, until it is measured.** The model is the best local option, not a certain one, so
+  nothing it reads changes a PO until someone accepts it (DEC-08). It never guesses a PO. From Phase 10 the app takes
+  on a kind of decision only after it has matched a person's decisions in shadow mode, with an off switch, a daily
+  summary and a way to take any of it back (DEC-96). Every AI step stays local, checked by code, reversible and
+  audited (DEC-89).
 - **Documents are data.** Email and attachment text is fenced in every prompt and never acts as an instruction (DEC-09);
   the reading of each file runs in a separate, sandboxed process with limits (DEC-53), because hostile files are expected.
 - **Local only, and private.** Everything stays on the office Mac. Mailbox secrets live in the macOS Keychain. This
@@ -55,12 +60,13 @@ would notice on their own. It is judged by whether it helps with that, not by wh
 | 1 | Sign-in, purchase orders, vendors, imports, line status, dashboard, audit trail | Done |
 | 2 | The golden set and the scoring code | Done (the full model score comes with Phase 4) |
 | 3 | Mail sources, storing and reading documents, the scanner, Gmail, the Mailboxes screen | Built; the Gmail check with the real account is the owner's last step |
-| 4 | Reading documents with the model, matching, validation, the review queue | Built and tested with a stub model, including one that obeys planted instructions (PD-4.6, DEC-73). The accuracy score on the 14b model (PD-4.7): its whole-pipeline script is built and checked without the model; the 14b run is overnight |
+| 4 | Reading documents with the model, matching, validation, the review queue | Built and tested, including a stub model that obeys planted instructions (PD-4.6, DEC-73). The 14b model met every target on the golden set (PD-4.7, prompt v3, 2026-11-27) and ran on real mail in the client demo (2026-12-02) |
 | 5 | Alerts and follow-up | Built (PD-5.0 to PD-5.5): the rules engine is built (PD-5.1: six vendor rules kept as stored alerts, one late test shared with Open items, run after each accept or entry and hourly) and drafted messages (PD-5.3). The thresholds page is built (PD-5.1b, admin Settings). The Follow-ups screen is built (PD-5.2). The dashboard strip, health banner and accessibility tests are built (PD-5.4, PD-5.5). Phase 5 is complete |
 | 6 | The company's mail system, the office Mac, running for real | Not started |
 | 7 | A second machine, the final audit, release | Not started |
 | 8 | Customer orders: customer POs reconciled against QuickBooks sales invoices (asked for 2026-11-12, built before Phase 4 resumes) | Built on synthetic records (PD-8.0 to 8.7): customers, customer POs, the QuickBooks sales import, the matching engine, the screens and exception queue. Not yet tried on a real export (OPEN-22); customer POs by email wait for Phase 4 (PD-8.8) |
 | 9 | The assistant: questions about the records, with sources (asked for 2026-11-12) | Stage 1 built and reviewed by the owner (PD-9.0 to PD-9.7): try it with `po-dashboard assistant ask "<question>" --synthetic`. Stage 2 built (PD-9.8 to PD-9.12, DEC-77): the Assistant page in the top bar answers from the live records, read only, with each source and email linked; vendor performance on each vendor's page; security review done and the 14b timed run passed 106 of 107 (PD-9.13). Searching email text is PO Dashboard 2.0 |
+| 10 | Email only: each email read completely, vendors and customers learned from email, one order file per PO kept right by a loop (splits, copies, gaps), learned rules from corrections, a local resolver agent, then decisions the app takes by itself after a measured gate (owner, 2026-12-02) | Planned: decisions written (DEC-88 to DEC-96); design and scoring next (PD-10.0) |
 
 ## The documents
 

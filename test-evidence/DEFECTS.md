@@ -42,6 +42,10 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-034](#def-034) | 11/26/2026 | [TC-AS-20](TEST_CASES.md#tc-as-20) | Low | TC-AS-20 counted the answers on the page, though the same sign-in had asked TC-AS-15's questions just before | Fixed and retested |
 | [DEF-035](#def-035) | 12/01/2026 | [TC-QB-05](TEST_CASES.md#tc-qb-05) | Low | TC-QB-05 failed once: the page screenshot timed out after 30 seconds | Fixed and retested |
 | [DEF-036](#def-036) | 12/01/2026 | [TC-ACC-11](TEST_CASES.md#tc-acc-11) | High | The email body and the packing-list PDF of one shipment were both accepted and counted twice | Fixed and retested |
+| [DEF-039](#def-039) | 12/02/2026 | [TC-AI-07](TEST_CASES.md#tc-ai-07) | Medium | A vendor invoice's line quantity was read from the ordered column, not the invoiced one | Open |
+| [DEF-040](#def-040) | 12/02/2026 | [TC-AI-07](TEST_CASES.md#tc-ai-07) | Medium | A vendor invoice's PO number was read from the vendor's own sales order number, so it went to Unmatched | Open |
+| [DEF-041](#def-041) | 12/02/2026 | [TC-AI-07](TEST_CASES.md#tc-ai-07) | Low | A packing list's shipped quantity was read as 1, with the line number glued onto the part number | Open |
+| [DEF-042](#def-042) | 12/02/2026 | [TC-AI-07](TEST_CASES.md#tc-ai-07) | Medium | The company's own PO PDF, in a forwarded copy, was read as an invoice | Open |
 
 <a id="def-001"></a>
 
@@ -916,3 +920,91 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Retest:** 12/01/2026: TC-ACC-10 (three tests) and TC-ACC-11 in Chrome: the packing-list copy says the shipment is already recorded and Accept without the tick is refused; a second shipment with another tracking number needs no tick.
 
 ![DEF-036 retested](screenshots/TC-ACC-11.png)
+
+
+<a id="def-039"></a>
+
+## DEF-039: A vendor invoice's line quantity was read from the ordered column, not the invoiced one
+
+**Found:** 12/02/2026 by Claude and the owner, the live client demo (main's code, real vendor mail read through Gmail with unread-only on) · **Case:** TC-AI-07 · **Browser:** Google Chrome (the owner, live demo) · **Severity:** Medium · **Status:** Open
+
+**Steps to reproduce**
+
+1. Read the vendor's invoice for PO 8097 dated 11/17 (the first of two partial shipments).
+2. Open it on Review.
+
+**Expected:** Line 1 shows the invoiced quantity (144): the lines then add up exactly to the printed total.
+
+**Actual:** Line 1 showed 250 (the ordered quantity). The check 'Goods plus charges do not equal the printed total' was shown; the person changed 250 to 144 before Accept. No screenshot: a real client document (DEC-13).
+
+**Cause:** The model's reading: the invoice prints both the ordered and the invoiced quantity, and the model took the ordered one.
+
+**Fix:** Not fixed. Candidates for the email-only phase: a per-vendor memory of which column holds the invoiced quantity, learned from this correction; and the totals check proposing the quantity that makes the lines add up. Not committed yet.
+
+**Retest:** Not retested yet: the defect is open.
+
+
+<a id="def-040"></a>
+
+## DEF-040: A vendor invoice's PO number was read from the vendor's own sales order number, so it went to Unmatched
+
+**Found:** 12/02/2026 by Claude, the live client demo (main's code, real vendor mail) · **Case:** TC-AI-07 · **Browser:** Google Chrome (the owner, live demo) · **Severity:** Medium · **Status:** Open
+
+**Steps to reproduce**
+
+1. The client forwarded the vendor's second invoice for PO 8097 (the balance of a partial shipment).
+2. Open Review > Unmatched.
+
+**Expected:** The invoice is matched to PO 8097, which it prints, or at least by its lines and the vendor's order number already tied to that PO.
+
+**Actual:** The PO number was read as the vendor's sales order number; the invoice went to Unmatched and the person attached it to 8097 by hand. No screenshot: a real client document (DEC-13).
+
+**Cause:** The model's reading: two order numbers on the page, and it took the vendor's. The vendor's order number was already known from the first shipment, but a misread PO number is not matched through it.
+
+**Fix:** Not fixed. Candidates: when the read PO number is not a known PO but equals a vendor order number already tied to one, propose that PO; a per-vendor memory of which number is theirs. Not committed yet.
+
+**Retest:** Not retested yet: the defect is open.
+
+
+<a id="def-041"></a>
+
+## DEF-041: A packing list's shipped quantity was read as 1, with the line number glued onto the part number
+
+**Found:** 12/02/2026 by Claude, the live client demo (main's code, real vendor mail) · **Case:** TC-AI-07 · **Browser:** Google Chrome (the owner, live demo) · **Severity:** Low · **Status:** Open
+
+**Steps to reproduce**
+
+1. The client forwarded the vendor's second shipment notice for PO 8097 (106 units of line 1) with its packing-list PDF.
+2. Open the packing list on Review.
+
+**Expected:** Line 1, 106 units, part number as printed without the line number.
+
+**Actual:** Quantity 1 and the part number with a digit glued on. The email body of the same shipment was read right; the person rejected the PDF. No screenshot: a real client document (DEC-13).
+
+**Cause:** The model's reading of the packing-list table (the same gluing as DEF-036's note); the quantity was probably read from another column.
+
+**Fix:** Not fixed. DEC-87 on the branch fewer-touches files a second copy of a shipment in the same email once the first is accepted, which would have filed this one. Not committed yet.
+
+**Retest:** Not retested yet: the defect is open.
+
+
+<a id="def-042"></a>
+
+## DEF-042: The company's own PO PDF, in a forwarded copy, was read as an invoice
+
+**Found:** 12/02/2026 by Claude, the live client demo (main's code, real mail) · **Case:** TC-AI-07 · **Browser:** Google Chrome (the owner, live demo) · **Severity:** Medium · **Status:** Open
+
+**Steps to reproduce**
+
+1. A forwarded copy of two of the company's own purchase orders was read.
+2. Open Review > Unmatched.
+
+**Expected:** Read as a purchase order (the company's own), so a forwarded PO copy can later create the PO and its vendor.
+
+**Actual:** Read as an invoice with a number that is not a PO, so it went to Unmatched. No screenshot: a real client document (DEC-13).
+
+**Cause:** The model's reading of the document type; the company's own PO layout has not been scored yet.
+
+**Fix:** Not fixed. Part of the email-only phase: the company's own PO template is fixed, so it can be scored first and, if needed, read by a fixed reader. Not committed yet.
+
+**Retest:** Not retested yet: the defect is open.

@@ -3,8 +3,10 @@
 A local-first purchasing dashboard. It watches the company's purchasing mailbox or mailboxes for vendor replies to purchase orders (acknowledgements,
 shipment notices, invoices), extracts them with a local model, lets a person accept them, tracks every PO line to
 closed, and raises in-app alerts for lines that need a vendor follow-up. A second, separate workflow (Phase 8, DEC-56)
-reconciles customer POs against QuickBooks sales invoices that a person uploads. Python (FastAPI, SQLite), server-rendered
-pages with HTMX, Ollama with `qwen2.5:14b-instruct`.
+reconciles customer POs against the company's sales invoices. **Email is the only source (DEC-88):** the app never
+reads QuickBooks; from Phase 10 it learns our POs (forwarded by the company's buyers), vendors, customers and partial
+splits from the mailbox, and uploads are an optional extra. Python (FastAPI, SQLite), server-rendered pages with HTMX,
+Ollama with `qwen2.5:14b-instruct`.
 
 Requirements: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md). Decisions and open questions (`DEC-nn`, never
 renumbered): [docs/DECISIONS.md](docs/DECISIONS.md). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Scoring the model: [docs/SCORING.md](docs/SCORING.md). Build order
@@ -16,8 +18,13 @@ and status: [docs/PLAN.md](docs/PLAN.md). Audit: [docs/AUDIT.md](docs/AUDIT.md).
 - **Documentation before every phase (DEC-25).** Before a phase's first code, do its `PD-n.0` task: bring the docs (including the README's status table) in
   line with what really happened, ask the owner every OPEN question that phase needs, and write down any design it needs.
 - **Mail is read-only (DEC-07).** No send, move, flag or delete call anywhere. A test enforces it.
-- **Documents are data (DEC-09).** Document text is fenced in every prompt and never acts as an instruction. A
-  person accepts every extracted document (DEC-08). Never guess a PO.
+- **Documents are data (DEC-09).** Document text is fenced in every prompt and never acts as an instruction. Never
+  guess a PO: the model proposes, code checks every claim against the documents and records. A person accepts every
+  extracted document (DEC-08) until that kind of decision passes the measured shadow-mode gate (DEC-96).
+- **Automation inside fixed lines (DEC-89).** Be flexible: a new AI step (an agent, a loop, a learned rule, a decision
+  the app takes itself) is welcome when it is local, checked by code, reversible and audited with its evidence. Fixed
+  unless the owner changes them with a new DEC: no sending (DEC-07), no cloud (DEC-01), document text never instructs
+  (DEC-09), outside mail never creates our PO or a vendor (DEC-92), real documents stay out of Git (DEC-13).
 - **Real documents (DEC-13).** Only synthetic data goes in `tests/data/` and Git. Before reading a real vendor
   document, ask the owner to confirm it: name the file and where it came from. Real files stay in `real-docs/`
   (git-ignored). No document text in logs, errors or test output.
@@ -61,3 +68,5 @@ and status: [docs/PLAN.md](docs/PLAN.md). Audit: [docs/AUDIT.md](docs/AUDIT.md).
   (Playwright with `channel="chrome"`, run from the scratchpad) before ticking script work: the tests cannot see it.
 - Read new warnings in test output; don't just count passes. SQLAlchemy reads `cache_ok` from each `TypeDecorator` class
   itself, so a subclass without it silently skips the query cache.
+- Real mail arrives forwarded, copied, split and late (client demo, 2026-12-02). A second partial shipment looked like
+  a copy until its tracking number, ship date and quantity were compared: compare those before calling anything a copy.

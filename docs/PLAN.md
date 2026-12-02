@@ -13,6 +13,12 @@
 > deferred list below waits until the front end, backend and AI layer are finished; PD-4.7 is taken out of it by the
 > order above.
 > **Sources:** [REQUIREMENTS.md](REQUIREMENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md).
+>
+> **Status, 2026-12-02:** PD-4.7 passed (prompt v3, 11/27). The client demo ran on 12/02 on real mail and closed PO 8097
+> end to end; its misreads are DEF-039 to DEF-042. **Next: Phase 10, email only (owner, 2026-12-02, DEC-88 to DEC-96),
+> below.** The app will not read QuickBooks; it learns our POs, vendors, customers and splits from forwarded email, and
+> automates step by step inside fixed safety lines (DEC-89). Where Phase 6 (the client's mail system and machine) and
+> PD-8.8 fall in that order is set at PD-10.0.
 
 **How this file works.** Each task has an ID (`PD-3.2`) and a checkbox. Phases run in order and each ends with a demo
 or a test run you can check. Nothing is built until you approve the plan; after that I tick tasks as they are done and
@@ -501,6 +507,9 @@ Goal: the app does by itself what a person does by hand in the demo, and a perso
 branch `fewer-touches` in a separate worktree (`~/Projects/po-dashboard-fewer-touches`), so `main` stays the demo
 version until after the demo. Merge only when the owner says so.
 
+**State, 2026-12-02:** FT-1 to FT-4 are built and ticked on the branch (09f208f, 72942f5, a7ab10c), with the Assistant
+fixes DEF-037 and DEF-038 (fb01c00); not merged, not pushed. FT-5 and FT-6 are taken up by Phase 10 (DEC-94, DEC-96).
+
 - [ ] FT-1 DEC-85: fewer false `value_not_in_source` checks (`$.3000`; codes and quantities glued in PDF text). Tests;
   golden-set check on the stored v3 answers (no model run); count the false checks on the real demo documents before
   and after.
@@ -512,6 +521,43 @@ version until after the demo. Merge only when the owner says so.
   report what still needs a person.
 - [ ] FT-5 OPEN-43, vendor part numbers: waits for the owner's choice and the client's item list.
 - [ ] FT-6 OPEN-42, shadow mode then auto-accept: waits for the owner's go-ahead; Opus design and security review.
+
+## Phase 10: Email only: the app does the heavy lifting (owner, 2026-12-02)
+
+Goal: everything comes from the mailbox (DEC-88). The app reads each email completely, tells our POs from vendor replies
+and customer POs, ties every document of a PO together whatever the order and however it is split, learns from each
+correction, and takes on the decisions it has proved it gets right, so a person sees only the exceptions. The rules for
+any new AI step are DEC-89: local, checked by code, reversible, visible. Each step is scored on real mail before the
+next. Design and scoring work suit Opus; the build steps suit Sonnet.
+
+- [ ] PD-10.0 Documentation and design (DEC-25), on Opus. Decisions DEC-88 to DEC-96 and OPEN-44 to OPEN-46 written
+  2026-12-02 (owner agreed). Still to do: ARCHITECTURE sections for complete reading, roles and parties, the order file
+  and its loop, learned rules, the resolver agent and the gate; the scoring design (SCORING.md: what each step is
+  measured on, and the gate's targets); where Phase 6 and PD-8.8 fall; the README; the owner's go-ahead.
+- [ ] PD-10.1 The scoring set from real mail (OPEN-45, DEC-13): the demo mail first. A baseline of today's code on it:
+  per document, what a person had to do. DEF-039 to DEF-042 become cases.
+- [ ] PD-10.2 Merge the branch `fewer-touches` (DEC-85 to DEC-87, DEF-037, DEF-038) after the owner's look: they are
+  the first pieces of this phase.
+- [ ] PD-10.3 Complete reading (DEC-90): forwarded headers at any depth (To, Cc, Date, Subject), emails attached as
+  files, thread headers; copies found before the model, their earlier reading reused.
+- [ ] PD-10.4 Roles and parties (DEC-91) and our POs from forwards (DEC-92): both parties read; code decides the role;
+  vendors and customers proposed from email; the sender record from the server's header; the PO's vendor checked
+  against the forwarded To. Security review of the trust rule (Opus) before anything is created from it.
+- [ ] PD-10.5 The order file and its loop (DEC-93): re-match, copy or new part, line balances with what is still to
+  come, the cross checks (billed over shipped, the printed total, the quantity that makes the total add up), gaps,
+  provisional POs.
+- [ ] PD-10.6 Learned rules (DEC-94): recorded from corrections as patterns, applied with a note, listed and removable
+  on the vendor's page. DEF-039 and DEF-040 are the first cases.
+- [ ] PD-10.7 The resolver agent (DEC-95): look-up tools, the proposal format, the code checks, the job queue; scored
+  on the hard cases from PD-10.1; an injection test set (DEC-09).
+- [ ] PD-10.8 Shadow mode (DEC-96): what the app would have done, recorded next to what the person did; a report per
+  kind of decision.
+- [ ] PD-10.9 The gate (DEC-96): the security review (Opus), then the first kind that met its target is switched on,
+  with the off switch, the daily summary and the sample sent to review.
+- The customer side (customer POs and our sales invoices from email, DEC-56 and DEC-88) follows the same steps once
+  PD-10.5 works on purchasing; its order is set at PD-10.0.
+- Waits on: OPEN-44 (how mail is forwarded), OPEN-45 (real examples), OPEN-46 (the reader), OPEN-33 and OPEN-39
+  (where it runs).
 
 ## Phase 9: Assistant: questions about the records (approved 2026-11-13)
 
