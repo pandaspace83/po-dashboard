@@ -42,6 +42,8 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-034](#def-034) | 11/26/2026 | [TC-AS-20](TEST_CASES.md#tc-as-20) | Low | TC-AS-20 counted the answers on the page, though the same sign-in had asked TC-AS-15's questions just before | Fixed and retested |
 | [DEF-035](#def-035) | 12/01/2026 | [TC-QB-05](TEST_CASES.md#tc-qb-05) | Low | TC-QB-05 failed once: the page screenshot timed out after 30 seconds | Fixed and retested |
 | [DEF-036](#def-036) | 12/01/2026 | [TC-ACC-11](TEST_CASES.md#tc-acc-11) | High | The email body and the packing-list PDF of one shipment were both accepted and counted twice | Fixed and retested |
+| [DEF-037](#def-037) | 12/02/2026 | [TC-AS-21](TEST_CASES.md#tc-as-21) | Medium | The Assistant said PO 8100 is not in the records when asked 'Why is PO 8100 flagged?' | Fixed and retested |
+| [DEF-038](#def-038) | 12/02/2026 | [TC-AS-21](TEST_CASES.md#tc-as-21) | Medium | The Assistant showed the raw text @missing_po_number as its answer to 'Why is 8100 flagged?' | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -916,3 +918,47 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Retest:** 12/01/2026: TC-ACC-10 (three tests) and TC-ACC-11 in Chrome: the packing-list copy says the shipment is already recorded and Accept without the tick is refused; a second shipment with another tracking number needs no tick.
 
 ![DEF-036 retested](screenshots/TC-ACC-11.png)
+
+
+<a id="def-037"></a>
+
+## DEF-037: The Assistant said PO 8100 is not in the records when asked 'Why is PO 8100 flagged?'
+
+**Found:** 12/02/2026 by Claude, the live-demo rehearsal on a copy of the demo data · **Case:** TC-AS-21 · **Browser:** Google Chrome (Playwright, on a copy of the demo data) · **Severity:** Medium · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Load POs numbered 8097, 8099 and 8100 (the client numbers its POs without PO).
+2. On the Assistant page ask: Why is PO 8100 flagged?
+
+**Expected:** The answer for PO 8100: its lines, that it has no acknowledgement, and the follow-up.
+
+**Actual:** Insufficient information in the current data: PO 8100 is not in the records. No screenshot kept: it shows the client's data (DEC-13); reproduced with made-up data in the test named.
+
+**Cause:** The question's rules take 'PO 8100' as the number, with the word PO, as the made-up POs (PO-1005) are written. The lookup compared that whole text with the stored 8100.
+
+**Fix:** The lookup tries the number as written first, then the same leading-PO rule as the email matcher (norm_id): PO 8100, po#8100 and P.O. 8100 find 8100; a hyphen stays part of a number, so PO-8100 does not. Branch fewer-touches. Not committed yet.
+
+**Retest:** 12/02/2026: TC-AS-21 tests pass; by hand on a copy of the demo data with the change, Why is PO 8100 flagged? answers with PO 8100's two lines and its follow-up, and the draft for PO 8100 is for 8100.
+
+
+<a id="def-038"></a>
+
+## DEF-038: The Assistant showed the raw text @missing_po_number as its answer to 'Why is 8100 flagged?'
+
+**Found:** 12/02/2026 by Claude, the live-demo rehearsal on a copy of the demo data · **Case:** TC-AS-21 · **Browser:** Google Chrome (Playwright, on a copy of the demo data) · **Severity:** Medium · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Load a PO numbered 8100.
+2. On the Assistant page ask: Why is 8100 flagged? (no word PO)
+
+**Expected:** A plain question back, or the answer.
+
+**Actual:** The answer was '@missing_po_number'. No screenshot kept: client data (DEC-13); reproduced in the test named.
+
+**Cause:** With no PO word the rules find no record, so the model classifies the question; it asked for clarification with a placeholder, and the app showed the model's text as it came.
+
+**Fix:** A question back from the model is shown only when it reads as words (letters and ordinary punctuation, at least three words, no underscore or @); otherwise the fixed 'Could you say that another way?' is asked. Branch fewer-touches. Not committed yet.
+
+**Retest:** 12/02/2026: TC-AS-21 tests pass; by hand on a copy of the demo data with the change, Why is 8100 flagged? answers 'Could you say that another way?'.

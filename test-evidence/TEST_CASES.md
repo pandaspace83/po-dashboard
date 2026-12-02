@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**242 cases:** 60 Critical, 159 High, 23 Medium; 4 terminal, 155 automated, 79 browser, 4 owner only.
+**243 cases:** 60 Critical, 160 High, 23 Medium; 4 terminal, 156 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 72942f5 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -261,6 +261,7 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-AS-18](#tc-as-18) | The catalog of fixed replies: each phrase reaches its own reply, only a whole sentence matches, and no catalog reply reads a record or asks the model | High | Automated | Automated tests | — |
 | [TC-AS-19](#tc-as-19) | The waiting PO: after Which PO?, a message that is only a number is looked up exactly and asks the question again; start over and cancel; the page's audit row | High | Automated | Automated tests | — |
 | [TC-AS-20](#tc-as-20) | Everyday chat on the Assistant page in Chrome: fixed replies with no model, Hello again, chat beside a real question dropped, Reload asks nothing again | Medium | Browser | Pass 12/01/2026 | — |
+| [TC-AS-21](#tc-as-21) | A PO numbered without PO (8100) is found when asked as PO 8100, and a question back from the model is never a raw code | High | Automated | Automated tests | — |
 | [TC-AI-07](#tc-ai-07) | The real-mail check reads only the emails the owner has confirmed, from a folder, never through the Gmail connection | High | Automated | Automated tests | — |
 | [TC-AI-08](#tc-ai-08) | Both score reports count the lines the app would pair with the wrong PO line, and more than the baseline is a regression | High | Automated | Automated tests | — |
 | [TC-AI-09](#tc-ai-09) | A line number the document does not print is cleared before matching, and the model's reply is kept as it came | Critical | Automated | Automated tests | — |
@@ -5160,6 +5161,24 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 ![TC-AS-20 in Chrome](screenshots/TC-AS-20.png)
 
 </details>
+
+
+<a id="tc-as-21"></a>
+
+### TC-AS-21: A PO numbered without PO (8100) is found when asked as PO 8100, and a question back from the model is never a raw code
+
+**Priority:** High · **How:** Automated · **Refs:** DEF-037, DEF-038, DEC-66
+
+**Steps**
+
+1. Covered by the tests named.
+2. By hand, 12/02/2026, on a copy of the demo data with this change: Why is PO 8100 flagged?, Why is 8100 flagged?, Draft a note to ATP Turbo about PO 8100.
+
+**Expected:** 8100, PO 8100, po#8100, P.O. 8100 and PO8100 all find PO 8100; PO 810, PO 81000 and PO-8100 find nothing (a hyphen is part of a number). A model's question back such as @missing_po_number, po_number, {po} or PO? is replaced by 'Could you say that another way?'; a real question such as 'Which PO do you mean?' is kept. By hand: the PO 8100 answer with its lines and follow-up; 'Could you say that another way?'; a draft for 8100.
+
+**Automated tests:** `test_assistant_live.py::test_po_8100_is_found_when_asked_as_po_8100_but_never_a_near_number`, `test_assistant_classify.py::test_a_question_back_that_is_a_code_or_field_name_is_never_shown`
+
+**Latest:** Owner: not recorded.
 
 
 ## Extraction

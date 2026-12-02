@@ -23,6 +23,7 @@ from po_dashboard.db.alerts import PER_PO, QUIET
 from po_dashboard.db.alerts import TITLES as ALERT_TITLES
 from po_dashboard.db.alerts import URGENCY as ALERT_URGENCY
 from po_dashboard.display import day
+from po_dashboard.extraction.scoring import norm_id
 from po_dashboard.ledger.expected import Grace, expectation
 from po_dashboard.ledger.performance import VendorPerformance
 from po_dashboard.ledger.performance import words as performance_words
@@ -493,7 +494,12 @@ class SyntheticBackend:
 
     def po_status(self, po_number: str) -> PoStatus | None:
         wanted = po_number.strip().lower()
-        return next((po for po in self._data.pos if po.po_number.lower() == wanted), None)
+        exact = next((po for po in self._data.pos if po.po_number.lower() == wanted), None)
+        if exact is not None:
+            return exact
+        key = norm_id(po_number)  # "PO 8100" asked of a PO numbered 8100 (DEF-037)
+        same = [po for po in self._data.pos if key and norm_id(po.po_number) == key]
+        return same[0] if len(same) == 1 else None
 
     def open_items(self, show: Show = "all", vendor: str | None = None) -> list[OpenItemRow]:
         rows: list[OpenItemRow] = []

@@ -2905,6 +2905,17 @@ expected = "Hello gets the greeting and the answer line says answered by rules, 
 tests = []
 
 [[case]]
+id = "TC-AS-21"
+area = "Assistant"
+title = "A PO numbered without PO (8100) is found when asked as PO 8100, and a question back from the model is never a raw code"
+priority = "High"
+kind = "automated"
+refs = ["DEF-037", "DEF-038", "DEC-66"]
+steps = ["Covered by the tests named.", "By hand, 12/02/2026, on a copy of the demo data with this change: Why is PO 8100 flagged?, Why is 8100 flagged?, Draft a note to ATP Turbo about PO 8100."]
+expected = "8100, PO 8100, po#8100, P.O. 8100 and PO8100 all find PO 8100; PO 810, PO 81000 and PO-8100 find nothing (a hyphen is part of a number). A model's question back such as @missing_po_number, po_number, {po} or PO? is replaced by 'Could you say that another way?'; a real question such as 'Which PO do you mean?' is kept. By hand: the PO 8100 answer with its lines and follow-up; 'Could you say that another way?'; a draft for 8100."
+tests = ["test_assistant_live.py::test_po_8100_is_found_when_asked_as_po_8100_but_never_a_near_number", "test_assistant_classify.py::test_a_question_back_that_is_a_code_or_field_name_is_never_shown"]
+
+[[case]]
 id = "TC-AI-07"
 area = "Extraction"
 title = "The real-mail check reads only the emails the owner has confirmed, from a folder, never through the Gmail connection"
@@ -3742,4 +3753,36 @@ cause = "`duplicate` is worked out when a document is read, against documents al
 fix = "DEC-84: when the Review page is shown and again at Accept, a shipment notice is compared with the shipments already recorded on its PO: a tracking number in common, or exactly the same PO lines and quantities, shows the check 'already recorded on this PO' and needs the tick 'I checked'; Accept without it is refused. Worked out at that moment, not when the document was read. Invoices were already refused by their number."
 retest = "12/01/2026: TC-ACC-10 (three tests) and TC-ACC-11 in Chrome: the packing-list copy says the shipment is already recorded and Accept without the tick is refused; a second shipment with another tracking number needs no tick."
 retest_evidence = "screenshots/TC-ACC-11.png"
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-037"
+found = "12/02/2026"
+found_by = "Claude, the live-demo rehearsal on a copy of the demo data"
+case = "TC-AS-21"
+browser = "Google Chrome (Playwright, on a copy of the demo data)"
+severity = "Medium"
+title = "The Assistant said PO 8100 is not in the records when asked 'Why is PO 8100 flagged?'"
+steps = ["Load POs numbered 8097, 8099 and 8100 (the client numbers its POs without PO).", "On the Assistant page ask: Why is PO 8100 flagged?"]
+expected = "The answer for PO 8100: its lines, that it has no acknowledgement, and the follow-up."
+actual = "Insufficient information in the current data: PO 8100 is not in the records. No screenshot kept: it shows the client's data (DEC-13); reproduced with made-up data in the test named."
+cause = "The question's rules take 'PO 8100' as the number, with the word PO, as the made-up POs (PO-1005) are written. The lookup compared that whole text with the stored 8100."
+fix = "The lookup tries the number as written first, then the same leading-PO rule as the email matcher (norm_id): PO 8100, po#8100 and P.O. 8100 find 8100; a hyphen stays part of a number, so PO-8100 does not. Branch fewer-touches."
+retest = "12/02/2026: TC-AS-21 tests pass; by hand on a copy of the demo data with the change, Why is PO 8100 flagged? answers with PO 8100's two lines and its follow-up, and the draft for PO 8100 is for 8100."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-038"
+found = "12/02/2026"
+found_by = "Claude, the live-demo rehearsal on a copy of the demo data"
+case = "TC-AS-21"
+browser = "Google Chrome (Playwright, on a copy of the demo data)"
+severity = "Medium"
+title = "The Assistant showed the raw text @missing_po_number as its answer to 'Why is 8100 flagged?'"
+steps = ["Load a PO numbered 8100.", "On the Assistant page ask: Why is 8100 flagged? (no word PO)"]
+expected = "A plain question back, or the answer."
+actual = "The answer was '@missing_po_number'. No screenshot kept: client data (DEC-13); reproduced in the test named."
+cause = "With no PO word the rules find no record, so the model classifies the question; it asked for clarification with a placeholder, and the app showed the model's text as it came."
+fix = "A question back from the model is shown only when it reads as words (letters and ordinary punctuation, at least three words, no underscore or @); otherwise the fixed 'Could you say that another way?' is asked. Branch fewer-touches."
+retest = "12/02/2026: TC-AS-21 tests pass; by hand on a copy of the demo data with the change, Why is 8100 flagged? answers 'Could you say that another way?'."
 status = "Fixed and retested"

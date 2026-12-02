@@ -200,6 +200,16 @@ def test_unrelated_questions_are_unsupported_and_clarify_says_what_is_missing() 
     assert got.parts[0].missing == (c.COULD_NOT_TELL,)
 
 
+def test_a_question_back_that_is_a_code_or_field_name_is_never_shown(  # DEF-038
+) -> None:
+    q = "Why is 8100 flagged"
+    for raw in ("@missing_po_number", "missing_po_number", "po_number", "{po}", "PO?", "<which po>"):
+        got, _ = run(q, Model({"parts": [{**part("clarify", q), "missing": [raw]}]}))
+        assert got.parts[0].missing == (c.COULD_NOT_TELL,), raw
+    got, _ = run(q, Model({"parts": [{**part("clarify", q), "missing": ["Which PO do you mean?"]}]}))
+    assert got.parts[0].missing == ("Which PO do you mean?",)
+
+
 def test_a_part_whose_words_are_not_in_the_question_is_not_trusted() -> None:
     q = "Tell me about the order. Anything else on the bench"
     # one sentence at a time: a single part with other words gets the sentence's own words

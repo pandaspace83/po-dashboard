@@ -169,6 +169,27 @@ def test_a_po_is_found_by_its_number_ignoring_case_with_its_lines_entries_and_em
     assert backend.po_status("PO-404") is None and backend.po_status("PO 2") is None  # never a near match
 
 
+def test_po_8100_is_found_when_asked_as_po_8100_but_never_a_near_number(world: Any) -> None:  # DEF-037
+    from po_dashboard.db.ledger import POLine, PurchaseOrder
+
+    engine, backend = world
+    with Session(engine) as db:
+        acme = db.scalar(select(PurchaseOrder).where(PurchaseOrder.po_number == "PO-2"))
+        assert acme is not None
+        plain = PurchaseOrder(po_number="8100", vendor_id=acme.vendor_id, currency="USD")
+        db.add(plain)
+        db.flush()
+        db.add(POLine(po_id=plain.id, line_no=1, item="QRS-PLM-071", ordered_qty=D("2"), unit="EA",
+                      unit_price=D("143.70")))  # fmt: skip
+        db.commit()
+    backend = LiveBackend(engine, today=lambda: TODAY)  # a fresh reader sees the new PO
+    for asked in ("8100", "PO 8100", "po#8100", "P.O. 8100", "PO8100"):
+        found = backend.po_status(asked)
+        assert found is not None and found.po_number == "8100", asked
+    for asked in ("PO 810", "PO 81000", "PO-8100"):  # a hyphen is part of a number: PO-8100 is not 8100
+        assert backend.po_status(asked) is None, asked
+
+
 def test_names_filters_and_the_customer_side(world: Any) -> None:
     _, backend = world
     assert len(backend.open_items(vendor="acme   FASTENERS")) == len(backend.open_items())

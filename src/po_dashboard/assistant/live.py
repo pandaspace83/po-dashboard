@@ -49,6 +49,7 @@ from po_dashboard.db.ledger import (
     Vendor,
 )
 from po_dashboard.db.mail import SourceDocument, SourceMessage
+from po_dashboard.extraction.scoring import norm_id
 from po_dashboard.ledger import performance, reports, thresholds
 from po_dashboard.ledger.drafts import invoice_differences
 from po_dashboard.ledger.expected import line_expectations
@@ -112,6 +113,10 @@ class LiveBackend:
             po = db.scalar(
                 select(PurchaseOrder).where(func.lower(PurchaseOrder.po_number) == po_number.strip().lower())
             )
+            if po is None:  # "PO 8100" asked of a PO numbered 8100 (DEF-037): the same leading-PO rule as the matcher
+                wanted = norm_id(po_number)
+                same = [p for p in db.scalars(select(PurchaseOrder)) if wanted and norm_id(p.po_number) == wanted]
+                po = same[0] if len(same) == 1 else None
             if po is None:
                 return None
             vendor = db.get(Vendor, po.vendor_id)
