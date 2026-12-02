@@ -506,10 +506,14 @@ version until after the demo. Merge only when the owner says so.
   and after.
 - [x] FT-2 DEC-86: a missing PO number is taken from the email thread (`po_from_thread`). Tests, including a stray
   reference code (DEF-025) and two PO numbers in one thread. **Done 2026-12-02 (branch):** TC-MATCH-07, 7 tests.
-- [ ] FT-3 DEC-87: the second copy of a shipment in the same email is filed when the first is accepted. Tests and a
-  Chrome case.
-- [ ] FT-4 Re-run the demo documents through the new rules on a copy (re-match the stored answers, no model run) and
-  report what still needs a person.
+- [x] FT-3 DEC-87: the second copy of a shipment in the same email is filed when the first is accepted. Tests and a
+  Chrome case. **Done 2026-12-02 (branch):** TC-ACC-12 (Chrome), TC-ACC-13 (tests).
+- [x] FT-4 Re-run the demo documents through the new rules on a copy (re-match the stored answers, no model run) and
+  report what still needs a person. **Done 2026-12-02:** the Sales Order Confirmation PDF now matches PO 8097 from its
+  email (`po_from_thread`), no attach; no `value_not_in_source` tick is left on any demo document; the packing-list
+  copy is filed when the body is accepted. Still for a person: the shipment body's `AX-T-4R-B` (OPEN-43), the
+  Confirmation PDF's line 2 (the model copied line 3's part number; DEC-80 blocks it), the invoice's total that does
+  not add up, and the ATP invoice whose email names two POs. The company's own PO copies stay in Unmatched (task 9a).
 - [ ] FT-5 OPEN-43, vendor part numbers: waits for the owner's choice and the client's item list.
 - [ ] FT-6 OPEN-42, shadow mode then auto-accept: waits for the owner's go-ahead; Opus design and security review.
 

@@ -204,8 +204,12 @@ def _open_po_ids(db: Session, vendor_id: int) -> list[int]:
 # ---- the numbers that tie a document to a PO (step 2)
 
 
-def _tracking_key(value: Any) -> str:
+def tracking_key(value: Any) -> str:
+    """A tracking number as compared: upper case, with no spaces."""
     return re.sub(r"\s+", "", str(value)).upper()
+
+
+_tracking_key = tracking_key
 
 
 def _accepted_answers(db: Session) -> list[tuple[int, Mapping[str, Any]]]:

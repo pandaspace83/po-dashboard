@@ -2021,6 +2021,28 @@ expected = "The second shows the check 'already recorded on this PO' and a box '
 tests = []
 
 [[case]]
+id = "TC-ACC-12"
+area = "Accept"
+title = "In Chrome, accepting the body of a shipment email files its packing-list copy from the same email by itself"
+priority = "High"
+kind = "browser"
+refs = ["DEC-87", "DEC-84", "DEF-036"]
+steps = ["One made-up email for PO OE-7002 carries one shipment twice: in its body and in an attached packing list (same UPS tracking number).", "Open it in Review: both wait.", "Accept the body."]
+expected = "The body is Accepted; the packing list shows 'Rejected: Same shipment as Message body, filed when it was accepted.' and no Accept button is left. One shipment is recorded."
+tests = []
+
+[[case]]
+id = "TC-ACC-13"
+area = "Accept"
+title = "Accepting one copy of a shipment files the other copy in the same email with a note and an audit entry; a copy with another tracking number is left alone"
+priority = "High"
+kind = "automated"
+refs = ["DEC-87", "DEC-84"]
+steps = ["Covered by the tests named."]
+expected = "Body and attached packing list with the same tracking number: after Accept on the body, the packing list is rejected under the same person with 'Same shipment as ...', audited as extraction.reject with auto same_shipment, and shown so on the page; one shipment is recorded. A packing list with another tracking number and quantity stays waiting. A copy in another email still needs the DEC-84 tick (TC-ACC-10)."
+tests = ["test_accept.py::test_accepting_one_copy_files_the_other_copy_in_the_same_email", "test_accept.py::test_a_copy_with_another_tracking_number_in_the_same_email_is_left_alone"]
+
+[[case]]
 id = "TC-ACC-06"
 area = "Accept"
 title = "The PO's timeline shows each accepted line's source document"

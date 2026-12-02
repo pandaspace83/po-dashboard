@@ -4,9 +4,9 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**240 cases:** 60 Critical, 157 High, 23 Medium; 4 terminal, 154 automated, 78 browser, 4 owner only.
+**242 cases:** 60 Critical, 159 High, 23 Medium; 4 terminal, 155 automated, 79 browser, 4 owner only.
 
-Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit e84cbf0 with uncommitted changes: **78 of 78** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
+Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 72942f5 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
 **To run them by hand:**
 
@@ -184,6 +184,8 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-ACC-09](#tc-acc-09) | After a person types the right item and accepts, the document shows that line as matched and no longer says Accept is blocked | High | Automated | Automated tests | — |
 | [TC-ACC-10](#tc-acc-10) | A shipment notice that repeats a shipment already recorded on the PO needs a tick before Accept; a different shipment does not | Critical | Automated | Automated tests | — |
 | [TC-ACC-11](#tc-acc-11) | In Chrome, after the body of a shipment is accepted, its packing-list copy says the shipment is already recorded and is not accepted without the tick | Critical | Browser | Pass 12/01/2026 | — |
+| [TC-ACC-12](#tc-acc-12) | In Chrome, accepting the body of a shipment email files its packing-list copy from the same email by itself | High | Browser | Pass 12/01/2026 | — |
+| [TC-ACC-13](#tc-acc-13) | Accepting one copy of a shipment files the other copy in the same email with a note and an audit entry; a copy with another tracking number is left alone | High | Automated | Automated tests | — |
 | [TC-ACC-06](#tc-acc-06) | The PO's timeline shows each accepted line's source document | Medium | Automated | Automated tests | — |
 | [TC-PIPE-01](#tc-pipe-01) | Mail in a folder mailbox flows to Review, and accepting each document moves the PO's lines from Sent to Closed | Critical | Automated | Automated tests | — |
 | [TC-PIPE-02](#tc-pipe-02) | Scanning again and restarting the extractor read nothing twice | High | Automated | Automated tests | — |
@@ -3612,6 +3614,46 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 ![TC-ACC-11 in Chrome](screenshots/TC-ACC-11-2.png)
 
 </details>
+
+
+<a id="tc-acc-12"></a>
+
+### TC-ACC-12: In Chrome, accepting the body of a shipment email files its packing-list copy from the same email by itself
+
+**Priority:** High · **How:** Browser · **Refs:** DEC-87, DEC-84, DEF-036
+
+**Steps**
+
+1. One made-up email for PO OE-7002 carries one shipment twice: in its body and in an attached packing list (same UPS tracking number).
+2. Open it in Review: both wait.
+3. Accept the body.
+
+**Expected:** The body is Accepted; the packing list shows 'Rejected: Same shipment as Message body, filed when it was accepted.' and no Accept button is left. One shipment is recorded.
+
+**Latest:** Claude, Chrome: Pass 12/01/2026. Owner: not recorded.
+
+<details><summary>Screenshot</summary>
+
+![TC-ACC-12 in Chrome](screenshots/TC-ACC-12.png)
+
+</details>
+
+
+<a id="tc-acc-13"></a>
+
+### TC-ACC-13: Accepting one copy of a shipment files the other copy in the same email with a note and an audit entry; a copy with another tracking number is left alone
+
+**Priority:** High · **How:** Automated · **Refs:** DEC-87, DEC-84
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** Body and attached packing list with the same tracking number: after Accept on the body, the packing list is rejected under the same person with 'Same shipment as ...', audited as extraction.reject with auto same_shipment, and shown so on the page; one shipment is recorded. A packing list with another tracking number and quantity stays waiting. A copy in another email still needs the DEC-84 tick (TC-ACC-10).
+
+**Automated tests:** `test_accept.py::test_accepting_one_copy_files_the_other_copy_in_the_same_email`, `test_accept.py::test_a_copy_with_another_tracking_number_in_the_same_email_is_left_alone`
+
+**Latest:** Owner: not recorded.
 
 
 <a id="tc-acc-06"></a>
