@@ -479,7 +479,7 @@ possible. Throwaway demo data folder from `scripts/real_mail_check.py`, with the
 - [ ] (5) Look at the observations from 11/30 with the owner: the Confirmation PDF has no PO number; PO PDFs raise
   value_not_in_source on quantities (the text glues the part number to the quantity); a shipment line is
   line_unassigned. Fix only what blocks the demo.
-- [ ] (6) A written demo script and a reset (a fresh data folder from a backup) so it starts clean.
+- [x] (6) A written demo script and a reset (a fresh data folder from a backup) so it starts clean. **Done 2026-12-02**; the script is laptop-only (`po-dashboard-demo-data/DEMO_SCRIPT.md`, it names the client's data).
 - [x] (7) **Forwarded mail (DEC-82, owner 2026-12-01):** (a) `extraction/forwarded.py` reads the From: addresses of a forward;
   (b) the setting `company_domains` (Settings page); (c) the matcher uses the original sender's vendor, and the new note
   flag `forwarded_by_company`; (d) tests and one Chrome check (TC-FWD-01 to 03); (e) the demo data re-matched. **(a) to (e) done 2026-12-01**: 1854 tests, Chrome 76 of 76 (DEF-035, a one-off screenshot timeout, logged and retested); the demo data re-matched: four documents lost sender_not_vendor and show the forward note.
