@@ -35,7 +35,7 @@
 {% if unread_saved %}<p class="notice" role="status">{{ icon("check-circle") }}<span>Saved. It applies to the next scan of a new mailbox position.</span></p>{% endif %}
 <form method="post" action="/admin/settings/unread" class="card">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <p><label><input type="checkbox" name="unread_only" value="1" {% if unread_only %}checked{% endif %}> Read only unread mail</label></p>
+  <p><label class="check"><input type="checkbox" name="unread_only" value="1" {% if unread_only %}checked{% endif %}> Read only unread mail</label></p>
   <p><button class="primary" type="submit">{{ icon("check") }}Save</button></p>
 </form>
 {% endblock %}

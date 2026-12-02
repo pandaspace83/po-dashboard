@@ -292,11 +292,11 @@ ul.plan li { margin: 6px 0; }
 
 /* Review screens (PD-4.4) */
 .review-doc { border-top: 1px solid var(--line, #ccc); margin-top: 1.5rem; padding-top: 0.5rem; }
-.review-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
+.review-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3.2fr); gap: 1rem; align-items: start; }
 .review-text pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 36rem; overflow: auto; padding: 0.75rem;
   background: var(--hover); border-radius: 6px; font-size: 0.85rem; }
 .review-lines input { width: 100%; min-width: 3rem; }
-.review-lines input[name$='_item'] { min-width: 9.5rem; }
+.review-lines input[name$='_item'] { min-width: 8.5rem; }
 .review-lines input[name$='_qty'], .review-lines input[name$='_unit_price'] { min-width: 5.5rem; }
 .review-lines input[name$='_unit'], .review-lines input[name$='_line_no'] { min-width: 3.5rem; }
 .review-lines input[name$='_date'], .review-lines input[name$='_shipped_date'], .review-lines input[name$='_promised_date'] { min-width: 7.5rem; }

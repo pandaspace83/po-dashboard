@@ -1966,6 +1966,17 @@ expected = "An acknowledgement that prints Line 1 and Line 2 while their part nu
 tests = ["test_accept.py::test_a_line_whose_number_and_part_number_disagree_is_never_paired_until_a_person_types_its_line"]
 
 [[case]]
+id = "TC-ACC-09"
+area = "Accept"
+title = "After a person types the right item and accepts, the document shows that line as matched and no longer says Accept is blocked"
+priority = "High"
+kind = "automated"
+refs = ["DEC-08", "DEC-54"]
+steps = ["Covered by the tests named."]
+expected = "A shipment or acknowledgement line whose item is the vendor's own code first shows No PO line matched and Accept is blocked. After the person retypes the item as the PO's and accepts, the page shows the accepted item with its PO line, and neither the note nor the block."
+tests = ["test_accept.py::test_an_accepted_document_shows_its_accepted_line_as_matched_and_no_blocking_note"]
+
+[[case]]
 id = "TC-ACC-06"
 area = "Accept"
 title = "The PO's timeline shows each accepted line's source document"

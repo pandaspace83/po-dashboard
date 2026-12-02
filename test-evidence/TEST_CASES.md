@@ -4,9 +4,9 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**235 cases:** 57 Critical, 155 High, 23 Medium; 4 terminal, 150 automated, 77 browser, 4 owner only.
+**236 cases:** 57 Critical, 156 High, 23 Medium; 4 terminal, 151 automated, 77 browser, 4 owner only.
 
-Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.37, by Claude, scripts/browser_evidence.py, on commit 6d82ae8 with uncommitted changes: **77 of 77** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
+Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 44aa824 with uncommitted changes: **77 of 77** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
 **To run them by hand:**
 
@@ -179,6 +179,7 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 | [TC-ACC-05](#tc-acc-05) | An emailed PO is created for its vendor; a revised one shows its differences only and changes nothing | High | Automated | Automated tests | — |
 | [TC-ACC-07](#tc-acc-07) | An emailed PO from Sent Items gets its date sent and is flagged with no acknowledgement; one from elsewhere gets none and the page says so | High | Automated | Automated tests | — |
 | [TC-ACC-08](#tc-acc-08) | Accept refuses a line whose number and part number point at different PO lines until a person types the line it belongs to | Critical | Automated | Automated tests | — |
+| [TC-ACC-09](#tc-acc-09) | After a person types the right item and accepts, the document shows that line as matched and no longer says Accept is blocked | High | Automated | Automated tests | — |
 | [TC-ACC-06](#tc-acc-06) | The PO's timeline shows each accepted line's source document | Medium | Automated | Automated tests | — |
 | [TC-PIPE-01](#tc-pipe-01) | Mail in a folder mailbox flows to Review, and accepting each document moves the PO's lines from Sent to Closed | Critical | Automated | Automated tests | — |
 | [TC-PIPE-02](#tc-pipe-02) | Scanning again and restarting the extractor read nothing twice | High | Automated | Automated tests | — |
@@ -3506,6 +3507,23 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.37, by Claude, scripts/b
 **Expected:** An acknowledgement that prints Line 1 and Line 2 while their part numbers are on PO lines 2 and 1 (a vendor's slip): Review says on each line that the number and the part number point at different PO lines (not that it matched nothing); Accept is refused with Line 1 says PO line 1, but its part number is on PO line 2, and nothing is recorded. Once the person types 2 and 1, Accept records each quantity on the PO line its part number is on.
 
 **Automated tests:** `test_accept.py::test_a_line_whose_number_and_part_number_disagree_is_never_paired_until_a_person_types_its_line`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-acc-09"></a>
+
+### TC-ACC-09: After a person types the right item and accepts, the document shows that line as matched and no longer says Accept is blocked
+
+**Priority:** High · **How:** Automated · **Refs:** DEC-08, DEC-54
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** A shipment or acknowledgement line whose item is the vendor's own code first shows No PO line matched and Accept is blocked. After the person retypes the item as the PO's and accepts, the page shows the accepted item with its PO line, and neither the note nor the block.
+
+**Automated tests:** `test_accept.py::test_an_accepted_document_shows_its_accepted_line_as_matched_and_no_blocking_note`
 
 **Latest:** Owner: not recorded.
 

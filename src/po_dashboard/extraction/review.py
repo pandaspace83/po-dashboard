@@ -9,7 +9,7 @@ and refuses a stale page (DEC-52). Nothing here sends, moves or deletes mail (DE
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -206,9 +206,13 @@ def _flag_views(raw: str | None) -> list[FlagView]:
     return [_flag_view(item) for item in json.loads(raw)] if raw else []
 
 
-def _lines(db: Session, row: Extraction, answer: Mapping[str, Any], flags: list[dict[str, Any]]) -> list[LineView]:
+def _lines(
+    db: Session, row: Extraction, answer: Mapping[str, Any], flags: list[dict[str, Any]],
+    accepted_lines: Sequence[Any] | None = None,
+) -> list[LineView]:
     doc_type = str(answer.get("doc_type"))
-    doc_lines = [x for x in answer.get("lines") or [] if isinstance(x, Mapping)]
+    doc_lines = [x for x in (accepted_lines if accepted_lines is not None else answer.get("lines") or [])
+                 if isinstance(x, Mapping)]  # a person's accepted lines, when there are any, are what is matched
     po_lines = matcher.po_lines_for(db, row.po_id, doc_type) if row.po_id else ()
     matched = match_lines(doc_lines, po_lines)
     requested = {}
@@ -312,9 +316,13 @@ def message_view(db: Session, store: FileStore, message_id: int) -> tuple[Source
         top += [(f, FIELD_WORDS.get(f, f).capitalize(), shown(read.get(f))) for f in TOP_FIELDS.get(doc_type, ())]
         charges = [{k: shown(c.get(k)) for k in ("kind", "label", "amount")}
                    for c in (answer or {}).get("charges") or [] if isinstance(c, Mapping)]  # fmt: skip
-        lines = _lines(db, row, answer, raw) if answer else []
-        if row.review_state == "accepted" and row.final:  # what a person accepted, not what the model read
-            _show_accepted(json.loads(row.final), top, lines)
+        final = json.loads(row.final) if row.review_state == "accepted" and row.final else None
+        if final is not None:  # what a person accepted settled what the model could not: no blocking flag is left
+            flags = [f for f in flags if not f.blocks]
+            raw = [x for x in raw if str(x.get("flag")) not in BLOCKS_ACCEPT]
+        lines = _lines(db, row, answer, raw, final.get("lines") if final is not None else None) if answer else []
+        if final is not None:  # what a person accepted, not what the model read
+            _show_accepted(final, top, lines)
         unassigned = sum(1 for f in flags if f.blocks)
         po = db.get(PurchaseOrder, row.po_id) if row.po_id else None
         views.append(DocView(

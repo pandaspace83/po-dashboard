@@ -401,3 +401,17 @@ def test_the_pos_timeline_links_each_accepted_line_to_its_source_document(
     message = db.scalars(select(SourceMessage)).one()
     page = client.get(f"/orders/{world['first'].id}").text
     assert f'href="/review/message/{message.id}">source document</a>' in page
+
+
+def test_an_accepted_document_shows_its_accepted_line_as_matched_and_no_blocking_note(
+    env, db, store, world, client: TestClient
+) -> None:  # noqa: ANN001
+    wrong = line(1, "BLT-M8x40-B", 100, "14.90") | {"promised_date": "2026-12-01"}  # the vendor's own item code
+    (row,) = read(env, db, store, good(lines=[wrong]))
+    message = db.scalars(select(SourceMessage)).one()
+    before = client.get(f"/review/message/{message.id}").text
+    assert "No PO line matched" in before and "Accept is blocked" in before
+    assert accept(client, row, line_0_item="BLT-M8x40").status_code == 303
+    after = client.get(f"/review/message/{message.id}").text
+    assert "No PO line matched" not in after and "Accept is blocked" not in after
+    assert 'value="BLT-M8x40"' in after and "Line 1: BLT-M8x40" in after
