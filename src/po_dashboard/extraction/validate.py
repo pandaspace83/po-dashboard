@@ -194,8 +194,12 @@ def _not_in_source(answer: Mapping[str, Any], source: SourceText) -> list[Flag]:
         missing("total")
     for i, line in enumerate(_lines(answer)):
         for field in ("qty", "unit_price"):
-            if line.get(field) is not None and not source.has_number(line[field]):
-                missing(field, line=i)
+            value = line.get(field)
+            if value is None or source.has_number(value):
+                continue
+            if field == "qty" and source.has_number_after(line.get("item"), value):  # glued to its part number
+                continue
+            missing(field, line=i)
         for field in ("promised_date", "arrival_date", "requested_date"):
             if line.get(field) is not None and not source.has_date(line[field]):
                 missing(field, line=i)

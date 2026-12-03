@@ -37,7 +37,7 @@ from po_dashboard.ledger.reports import open_items
 from po_dashboard.mail.source import SENT
 from test_extraction_queue import Stub, extractor, rows
 from test_gate import env, post  # noqa: F401
-from test_intake import db, put  # noqa: F401
+from test_intake import db, mail, put  # noqa: F401
 from test_matching import answer, line, world  # noqa: F401
 from test_orders_web import client  # noqa: F401
 from test_review import good, read, store  # noqa: F401
@@ -474,3 +474,78 @@ def test_a_different_shipment_on_the_same_po_needs_no_tick(env, db, store, world
     assert accept(client, two).status_code == 303
     db.expire_all()
     assert len(db.scalars(select(Shipment)).all()) == 2
+
+
+# ---- the second copy in the same email is filed when the first is accepted (DEC-87)
+
+
+def body_and_packing_list(env, db, store, attached: dict[str, Any]) -> tuple[Extraction, Extraction]:  # noqa: ANN001
+    """One email: the shipment in its body and again in an attached packing list. The stub model answers the body
+    with ship_reply() and the attachment with `attached`."""
+    put(db, store, mail(subject="Shipped", body="PO 4569586 shipped UPS 1Z999AA10123456784 BLT-M8x40 60",
+                        files=(("packing-list.txt", "text/plain", b"Packing list PO 4569586 1Z999AA10123456784 60"),)))
+    read_pending(db, store, limit=500)
+    queue.queue_missing(db, "stub:1b")
+    db.commit()
+    replies = [json.loads(json.dumps(r, default=float)) for r in (ship_reply(), attached)]
+    run = extractor(env, store, Stub(*replies))
+    while run.run_once().kind == "done":
+        pass
+    body, packing = rows(db)
+    return body, packing
+
+
+def test_accepting_one_copy_files_the_other_copy_in_the_same_email(env, db, store, world, client: TestClient) -> None:  # noqa: ANN001
+    body, packing = body_and_packing_list(env, db, store, ship_reply())
+    assert (body.review_state, packing.review_state) == ("waiting", "waiting")
+    assert accept(client, body).status_code == 303
+    db.expire_all()
+    kept, filed = rows(db)
+    assert kept.review_state == "accepted" and filed.review_state == "rejected"
+    assert (filed.review_note or "").startswith("Same shipment as") and filed.reviewed_by == kept.reviewed_by
+    assert len(db.scalars(select(Shipment)).all()) == 1
+    audited = db.scalars(select(AuditLog).where(AuditLog.action == "extraction.reject")).one()
+    assert json.loads(audited.after or "")["auto"] == "same_shipment"
+    page = client.get(f"/review/message/{db.scalars(select(SourceMessage)).one().id}").text
+    assert "Rejected: Same shipment as" in page
+
+
+def test_a_copy_with_another_tracking_number_in_the_same_email_is_left_alone(
+    env, db, store, world, client: TestClient
+) -> None:  # noqa: ANN001
+    body, packing = body_and_packing_list(env, db, store, ship_reply(qty=40, tracking=("1Z999AA10999999999",)))
+    assert accept(client, body).status_code == 303
+    db.expire_all()
+    assert [r.review_state for r in rows(db)] == ["accepted", "waiting"]
+
+
+def test_a_notice_with_the_same_tracking_number_but_another_quantity_is_not_filed_as_a_copy(
+    env, db, store, world, client: TestClient  # noqa: ANN001
+) -> None:
+    """DEC-102 (3): a shared tracking number alone is not enough. 60 and 40 of one line in one box are two facts."""
+    body, packing = body_and_packing_list(env, db, store, ship_reply(qty=40))
+    assert accept(client, body).status_code == 303
+    db.expire_all()
+    assert [r.review_state for r in rows(db)] == ["accepted", "waiting"]
+
+
+def test_a_notice_for_a_second_part_under_the_same_tracking_number_is_not_filed_as_a_copy(
+    env, db, store, world, client: TestClient  # noqa: ANN001
+) -> None:
+    second_part = answer(doc_type="shipment_notice", po_number="4569586", carrier="UPS", ship_date="2026-11-30",
+                         tracking_numbers=["1Z999AA10123456784"], lines=[line(2, "SEAL-22", 10)])  # fmt: skip
+    body, packing = body_and_packing_list(env, db, store, second_part)
+    assert accept(client, body).status_code == 303
+    db.expire_all()
+    assert [r.review_state for r in rows(db)] == ["accepted", "waiting"]
+
+
+def test_a_notice_that_states_no_lines_is_left_for_a_person_even_with_the_same_tracking_number(
+    env, db, store, world, client: TestClient  # noqa: ANN001
+) -> None:
+    bare = answer(doc_type="shipment_notice", po_number="4569586", carrier="UPS", ship_date="2026-11-30",
+                  tracking_numbers=["1Z999AA10123456784"], lines=[])  # fmt: skip
+    body, packing = body_and_packing_list(env, db, store, bare)
+    assert accept(client, body).status_code == 303
+    db.expire_all()
+    assert [r.review_state for r in rows(db)] == ["accepted", "waiting"]

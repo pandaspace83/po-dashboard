@@ -52,17 +52,22 @@ def company_domains(db: Session, mailbox_address: str | None) -> frozenset[str]:
     return frozenset({domain}) if domain and domain not in PUBLIC_DOMAINS else frozenset()
 
 
-def body_addresses(db: Session, store: FileStore, message: SourceMessage) -> list[str]:
-    """The From: addresses in the message's own body text, from the stored text of its body document."""
+def body_text(db: Session, store: FileStore, message: SourceMessage) -> str:
+    """The stored text of the message's body document, or "" when there is none."""
     path = db.scalar(
         select(SourceDocument.text_path).where(SourceDocument.message_id == message.id, SourceDocument.kind == "body")
     )
     if not path:
-        return []
+        return ""
     try:
-        return from_addresses(store.read(path).decode("utf-8", errors="replace"))
+        return store.read(path).decode("utf-8", errors="replace")
     except (OSError, ValueError):
-        return []
+        return ""
+
+
+def body_addresses(db: Session, store: FileStore, message: SourceMessage) -> list[str]:
+    """The From: addresses in the message's own body text, from the stored text of its body document."""
+    return from_addresses(body_text(db, store, message))
 
 
 def domains_of(addresses: Iterable[str]) -> set[str]:

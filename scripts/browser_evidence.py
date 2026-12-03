@@ -1600,6 +1600,82 @@ def shipment_copies(r: Run) -> None:
     r.shot(r.a)
 
 
+def seed_shipment_in_one_email(r: Run) -> None:
+    """One made-up email carrying one shipment twice: in its body and in an attached packing list (DEC-87)."""
+    from decimal import Decimal
+
+    from po_dashboard.db.ledger import POLine, PurchaseOrder, Vendor, VendorDomain
+    from po_dashboard.extraction import matcher, schema
+    from po_dashboard.intake.store import FileStore
+
+    store = FileStore(r.work / "data" / "originals")
+    with Session(r.engine) as db:
+        box = db.query(Mailbox).first() or Mailbox(address="evidence@example.test", provider="folder", location="/none")
+        db.add(box)
+        vendor = Vendor(name="One Email Vendor")
+        db.add(vendor)
+        db.flush()
+        db.add(VendorDomain(vendor_id=vendor.id, domain="oneemail.example"))
+        order = PurchaseOrder(po_number="OE-7002", vendor_id=vendor.id, currency="USD")
+        db.add(order)
+        db.flush()
+        db.add(POLine(po_id=order.id, line_no=1, item="BLT-M8x40", ordered_qty=Decimal(100), unit="EA",
+                      unit_price=Decimal("14.90")))  # fmt: skip
+        db.flush()
+        body = "Shipped: PO OE-7002. UPS 1Z999AA10123456799 shipped 2026-11-30. Line 1 BLT-M8x40 60 EA."
+        raw = f"From: x\nSubject: Shipped: PO OE-7002\n\n{body}".encode()
+        digest, path = store.put(raw)
+        count = db.query(SourceMessage).count() + 1
+        message = SourceMessage(
+            mailbox_id=box.id, folder="Inbox", provider_id=f"oneemail-{count}", sender="ship@oneemail.example",
+            recipients="purchasing@example.test", subject="Shipped: PO OE-7002", received_at=datetime.now(UTC),
+            raw_path=path, content_hash=digest, size=len(raw),
+        )  # fmt: skip
+        db.add(message)
+        db.flush()
+        packing = "Packing list OE-7002 1Z999AA10123456799 BLT-M8x40 60"
+        for filename, kind, text in (("Message body", "body", body), ("packing-list.pdf", "pdf", packing)):
+            stored_digest, stored = store.put(text.encode())
+            _, text_path = store.put(text.encode())
+            document = SourceDocument(
+                message_id=message.id, filename=filename, kind=kind, stored_path=stored, content_hash=stored_digest,
+                size=len(text), state="read", text_path=text_path,
+            )  # fmt: skip
+            db.add(document)
+            db.flush()
+            reply = {f: None for f in schema.TOP_FIELDS} | {
+                "doc_type": "shipment_notice", "po_number": "OE-7002", "carrier": "UPS", "ship_date": "2026-11-30",
+                "tracking_numbers": ["1Z999AA10123456799"], "charges": [], "lines": [{
+                    "line_no": 1, "item": "BLT-M8x40", "qty": Decimal(60), "unit": "EA", "unit_price": None,
+                    "promised_date": None, "arrival_date": None, "requested_date": None,
+                }],
+            }  # fmt: skip
+            found = matcher.decide(db, reply, text, message, document, own_domain="example.test",
+                                   today=datetime.now(UTC).date())  # fmt: skip
+            db.add(Extraction(
+                document_id=document.id, model="stub:1b", prompt_version=1, schema_version=1, state="done",
+                answer=json.dumps(reply, default=float), doc_type="shipment_notice", po_number="OE-7002",
+                review_state=found.review_state, po_id=found.po_id, vendor_id=found.vendor_id,
+                flags=found.flags_json(), finished_at=datetime.now(UTC),
+            ))  # fmt: skip
+        db.commit()
+
+
+@case("TC-ACC-12")
+def shipment_in_one_email(r: Run) -> None:
+    seed_shipment_in_one_email(r)
+    _open_review(r, "Shipped: PO OE-7002")
+    check(r.a.locator("form.accept-form button:has-text('Accept')").count() == 2, "both copies are not waiting")
+    first = r.a.locator("form.accept-form").filter(has=r.a.locator("button:has-text('Accept')")).first
+    for tick in first.locator("input[name^='tick_']").all():
+        tick.check()
+    first.locator("button:has-text('Accept')").click()
+    r.a.wait_for_selector("text=Rejected: Same shipment as")
+    check(r.a.locator("form.accept-form button:has-text('Accept')").count() == 0, "a copy can still be accepted")
+    check("Accepted" in r.a.locator("main .pill").all_inner_texts(), "the first copy is not accepted")
+    r.shot(r.a)
+
+
 @case("TC-CO-08")
 def customer_orders(r: Run) -> None:
     r.go(r.a, "/customers/new")

@@ -20,8 +20,8 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from po_dashboard.auth.service import audit
 from po_dashboard.db.base import utcnow
-from po_dashboard.db.ledger import POLine, PurchaseOrder
-from po_dashboard.db.mail import SourceMessage
+from po_dashboard.db.ledger import POLine, PurchaseOrder, ShipmentLine
+from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
 from po_dashboard.db.models import AppUser
 from po_dashboard.db.types import Money
 from po_dashboard.extraction import matcher, review, schema, scoring
@@ -311,4 +311,55 @@ def accept(
         before={"state": before},
         after={"entry": kind, "entry_id": entry_id, "changed": _changed(answer, form), "ticks": needed},
     )
+    if kind == "shipment":
+        _file_copies_of_the_shipment(
+            db, row, _tracking(_field(form, "f_tracking_numbers")), entry_id, actor, client_address
+        )
     return _message_of(db, row)
+
+
+def _file_copies_of_the_shipment(
+    db: Session, row: Any, tracking: list[str], shipment_id: int, actor: AppUser, client_address: str | None
+) -> None:
+    """DEC-87 as narrowed by DEC-102 (3): the other shipment notices of the same email, waiting on the same PO, are
+    the same shipment (the body and its packing list) only when they share a tracking number **and** state the same
+    PO lines with the same quantities. They are filed as rejected now, under the person who accepted, so nobody is
+    asked about them again. A notice that states no lines, or other lines or quantities (a second part under one
+    tracking number), stays for a person. A copy from another email still asks for the DEC-84 tick."""
+    boxes = {matcher.tracking_key(t) for t in tracking if matcher.tracking_key(t)}
+    if not boxes or row.po_id is None:
+        return
+    accepted = db.get(SourceDocument, row.document_id)
+    if accepted is None:
+        return
+    recorded = sorted(
+        (line_id, qty.normalize())
+        for line_id, qty in db.execute(
+            select(ShipmentLine.po_line_id, ShipmentLine.qty).where(ShipmentLine.shipment_id == shipment_id)
+        )
+    )
+    if not recorded:
+        return
+    others = db.execute(
+        select(Extraction, SourceDocument)
+        .join(SourceDocument, SourceDocument.id == Extraction.document_id)
+        .where(
+            SourceDocument.message_id == accepted.message_id, Extraction.id != row.id,
+            Extraction.review_state == matcher.WAITING, Extraction.po_id == row.po_id,
+            Extraction.doc_type == "shipment_notice",
+        )
+    ).all()  # fmt: skip
+    for other, _document in others:
+        try:
+            theirs = schema.parse_answer(other.answer or "")
+        except schema.NotAnAnswer:
+            continue
+        if not boxes & {matcher.tracking_key(t) for t in theirs.get("tracking_numbers") or []}:
+            continue
+        their_lines = sorted((i, q.normalize()) for i, q in matcher.shipped_lines_of(db, row.po_id, theirs))
+        if their_lines != recorded:  # DEC-102 (3): the same tracking number is not enough
+            continue
+        other.review_state, other.reviewed_by, other.reviewed_at = "rejected", actor.id, utcnow()
+        other.review_note = f"Same shipment as {accepted.filename}, filed when it was accepted."[:500]
+        audit(db, "extraction.reject", actor, f"extraction:{other.id}", client_address,
+              before={"state": matcher.WAITING}, after={"auto": "same_shipment", "accepted": row.id})  # fmt: skip

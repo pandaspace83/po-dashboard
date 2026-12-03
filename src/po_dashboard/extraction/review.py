@@ -58,6 +58,7 @@ FLAG_WORDS = {
     "lines_not_covered": "The document covers some, not all, of the PO's open lines.",
     "charge_present": "The document lists a charge (freight, tariff, tax or other). Shown only.",
     "forwarded_by_company": "Forwarded by someone at the company; the vendor was read from the message it forwarded.",
+    "po_from_thread": "The document prints no PO number; the email it came in names this PO.",
     matcher.ALREADY_SHIPPED: "A shipment with the same tracking number, or the same lines and quantities, is already "
     "recorded on this PO. Accepting this one counts the goods again, so do it only for a second shipment.",
 }

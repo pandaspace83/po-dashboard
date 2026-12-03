@@ -46,6 +46,10 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-040](#def-040) | 12/02/2026 | [TC-AI-07](TEST_CASES.md#tc-ai-07) | Medium | A vendor invoice's PO number was read from the vendor's own sales order number, so it went to Unmatched | Open |
 | [DEF-041](#def-041) | 12/02/2026 | [TC-AI-07](TEST_CASES.md#tc-ai-07) | Low | A packing list's shipped quantity was read as 1, with the line number glued onto the part number | Open |
 | [DEF-042](#def-042) | 12/02/2026 | [TC-AI-07](TEST_CASES.md#tc-ai-07) | Medium | The company's own PO PDF, in a forwarded copy, was read as an invoice | Open |
+| [DEF-037](#def-037) | 12/02/2026 | [TC-AS-21](TEST_CASES.md#tc-as-21) | Medium | The Assistant said PO 8100 is not in the records when asked 'Why is PO 8100 flagged?' | Fixed and retested |
+| [DEF-038](#def-038) | 12/02/2026 | [TC-AS-21](TEST_CASES.md#tc-as-21) | Medium | The Assistant showed the raw text @missing_po_number as its answer to 'Why is 8100 flagged?' | Fixed and retested |
+| [DEF-043](#def-043) | 12/03/2026 | [TC-MATCH-08](TEST_CASES.md#tc-match-08) | Medium | A vendor's 'Sales Order 4570001' was taken as our PO 4570001 when the digits equal another PO of the same vendor | Fixed and retested |
+| [DEF-044](#def-044) | 12/03/2026 | [TC-ACC-14](TEST_CASES.md#tc-acc-14) | High | A second part of a shipment under the same tracking number would be filed as a copy and lost | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -1008,3 +1012,91 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** Not fixed. Part of the email-only phase: the company's own PO template is fixed, so it can be scored first and, if needed, read by a fixed reader. Not committed yet.
 
 **Retest:** Not retested yet: the defect is open.
+
+
+<a id="def-037"></a>
+
+## DEF-037: The Assistant said PO 8100 is not in the records when asked 'Why is PO 8100 flagged?'
+
+**Found:** 12/02/2026 by Claude, the live-demo rehearsal on a copy of the demo data · **Case:** TC-AS-21 · **Browser:** Google Chrome (Playwright, on a copy of the demo data) · **Severity:** Medium · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Load POs numbered 8097, 8099 and 8100 (the client numbers its POs without PO).
+2. On the Assistant page ask: Why is PO 8100 flagged?
+
+**Expected:** The answer for PO 8100: its lines, that it has no acknowledgement, and the follow-up.
+
+**Actual:** Insufficient information in the current data: PO 8100 is not in the records. No screenshot kept: it shows the client's data (DEC-13); reproduced with made-up data in the test named.
+
+**Cause:** The question's rules take 'PO 8100' as the number, with the word PO, as the made-up POs (PO-1005) are written. The lookup compared that whole text with the stored 8100.
+
+**Fix:** The lookup tries the number as written first, then the same leading-PO rule as the email matcher (norm_id): PO 8100, po#8100 and P.O. 8100 find 8100; a hyphen stays part of a number, so PO-8100 does not. Branch fewer-touches. Not committed yet.
+
+**Retest:** 12/02/2026: TC-AS-21 tests pass; by hand on a copy of the demo data with the change, Why is PO 8100 flagged? answers with PO 8100's two lines and its follow-up, and the draft for PO 8100 is for 8100.
+
+
+<a id="def-038"></a>
+
+## DEF-038: The Assistant showed the raw text @missing_po_number as its answer to 'Why is 8100 flagged?'
+
+**Found:** 12/02/2026 by Claude, the live-demo rehearsal on a copy of the demo data · **Case:** TC-AS-21 · **Browser:** Google Chrome (Playwright, on a copy of the demo data) · **Severity:** Medium · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Load a PO numbered 8100.
+2. On the Assistant page ask: Why is 8100 flagged? (no word PO)
+
+**Expected:** A plain question back, or the answer.
+
+**Actual:** The answer was '@missing_po_number'. No screenshot kept: client data (DEC-13); reproduced in the test named.
+
+**Cause:** With no PO word the rules find no record, so the model classifies the question; it asked for clarification with a placeholder, and the app showed the model's text as it came.
+
+**Fix:** A question back from the model is shown only when it reads as words (letters and ordinary punctuation, at least three words, no underscore or @); otherwise the fixed 'Could you say that another way?' is asked. Branch fewer-touches. Not committed yet.
+
+**Retest:** 12/02/2026: TC-AS-21 tests pass; by hand on a copy of the demo data with the change, Why is 8100 flagged? answers 'Could you say that another way?'.
+
+
+<a id="def-043"></a>
+
+## DEF-043: A vendor's 'Sales Order 4570001' was taken as our PO 4570001 when the digits equal another PO of the same vendor
+
+**Found:** 12/03/2026 by Claude, the pre-merge review of branch fewer-touches (ChatGPT review 2 had flagged the risk) · **Case:** TC-MATCH-08 · **Browser:** None: found by reading the code and a test with made-up data · **Severity:** Medium · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Two POs of one vendor exist (4569586, 4570001).
+2. A document that prints no PO number arrives in an email whose subject says 'Sales Order 4570001 confirmed'.
+
+**Expected:** No PO taken from the thread: the sales order number is the vendor's own.
+
+**Actual:** PO 4570001 was proposed, with the note that the number came from the email.
+
+**Cause:** DEC-86's label list includes the bare word Order, which also matches inside 'Sales Order'.
+
+**Fix:** A label preceded by sales, vendor, supplier, work or service is ignored (matcher.po_from_thread). A person still accepts every document. Not committed yet.
+
+**Retest:** 12/03/2026: TC-MATCH-08 tests pass on made-up data; no screenshot, nothing to see in a browser.
+
+
+<a id="def-044"></a>
+
+## DEF-044: A second part of a shipment under the same tracking number would be filed as a copy and lost
+
+**Found:** 12/03/2026 by Claude, the pre-merge review of branch fewer-touches (ChatGPT review 2 had flagged the risk) · **Case:** TC-ACC-14 · **Browser:** None: found by reading the code and a test with made-up data · **Severity:** High · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. One email holds two shipment notices for one PO and one tracking number: 60 of line 1, and 40 of line 1 (or line 2).
+2. Accept the first.
+
+**Expected:** The second stays waiting for a person: it states other quantities.
+
+**Actual:** It was filed as rejected, 'Same shipment as ...'.
+
+**Cause:** DEC-87 compared only the tracking number.
+
+**Fix:** Lines and quantities must also agree (DEC-102 (3)), and a notice with no lines is left for a person (accept.py). Not committed yet.
+
+**Retest:** 12/03/2026: TC-ACC-14 tests pass on made-up data; TC-ACC-12 (a true copy is still filed) passes.

@@ -5,6 +5,9 @@ a person looks before accepting it. It answers only "is it there", never "is it 
 
 - **Numbers** are compared as decimals: commas, currency signs, a minus sign and trailing zeros are ignored, so 14.9
   is found in "$14.90" and 1385.42 in "1,385.42". A number glued to letters ("M8x40") is part of a code, not a number.
+  A price written with no digit before the point ("$.3000") is 0.3 (DEC-85). A line's quantity also counts as found
+  when the text glues it straight onto that line's own part number, as PDF text often does ("7402-1563250" is item
+  7402-1563 and 250; "QRS-PLM-0712" is QRS-PLM-071 and 2): only right after the line's own code, never anywhere else.
 - **Dates** in the usual US ways of writing them (DEC-49): 11/20/2026 and 11/20/26 (month first), 2026-11-20, Nov 20,
   2026, November 20th, 2026, and 20 November 2026. A date written with no year matches its month and day.
 - **Codes** (PO, order, invoice and tracking numbers) are compared as letters and digits only, ignoring case: "P.O.
@@ -21,6 +24,8 @@ from typing import Any
 from po_dashboard.extraction.scoring import norm_id
 
 _NUMBER = re.compile(r"(?<![A-Za-z0-9])(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?")
+_BARE_FRACTION = re.compile(r"(?<![A-Za-z0-9.,])\.(\d+)(?![\d.])")  # "$.3000": a price with no digit before the point
+_GLUED_NUMBER = re.compile(r"\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?")  # a number right after a code (DEC-85)
 _MONTH = (
     r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?"
     r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
@@ -82,6 +87,7 @@ class SourceText:
         for view in views:
             self._read(view)
         self.squashed = _squash(text, ocr)
+        self.views = views
 
     def _read(self, view: str) -> None:
         # Dates first, and each whole date is blanked before numbers are read, so the 11 and 20 of 11/20/2026 do not
@@ -108,6 +114,8 @@ class SourceText:
             blanked[start:end] = " " * (end - start)
         for whole, fraction in _NUMBER.findall("".join(blanked)):
             self.numbers.add(Decimal(whole.replace(",", "") + fraction))
+        for fraction in _BARE_FRACTION.findall("".join(blanked)):
+            self.numbers.add(Decimal("0." + fraction))
 
     def _add(self, found: date | None, match: re.Match[str], spans: list[tuple[int, int]]) -> None:
         if found is not None:
@@ -122,6 +130,23 @@ class SourceText:
         except InvalidOperation:
             return False
         return wanted.is_finite() and wanted in self.numbers
+
+    def has_number_after(self, code: Any, value: Any) -> bool:
+        """Whether the text writes `value` glued straight after `code` ("7402-1563250" holds 250 after 7402-1563).
+        For a line's quantity next to its own part number; a code shorter than 3 characters proves nothing."""
+        if code is None or value is None or isinstance(value, bool) or len(str(code).strip()) < 3:
+            return False
+        try:
+            wanted = abs(Decimal(str(value)))
+        except InvalidOperation:
+            return False
+        pattern = re.compile(re.escape(str(code).strip()), re.IGNORECASE)
+        for view in self.views:
+            for found in pattern.finditer(view):
+                after = _GLUED_NUMBER.match(view, found.end())
+                if after and Decimal(after.group(1).replace(",", "") + (after.group(2) or "")) == wanted:
+                    return True
+        return False
 
     def has_date(self, value: Any) -> bool:
         try:

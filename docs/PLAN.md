@@ -514,18 +514,22 @@ Goal: the app does by itself what a person does by hand in the demo, and a perso
 branch `fewer-touches` in a separate worktree (`~/Projects/po-dashboard-fewer-touches`), so `main` stays the demo
 version until after the demo. Merge only when the owner says so.
 
-**State, 2026-12-02:** FT-1 to FT-4 are built and ticked on the branch (09f208f, 72942f5, a7ab10c), with the Assistant
-fixes DEF-037 and DEF-038 (fb01c00); not merged, not pushed. FT-5 and FT-6 are taken up by Phase 10 (DEC-94, DEC-96).
+**State, 2026-12-03:** FT-1 to FT-4 and the Assistant fixes DEF-037 and DEF-038 are merged into main (the branch
+`fewer-touches` after the owner's look); not pushed. FT-5 and FT-6 are taken up by Phase 10 (DEC-94, DEC-96).
 
-- [ ] FT-1 DEC-85: fewer false `value_not_in_source` checks (`$.3000`; codes and quantities glued in PDF text). Tests;
+- [x] FT-1 DEC-85: fewer false `value_not_in_source` checks (`$.3000`; codes and quantities glued in PDF text). Tests;
   golden-set check on the stored v3 answers (no model run); count the false checks on the real demo documents before
   and after.
-- [ ] FT-2 DEC-86: a missing PO number is taken from the email thread (`po_from_thread`). Tests, including a stray
-  reference code (DEF-025) and two PO numbers in one thread.
-- [ ] FT-3 DEC-87: the second copy of a shipment in the same email is filed when the first is accepted. Tests and a
-  Chrome case.
-- [ ] FT-4 Re-run the demo documents through the new rules on a copy (re-match the stored answers, no model run) and
-  report what still needs a person.
+- [x] FT-2 DEC-86: a missing PO number is taken from the email thread (`po_from_thread`). Tests, including a stray
+  reference code (DEF-025) and two PO numbers in one thread. **Done 2026-12-02 (branch):** TC-MATCH-07, 7 tests.
+- [x] FT-3 DEC-87: the second copy of a shipment in the same email is filed when the first is accepted. Tests and a
+  Chrome case. **Done 2026-12-02 (branch):** TC-ACC-12 (Chrome), TC-ACC-13 (tests).
+- [x] FT-4 Re-run the demo documents through the new rules on a copy (re-match the stored answers, no model run) and
+  report what still needs a person. **Done 2026-12-02:** the Sales Order Confirmation PDF now matches PO 8097 from its
+  email (`po_from_thread`), no attach; no `value_not_in_source` tick is left on any demo document; the packing-list
+  copy is filed when the body is accepted. Still for a person: the shipment body's `AX-T-4R-B` (OPEN-43), the
+  Confirmation PDF's line 2 (the model copied line 3's part number; DEC-80 blocks it), the invoice's total that does
+  not add up, and the ATP invoice whose email names two POs. The company's own PO copies stay in Unmatched (task 9a).
 - [ ] FT-5 OPEN-43, vendor part numbers: waits for the owner's choice and the client's item list.
 - [ ] FT-6 OPEN-42, shadow mode then auto-accept: waits for the owner's go-ahead; Opus design and security review.
 
@@ -548,7 +552,7 @@ the build steps suit Sonnet.
   the small credit; the result picks the model tier (DEC-98). Needs the client's account (OPEN-47 (d)).
 - [ ] GL-3 Code fixes before any pilot (**done 2026-12-03, uncommitted: the reader fails closed (no sandbox, no
   reading, the document waits, the banner says so, TC-OPS-08) and deployment profiles with the approved-provider check
-  (TC-OPS-07)**; 2026-12-03 also: the closure gap on the PO page (TC-PO-10) and the provider and reply tokens saved with each reading (migration 0014, TC-OPS-09); still to do: the branch `fewer-touches` with DEC-87 narrowed, which needs the owner's look first (PD-10.2); the provider's request id, cache tokens and retries come with the Anthropic adapter in GL-4): the fail-closed reader and the Linux sandbox (DEC-101 (1)); deployment profiles
+  (TC-OPS-07)**; 2026-12-03 also: the closure gap on the PO page (TC-PO-10) and the provider and reply tokens saved with each reading (migration 0014, TC-OPS-09); the branch `fewer-touches` is merged (2026-12-03, after the owner's look) with DEC-87 narrowed to agreeing lines and quantities (DEF-044) and a vendor's "Sales Order" number no longer read as our PO (DEF-043), so PD-10.2 is done; Chrome 79 of 79; the provider's request id, cache tokens and retries come with the Anthropic adapter in GL-4): the fail-closed reader and the Linux sandbox (DEC-101 (1)); deployment profiles
   (DEC-101 (2)); the gap shown on a closed line billed beyond shipped (DEC-99); model, provider and token logging
   (DEC-98 (4)); the branch `fewer-touches` with DEC-87 narrowed and its extra tests (DEC-102 (3), PD-10.2). Opus review
   of the sandbox.
@@ -585,7 +589,7 @@ next. Design and scoring work suit Opus; the build steps suit Sonnet.
   measured on, and the gate's targets); where Phase 6 and PD-8.8 fall; the README; the owner's go-ahead.
 - [ ] PD-10.1 The scoring set from real mail (OPEN-45, DEC-13): the demo mail first. A baseline of today's code on it:
   per document, what a person had to do. DEF-039 to DEF-042 become cases.
-- [ ] PD-10.2 Merge the branch `fewer-touches` (DEC-85 to DEC-87, DEF-037, DEF-038) after the owner's look: they are
+- [x] PD-10.2 Merge the branch `fewer-touches` (DEC-85 to DEC-87, DEF-037, DEF-038) after the owner's look: they are
   the first pieces of this phase. Before merging (GL-3): DEC-87 narrowed to agreeing lines and quantities (DEC-102 (3)),
   and tests for a vendor "Order" number equal to one of our PO numbers, several orders in one thread, quoted old orders,
   and attachments for different POs in one email.

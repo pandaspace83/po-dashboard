@@ -1737,6 +1737,17 @@ tests = ["test_validate.py::test_a_stated_number_whose_item_is_on_another_po_lin
 
 
 [[case]]
+id = "TC-VAL-07"
+area = "Validator"
+title = "A price written with no digit before the point, and a quantity glued to its own part number, are found in the text; an invented value is still caught"
+priority = "High"
+kind = "automated"
+refs = ["DEC-85", "DEC-09"]
+steps = ["Covered by the tests named.", "By hand: invent qty+1 and price+0.01 on every line of the 100 golden documents and count the flags, on main and on this change; count the checks on the real demo documents' answers."]
+expected = "$.3000 is 0.3, and not inside 1.4 or v.2. 7402-1563250 holds 250 after 7402-1563, and QRS-PLM-0712 holds 2 after QRS-PLM-071, but only right after the line's own part number, never as a plain number or for a price. 12/02/2026: invented values caught 492 of 502 both before and after (the same 10 missed, where the wrong number is elsewhere in the text); no false check on the true golden answers; the false checks on the real demo documents went from 12 to 0."
+tests = ["test_validate.py::test_a_price_with_no_digit_before_the_point_is_found", "test_validate.py::test_a_quantity_glued_to_its_own_part_number_is_found_there_only", "test_validate.py::test_a_glued_quantity_raises_no_check_but_a_made_up_one_still_does"]
+
+[[case]]
 id = "TC-MATCH-01"
 area = "Matching"
 title = "A document is tied to a PO by its PO number exactly, never by a close one"
@@ -1807,6 +1818,17 @@ steps = ["Covered by the tests named."]
 expected = "A read document ends waiting, unmatched or no_facts with its PO and vendor; flags hold names, lines and fields only; a bug in matching fails the document once in fixed words; the PO lines carry what is open, the last promised date and closed lines; duplicates, a person's choice and a planted instruction naming another vendor's PO are handled; the Unmatched and No order facts lists are newest first and the candidates put the numbers' POs first."
 tests = ["test_matching.py::test_the_extractor_stores_the_match_the_state_and_flags_without_document_text", "test_matching.py::test_a_bug_in_matching_fails_the_document_once_with_fixed_words", "test_matching.py::test_the_pos_lines_carry_what_is_open_for_each_kind_and_the_last_promised_date", "test_matching.py::test_a_second_copy_of_a_waiting_document_is_a_duplicate", "test_matching.py::test_a_persons_choice_is_validated_against_the_chosen_po", "test_matching.py::test_a_planted_instruction_naming_another_vendors_po_is_flagged_for_a_person", "test_matching.py::test_the_unmatched_candidates_put_the_numbers_first_then_the_senders_open_pos", "test_matching.py::test_the_two_lists_hold_their_documents_newest_first"]
 
+
+[[case]]
+id = "TC-MATCH-07"
+area = "Matching"
+title = "A document that prints no PO number takes it from its email (subject or quoted message), only for one PO of its own vendor named after a PO label"
+priority = "Critical"
+kind = "automated"
+refs = ["DEC-86", "DEF-025", "DEC-71", "DEC-08"]
+steps = ["Covered by the tests named."]
+expected = "Subject 'Confirmation for your Purchase Order#: 4569586' or a quoted 'Purchase Order 4569586' in the body matches PO 4569586 with the note po_from_thread and no sender tick. Two of the vendor's POs, another vendor's PO, an unknown sender, a number with no PO label or inside a longer number: unmatched. The document's own PO number always wins; one the app does not have leaves it for a person. Through the real reading pipeline too."
+tests = ["test_thread_po.py::test_the_subject_names_the_po_of_a_document_that_prints_none", "test_thread_po.py::test_the_quoted_earlier_message_in_the_body_counts_too", "test_thread_po.py::test_two_pos_of_the_vendor_in_the_thread_leave_it_for_a_person", "test_thread_po.py::test_another_vendors_po_or_an_unknown_sender_never_matches", "test_thread_po.py::test_a_number_needs_a_po_label_and_must_stand_alone", "test_thread_po.py::test_the_documents_own_po_number_always_wins", "test_thread_po.py::test_a_document_read_from_the_mailbox_takes_the_po_from_its_email"]
 
 [[case]]
 id = "TC-REV-01"
@@ -1997,6 +2019,28 @@ refs = ["DEC-84", "DEF-036", "TC-ACC-10"]
 steps = ["Two made-up messages for PO SC-7001 carry one shipment (same UPS tracking number, line 1, 60 EA).", "Accept the first.", "Open the second: read the check and the box.", "Press Accept without ticking that box."]
 expected = "The second shows the check 'already recorded on this PO' and a box 'I checked'. Accept without the box is refused with a plain message, and the document stays waiting."
 tests = []
+
+[[case]]
+id = "TC-ACC-12"
+area = "Accept"
+title = "In Chrome, accepting the body of a shipment email files its packing-list copy from the same email by itself"
+priority = "High"
+kind = "browser"
+refs = ["DEC-87", "DEC-84", "DEF-036"]
+steps = ["One made-up email for PO OE-7002 carries one shipment twice: in its body and in an attached packing list (same UPS tracking number).", "Open it in Review: both wait.", "Accept the body."]
+expected = "The body is Accepted; the packing list shows 'Rejected: Same shipment as Message body, filed when it was accepted.' and no Accept button is left. One shipment is recorded."
+tests = []
+
+[[case]]
+id = "TC-ACC-13"
+area = "Accept"
+title = "Accepting one copy of a shipment files the other copy in the same email with a note and an audit entry; a copy with another tracking number is left alone"
+priority = "High"
+kind = "automated"
+refs = ["DEC-87", "DEC-84"]
+steps = ["Covered by the tests named."]
+expected = "Body and attached packing list with the same tracking number: after Accept on the body, the packing list is rejected under the same person with 'Same shipment as ...', audited as extraction.reject with auto same_shipment, and shown so on the page; one shipment is recorded. A packing list with another tracking number and quantity stays waiting. A copy in another email still needs the DEC-84 tick (TC-ACC-10)."
+tests = ["test_accept.py::test_accepting_one_copy_files_the_other_copy_in_the_same_email", "test_accept.py::test_a_copy_with_another_tracking_number_in_the_same_email_is_left_alone"]
 
 [[case]]
 id = "TC-ACC-06"
@@ -2443,6 +2487,28 @@ refs = ["GL-3", "DEC-98"]
 steps = ["Covered by the tests named."]
 expected = "A finished reading stores the AI provider in use, the model, the prompt version, and the prompt and reply token counts, and no prompt or reply text beyond the answer already kept. Existing rows read as ollama. The database is at revision 0014."
 tests = ["test_extraction_queue.py::test_a_read_is_stored_exactly_with_the_numbers_the_model_gave", "test_backup.py::test_a_backup_restores_to_exactly_what_was_backed_up"]
+
+[[case]]
+id = "TC-ACC-14"
+area = "Accepting documents"
+title = "A second notice in the same email is filed as a copy only when its tracking number, lines and quantities all agree"
+priority = "High"
+kind = "automated"
+refs = ["PD-10.2", "DEC-87", "DEC-102"]
+steps = ["Covered by the tests named."]
+expected = "With the same tracking number: the same lines and quantities are filed as a copy when the first is accepted (TC-ACC-12). Another quantity of the same line, a second part (another line), or a notice that states no lines stays waiting for a person."
+tests = ["test_accept.py::test_a_notice_with_the_same_tracking_number_but_another_quantity_is_not_filed_as_a_copy", "test_accept.py::test_a_notice_for_a_second_part_under_the_same_tracking_number_is_not_filed_as_a_copy", "test_accept.py::test_a_notice_that_states_no_lines_is_left_for_a_person_even_with_the_same_tracking_number"]
+
+[[case]]
+id = "TC-MATCH-08"
+area = "Matching"
+title = "A PO number taken from the email's thread must follow a PO label; a vendor's sales order number is never taken"
+priority = "High"
+kind = "automated"
+refs = ["PD-10.2", "DEC-86", "DEC-102"]
+steps = ["Covered by the tests named."]
+expected = "'Sales Order 4570001', 'sales order no. 4570001' and 'Vendor Order # 4570001' do not match our PO 4570001. A bare 'Order 4570001' does, with the note flag. A subject naming one PO and quoted text naming another of the vendor's leaves the document for a person. Two documents of one email each keep the PO they print."
+tests = ["test_thread_po.py::test_a_vendors_own_sales_order_number_that_equals_one_of_our_pos_is_not_taken_as_that_po", "test_thread_po.py::test_a_new_pos_subject_with_an_older_quoted_po_in_the_thread_leaves_it_for_a_person", "test_thread_po.py::test_two_documents_of_one_email_each_keep_the_po_they_print"]
 
 [[case]]
 id = "TC-GMAIL-01"
@@ -2903,6 +2969,17 @@ refs = ["PD-9.15", "DEC-79", "NFR-12"]
 steps = ["Place a PO sent ten days ago.", "Open the Assistant page.", "Type Hello! and send it, then hi.", "Send Thanks with a thumbs-up, then that's wrong.", "Send Thanks! Why is the PO flagged?", "Send start over.", "Reload the page."]
 expected = "Hello gets the greeting and the answer line says answered by rules, no model; the second hi gets Hello again; Thanks with an emoji gets You're welcome; that's wrong gets Sorry that wasn't helpful; the question beside Thanks is answered (no acknowledgement) with no thank-you reply; start over gets Let's start again. With the six answers shown the page has no accessibility violation. Reload shows the same six answers and asks nothing again."
 tests = []
+
+[[case]]
+id = "TC-AS-21"
+area = "Assistant"
+title = "A PO numbered without PO (8100) is found when asked as PO 8100, and a question back from the model is never a raw code"
+priority = "High"
+kind = "automated"
+refs = ["DEF-037", "DEF-038", "DEC-66"]
+steps = ["Covered by the tests named.", "By hand, 12/02/2026, on a copy of the demo data with this change: Why is PO 8100 flagged?, Why is 8100 flagged?, Draft a note to ATP Turbo about PO 8100."]
+expected = "8100, PO 8100, po#8100, P.O. 8100 and PO8100 all find PO 8100; PO 810, PO 81000 and PO-8100 find nothing (a hyphen is part of a number). A model's question back such as @missing_po_number, po_number, {po} or PO? is replaced by 'Could you say that another way?'; a real question such as 'Which PO do you mean?' is kept. By hand: the PO 8100 answer with its lines and follow-up; 'Could you say that another way?'; a draft for 8100."
+tests = ["test_assistant_live.py::test_po_8100_is_found_when_asked_as_po_8100_but_never_a_near_number", "test_assistant_classify.py::test_a_question_back_that_is_a_code_or_field_name_is_never_shown"]
 
 [[case]]
 id = "TC-AI-07"
@@ -3807,3 +3884,67 @@ cause = "The model's reading of the document type; the company's own PO layout h
 fix = "Not fixed. Part of the email-only phase: the company's own PO template is fixed, so it can be scored first and, if needed, read by a fixed reader."
 retest = "Not retested yet: the defect is open."
 status = "Open"
+
+[[defect]]
+id = "DEF-037"
+found = "12/02/2026"
+found_by = "Claude, the live-demo rehearsal on a copy of the demo data"
+case = "TC-AS-21"
+browser = "Google Chrome (Playwright, on a copy of the demo data)"
+severity = "Medium"
+title = "The Assistant said PO 8100 is not in the records when asked 'Why is PO 8100 flagged?'"
+steps = ["Load POs numbered 8097, 8099 and 8100 (the client numbers its POs without PO).", "On the Assistant page ask: Why is PO 8100 flagged?"]
+expected = "The answer for PO 8100: its lines, that it has no acknowledgement, and the follow-up."
+actual = "Insufficient information in the current data: PO 8100 is not in the records. No screenshot kept: it shows the client's data (DEC-13); reproduced with made-up data in the test named."
+cause = "The question's rules take 'PO 8100' as the number, with the word PO, as the made-up POs (PO-1005) are written. The lookup compared that whole text with the stored 8100."
+fix = "The lookup tries the number as written first, then the same leading-PO rule as the email matcher (norm_id): PO 8100, po#8100 and P.O. 8100 find 8100; a hyphen stays part of a number, so PO-8100 does not. Branch fewer-touches."
+retest = "12/02/2026: TC-AS-21 tests pass; by hand on a copy of the demo data with the change, Why is PO 8100 flagged? answers with PO 8100's two lines and its follow-up, and the draft for PO 8100 is for 8100."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-038"
+found = "12/02/2026"
+found_by = "Claude, the live-demo rehearsal on a copy of the demo data"
+case = "TC-AS-21"
+browser = "Google Chrome (Playwright, on a copy of the demo data)"
+severity = "Medium"
+title = "The Assistant showed the raw text @missing_po_number as its answer to 'Why is 8100 flagged?'"
+steps = ["Load a PO numbered 8100.", "On the Assistant page ask: Why is 8100 flagged? (no word PO)"]
+expected = "A plain question back, or the answer."
+actual = "The answer was '@missing_po_number'. No screenshot kept: client data (DEC-13); reproduced in the test named."
+cause = "With no PO word the rules find no record, so the model classifies the question; it asked for clarification with a placeholder, and the app showed the model's text as it came."
+fix = "A question back from the model is shown only when it reads as words (letters and ordinary punctuation, at least three words, no underscore or @); otherwise the fixed 'Could you say that another way?' is asked. Branch fewer-touches."
+retest = "12/02/2026: TC-AS-21 tests pass; by hand on a copy of the demo data with the change, Why is 8100 flagged? answers 'Could you say that another way?'."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-043"
+found = "12/03/2026"
+found_by = "Claude, the pre-merge review of branch fewer-touches (ChatGPT review 2 had flagged the risk)"
+case = "TC-MATCH-08"
+browser = "None: found by reading the code and a test with made-up data"
+severity = "Medium"
+title = "A vendor's 'Sales Order 4570001' was taken as our PO 4570001 when the digits equal another PO of the same vendor"
+steps = ["Two POs of one vendor exist (4569586, 4570001).", "A document that prints no PO number arrives in an email whose subject says 'Sales Order 4570001 confirmed'."]
+expected = "No PO taken from the thread: the sales order number is the vendor's own."
+actual = "PO 4570001 was proposed, with the note that the number came from the email."
+cause = "DEC-86's label list includes the bare word Order, which also matches inside 'Sales Order'."
+fix = "A label preceded by sales, vendor, supplier, work or service is ignored (matcher.po_from_thread). A person still accepts every document."
+retest = "12/03/2026: TC-MATCH-08 tests pass on made-up data; no screenshot, nothing to see in a browser."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-044"
+found = "12/03/2026"
+found_by = "Claude, the pre-merge review of branch fewer-touches (ChatGPT review 2 had flagged the risk)"
+case = "TC-ACC-14"
+browser = "None: found by reading the code and a test with made-up data"
+severity = "High"
+title = "A second part of a shipment under the same tracking number would be filed as a copy and lost"
+steps = ["One email holds two shipment notices for one PO and one tracking number: 60 of line 1, and 40 of line 1 (or line 2).", "Accept the first."]
+expected = "The second stays waiting for a person: it states other quantities."
+actual = "It was filed as rejected, 'Same shipment as ...'."
+cause = "DEC-87 compared only the tracking number."
+fix = "Lines and quantities must also agree (DEC-102 (3)), and a notice with no lines is left for a person (accept.py)."
+retest = "12/03/2026: TC-ACC-14 tests pass on made-up data; TC-ACC-12 (a true copy is still filed) passes."
+status = "Fixed and retested"

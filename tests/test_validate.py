@@ -267,6 +267,33 @@ def test_numbers_are_found_as_decimals() -> None:
         assert not source.has_number(value), value
 
 
+def test_a_price_with_no_digit_before_the_point_is_found() -> None:  # DEC-85: "$.3000" on a vendor's confirmation
+    source = SourceText("2  250 $.3000 $75.00 Makerco; size 1.4-2.0; rev v.2")
+    assert source.has_number(Decimal("0.3")) and source.has_number("0.30") and source.has_number(75)
+    for value in (Decimal("0.4"), Decimal("0.2"), Decimal("0.31")):  # not inside 1.4 or v.2
+        assert not source.has_number(value), value
+
+
+def test_a_quantity_glued_to_its_own_part_number_is_found_there_only() -> None:  # DEC-85: PDF text glues them
+    source = SourceText("Makerco 7402-15637402-1563250 3.47 867.50\nRS 5310-04725310-04721,000 0.23\n"
+                        "QRS-PLM-0712 143.70\nIn-Bound Shipping1 0.01")  # fmt: skip
+    for code, qty in (("7402-1563", 250), ("5310-0472", 1000), ("QRS-PLM-071", 2), ("in-bound shipping", 1)):
+        assert source.has_number_after(code, qty), (code, qty)
+    for code, qty in (("7402-1563", 251), ("5310-0472", 100), ("QRS-PLM-071", 3), ("AB", 5), (None, 2), ("X-1", None)):
+        assert not source.has_number_after(code, qty), (code, qty)
+    assert not source.has_number(250) and not source.has_number(2)  # still not found as plain numbers
+
+
+def test_a_glued_quantity_raises_no_check_but_a_made_up_one_still_does() -> None:
+    text = TEXT + "\nBLT-M8x40250 EA\n"
+    glued = ack(lines=[line(qty=250), line(2, "SEAL-22", 50, "BOX", "1.10")])
+    assert not [f for f in run(glued, text) if f.flag == "value_not_in_source" and f.field == "qty"]
+    invented = ack(lines=[line(qty=260), line(2, "SEAL-22", 50, "BOX", "1.10")])
+    assert [f.line for f in run(invented, text) if f.flag == "value_not_in_source" and f.field == "qty"] == [0]
+    price_glued = ack(lines=[line(qty=100, price="250"), line(2, "SEAL-22", 50, "BOX", "1.10")])  # only a quantity
+    assert [f.field for f in run(price_glued, text) if f.flag == "value_not_in_source"] == ["unit_price"]
+
+
 def test_numbers_inside_a_date_do_not_count() -> None:
     source = SourceText("Ships 11/20/2026, 50 units")
     assert source.has_number(50) and not source.has_number(11) and not source.has_number(20)

@@ -47,6 +47,13 @@ SCHEMA = prompting.flat_schema(ModelClassification.model_json_schema())
 Chat = Callable[..., llm.Extraction]
 
 COULD_NOT_TELL = "Could you say that another way?"  # when the model's reply cannot be used
+# A question back from the model is shown only when it reads as words: never a placeholder such as
+# "@missing_po_number" or a field name (DEF-038). Otherwise COULD_NOT_TELL is asked instead.
+_PLAIN_WORDS = re.compile(r"[A-Za-z][A-Za-z0-9 ,.'\u2019?!:;()/#&-]*")
+
+
+def _readable(text: str) -> bool:
+    return bool(_PLAIN_WORDS.fullmatch(text)) and len(text.split()) >= 3 and "_" not in text
 WHICH_RECORD = "Which PO, vendor or customer is the message about?"  # a draft that names nothing
 WHAT_FOR = "What would you like to know? Ask about a PO, a vendor or a customer, or ask for a draft."  # only chat
 
@@ -321,7 +328,7 @@ def _checked_part(
         reasons.append(Reason.CHANGE_WORDS)
     elif intent is Intent.UNSUPPORTED:
         reasons.append(Reason.OUTSIDE_RECORDS)
-    missing = tuple(s.strip()[:200] for s in given.missing if s.strip())
+    missing = tuple(m for s in given.missing if _readable(m := s.strip()[:200]))  # never a raw code (DEF-038)
     confidence = Confidence.HIGH if hint is not None and hint is intent else Confidence.MEDIUM
     if hint is not None and hint is not intent:
         reasons.append(Reason.RULES_AND_MODEL_DIFFER)

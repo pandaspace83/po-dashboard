@@ -131,10 +131,11 @@ class Extractor:
                 today=self.now().date(),
                 read_in_part=fitted.read_in_part,
                 own_id=found,
-                forwarded=forwarded.body_addresses(db, self.store, message),
+                forwarded=forwarded.from_addresses(body := forwarded.body_text(db, self.store, message)),
                 company_domains=forwarded.company_domains(
                     db, mailbox.address if (mailbox := db.get(Mailbox, message.mailbox_id)) else None
                 ),
+                thread_text=body,
             )
 
     def _settle(
