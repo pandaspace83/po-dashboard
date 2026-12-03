@@ -177,10 +177,13 @@ def reader(short_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Runs]:
     )  # fmt: skip
     thread.start()
     path = short_dir / reader_service.SOCKET_NAME
-    for _ in range(100):
-        if path.exists():
+    for _ in range(500):  # the file appears at bind(), a moment before listen(): wait until a connection is taken
+        try:
+            with socket.socket(socket.AF_UNIX) as probe:
+                probe.connect(str(path))
             break
-        time.sleep(0.02)
+        except OSError:
+            time.sleep(0.02)
     monkeypatch.setenv(worker.READER_SOCKET_ENV, str(path))
     monkeypatch.setattr(worker, "_fence", {})
     yield runs
