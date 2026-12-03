@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import logging
 import sys
 from pathlib import Path
 
@@ -100,6 +101,7 @@ def build_parser() -> argparse.ArgumentParser:
     source.add_argument("--synthetic", action="store_true", help="answer from the made-up records in tests/data")
     source.add_argument("--live", action="store_true", help="answer from this app's database, read only (Stage 2)")
     ask.add_argument("--role", choices=("admin", "buyer"), default="buyer")
+    commands.add_parser("reader", help="the reader container's supervisor (Linux only, ARCHITECTURE 18.2)")
     box = commands.add_parser("mailbox", help="connect the Gmail test mailbox, at this Mac")
     boxes = box.add_subparsers(dest="mailbox_command", required=True)
     boxes.add_parser("gmail-client", help="save your Google client id and secret in the Keychain (hidden prompts)")
@@ -199,6 +201,11 @@ def run_assistant_command(settings: Settings, args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
+    if args.command == "reader":  # the reader container: no settings, no database, no secrets (ARCHITECTURE §18.2)
+        from po_dashboard.intake import reader_service
+
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+        sys.exit(reader_service.serve())
     settings = Settings.from_env()
     if args.command == "assistant":
         sys.exit(run_assistant_command(settings, args))

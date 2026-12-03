@@ -2577,6 +2577,17 @@ expected = "The image builds (about 611 MB) and the app becomes healthy with no 
 tests = []
 
 [[case]]
+id = "TC-OPS-14"
+area = "Operations"
+title = "On Linux every document is read in the reader container, as its own user, with no network, data or writes, and a reader that is set up wrongly reads nothing"
+priority = "Critical"
+kind = "terminal"
+refs = ["GL-4", "DEC-101 (1)", "DEC-53", "DEC-13", "ARCHITECTURE 18.2"]
+steps = ["Start Docker.", "Run scripts/container_check.sh."]
+expected = "The reader passes its own self-check and serves. The app proves the fence before the first document and reads a text and an email through it; a PDF bomb is refused; a reading past its time limit is stopped, nothing of it is left behind (not even a zombie), and the next document is read. No user in the app container but the app can use the reader, and the socket is closed to other users. A reader with no init, with a network, that can see the data, or with a writable root serves nothing. The unit tests cover the protocol, the refusals, the caller check and DEF-050 to DEF-052. The script ends with 'All container checks passed.'"
+tests = ["test_reader_service.py::test_a_document_is_passed_to_a_fresh_reading_process_as_the_worker_user", "test_reader_service.py::test_the_probe_runs_as_the_same_user_under_the_same_limits", "test_reader_service.py::test_a_stop_and_its_reason_go_back_to_the_app", "test_reader_service.py::test_anything_unexpected_gets_no_answer_and_runs_nothing", "test_reader_service.py::test_only_the_app_user_is_answered", "test_reader_service.py::test_the_self_check_needs_every_fence", "test_reader_service.py::test_as_process_one_or_without_a_passing_self_check_it_serves_nothing", "test_reader_service.py::test_the_app_reads_through_the_reader_once_it_has_passed_its_probe", "test_reader_service.py::test_the_readers_stop_reasons_mean_what_they_mean_on_a_mac", "test_reader_service.py::test_an_answer_past_the_limit_is_a_flood", "test_reader_service.py::test_a_reader_that_cannot_be_reached_leaves_the_document_waiting_without_hanging", "test_reader_service.py::test_a_reader_that_goes_away_after_passing_is_proved_again", "test_reader_service.py::test_without_a_socket_the_mac_sandbox_is_still_the_reader", "test_reader_service.py::test_in_the_container_a_stop_reaches_every_process_of_the_worker_user", "test_reader_service.py::test_the_reading_process_sets_no_limits_outside_linux"]
+
+[[case]]
 id = "TC-GMAIL-01"
 area = "Gmail end to end"
 title = "18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should"
@@ -4094,3 +4105,52 @@ cause = "Fail-closed checked only that the file /usr/bin/sandbox-exec exists."
 fix = "A probe is run through the same rules first and must show each fence holding (network, writes, hidden folder, home folder, system services); a failure is tried again after five minutes."
 retest = "12/03/2026: TC-MAIL-29 passes; the probe passes on this Mac."
 status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-050"
+found = "12/03/2026"
+found_by = "Claude, running the reader container in Docker (GL-4, on Opus)"
+case = "TC-OPS-14"
+browser = "None: found by reading as another user in the app container, which hung"
+severity = "High"
+title = "With the reader container unreachable, checking the reader hung for ever"
+steps = ["Point the app at a reader socket it cannot open.", "Ask it to read a document."]
+expected = "The document waits, with the banner saying the reader is not available."
+actual = "The call never returned: the scanner and the health banner would have stopped with it."
+cause = "The probe ran while holding the fence lock, and its error path cleared the fence, taking the same lock again (it is not re-entrant)."
+fix = "Only a failed reading clears the fence, outside the lock; the probe's own failure just answers no."
+retest = "12/03/2026: TC-OPS-14 passes; test_a_reader_that_cannot_be_reached_leaves_the_document_waiting_without_hanging."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-051"
+found = "12/03/2026"
+found_by = "Claude, running the reader container in Docker (GL-4, on Opus)"
+case = "TC-OPS-14"
+browser = "None: found by a slow scan with a 2-second limit; the reader's log said PermissionError"
+severity = "High"
+title = "The reader container could not stop a reading at its time limit"
+steps = ["Read a large noisy scan with a 2-second limit through the reader container."]
+expected = "The reading is stopped at the limit with everything it started, and the document is marked too slow to read."
+actual = "The stop was refused (PermissionError) and the request dropped; the scan ran on until it ended by itself."
+cause = "The supervisor is root with only the setuid and setgid capabilities, so it may not signal a process of another user."
+fix = "A stop starts a small process as the worker user that signals every process of that user. No capability is added, and it also reaches a child that left its process group."
+retest = "12/03/2026: TC-OPS-14 passes; the reading stops at about 2 seconds and says it took too long."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-052"
+found = "12/03/2026"
+found_by = "Claude, running the reader container in Docker (GL-4, on Opus)"
+case = "TC-OPS-14"
+browser = "None: found by listing the reader container's processes after a stopped reading"
+severity = "Medium"
+title = "Every stopped scan left a zombie Tesseract in the reader container"
+steps = ["Stop a scan at its time limit.", "List the reader container's processes."]
+expected = "Nothing of the reading is left."
+actual = "A zombie Tesseract of the worker user stayed; enough of them would use up the container's 64 processes and stop all reading."
+cause = "The supervisor was process 1, and nothing reaped orphaned grandchildren."
+fix = "The reader runs with an init in front (init: true), and the supervisor refuses to serve as process 1."
+retest = "12/03/2026: TC-OPS-14 passes; three stopped scans leave nothing behind, and a reader with no init serves nothing."
+status = "Fixed and retested"
+

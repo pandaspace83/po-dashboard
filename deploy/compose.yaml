@@ -1,7 +1,5 @@
-# The pilot's containers (ARCHITECTURE 18.1). Step 1: the app. The reader container (18.2) comes next; until it exists the
-# app has no safe reader and fails closed, so documents wait and the banner says so (DEC-101 (1)).
-# Settings that differ per client (host name, provider, approved list, model, effort, token ceiling, Microsoft 365 ids)
-# live in the private deploy repository's env file, never here.
+# The pilot's two containers (ARCHITECTURE 18.1, 18.2). Settings that differ per client (host name, provider, approved
+# list, model, effort, token ceiling, Microsoft 365 ids) live in the private deploy repository's env file, never here.
 services:
   app:
     image: po-dashboard:${PO_DASHBOARD_VERSION:-dev}
@@ -12,17 +10,46 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    env_file: [${PO_DASHBOARD_ENV_FILE:-./app.env}]
+    env_file: ["${PO_DASHBOARD_ENV_FILE:-./app.env}"]
     environment:
       PO_DASHBOARD_PROFILE: pilot
       PO_DASHBOARD_HTTPS: "1"
       PO_DASHBOARD_SECRETS_DIR: /run/secrets
       PO_DASHBOARD_DATA: /data
+      PO_DASHBOARD_READER_SOCKET: /run/reader/reader.sock
     volumes:
       - data:/data
       - ./secrets:/run/secrets:ro
-    logging:
+      - reader-socket:/run/reader
+    depends_on: [reader]
+    logging: &logs
       driver: json-file
       options: {max-size: 10m, max-file: "5"}
+
+  # Reads every document, one at a time, each in a fresh process as its own user (DEC-101 (1)). No network, no data,
+  # no secrets, nothing writable but its socket. Root inside, with only the two capabilities that start a process as
+  # another user; its group is the app's, so the socket it makes is the app's to use and no one else's.
+  reader:
+    image: po-dashboard:${PO_DASHBOARD_VERSION:-dev}
+    command: [reader]
+    init: true # an init in front reaps a stopped reader's orphaned children (DEF-052)
+    user: "0:10001"
+    network_mode: none
+    ipc: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 2g
+    pids_limit: 64
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import os,sys; sys.exit(0 if os.path.exists('/run/reader/reader.sock') else 1)"]
+      interval: 30s
+    volumes:
+      - reader-socket:/run/reader
+    logging: *logs
+
 volumes:
   data:
+  reader-socket:

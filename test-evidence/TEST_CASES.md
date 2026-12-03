@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**255 cases:** 61 Critical, 168 High, 26 Medium; 5 terminal, 167 automated, 79 browser, 4 owner only.
+**256 cases:** 62 Critical, 168 High, 26 Medium; 6 terminal, 167 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -232,6 +232,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-OPS-11](#tc-ops-11) | The Microsoft 365 reader reads one mailbox with GET requests to Graph only, and the refusal test proves the scope | High | Automated | Automated tests | — |
 | [TC-OPS-12](#tc-ops-12) | The Anthropic provider sits behind the one gateway: approved, fixed host, closed schema, counted retries, a daily ceiling, every call recorded | Critical | Automated | Automated tests | — |
 | [TC-OPS-13](#tc-ops-13) | The app image runs as one non-root process on a read-only root, holds no real document, and refuses a bad configuration | High | Terminal | — | — |
+| [TC-OPS-14](#tc-ops-14) | On Linux every document is read in the reader container, as its own user, with no network, data or writes, and a reader that is set up wrongly reads nothing | Critical | Terminal | — | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
 | [TC-DRAFT-01](#tc-draft-01) | A flagged line gets a fixed-template draft for each reason, filled from the records | High | Automated | Automated tests | — |
@@ -4592,6 +4593,24 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 2. Run scripts/container_check.sh.
 
 **Expected:** The image builds (about 611 MB) and the app becomes healthy with no capabilities, no-new-privileges and a read-only root. It runs as the app user, /data is writable, Tesseract is present, exactly one app process runs, and real-docs, tests and docs are not in the image. A pilot with no provider settings, and one naming a provider that is not approved, both refuse to start. The script ends with 'All container checks passed.'
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-14"></a>
+
+### TC-OPS-14: On Linux every document is read in the reader container, as its own user, with no network, data or writes, and a reader that is set up wrongly reads nothing
+
+**Priority:** Critical · **How:** Terminal · **Refs:** GL-4, DEC-101 (1), DEC-53, DEC-13, ARCHITECTURE 18.2
+
+**Steps**
+
+1. Start Docker.
+2. Run scripts/container_check.sh.
+
+**Expected:** The reader passes its own self-check and serves. The app proves the fence before the first document and reads a text and an email through it; a PDF bomb is refused; a reading past its time limit is stopped, nothing of it is left behind (not even a zombie), and the next document is read. No user in the app container but the app can use the reader, and the socket is closed to other users. A reader with no init, with a network, that can see the data, or with a writable root serves nothing. The unit tests cover the protocol, the refusals, the caller check and DEF-050 to DEF-052. The script ends with 'All container checks passed.'
+
+**Automated tests:** `test_reader_service.py::test_a_document_is_passed_to_a_fresh_reading_process_as_the_worker_user`, `test_reader_service.py::test_the_probe_runs_as_the_same_user_under_the_same_limits`, `test_reader_service.py::test_a_stop_and_its_reason_go_back_to_the_app`, `test_reader_service.py::test_anything_unexpected_gets_no_answer_and_runs_nothing`, `test_reader_service.py::test_only_the_app_user_is_answered`, `test_reader_service.py::test_the_self_check_needs_every_fence`, `test_reader_service.py::test_as_process_one_or_without_a_passing_self_check_it_serves_nothing`, `test_reader_service.py::test_the_app_reads_through_the_reader_once_it_has_passed_its_probe`, `test_reader_service.py::test_the_readers_stop_reasons_mean_what_they_mean_on_a_mac`, `test_reader_service.py::test_an_answer_past_the_limit_is_a_flood`, `test_reader_service.py::test_a_reader_that_cannot_be_reached_leaves_the_document_waiting_without_hanging`, `test_reader_service.py::test_a_reader_that_goes_away_after_passing_is_proved_again`, `test_reader_service.py::test_without_a_socket_the_mac_sandbox_is_still_the_reader`, `test_reader_service.py::test_in_the_container_a_stop_reaches_every_process_of_the_worker_user`, `test_reader_service.py::test_the_reading_process_sets_no_limits_outside_linux`
 
 **Latest:** Owner: not recorded.
 

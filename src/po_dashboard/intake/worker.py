@@ -14,6 +14,11 @@ every document is read by a fresh Python process that:
   the Keychain files, not anyone's other files. Without a working sandbox nothing is read (DEC-101 (1)): the document
   waits. "Working" is checked by a probe run through the sandbox, not by the file `sandbox-exec` being there.
 
+On Linux (the pilot and production, ARCHITECTURE §18.2) the same process runs in the reader container instead: the app
+hands the document to the reader's supervisor over a socket (`PO_DASHBOARD_READER_SOCKET`), and the supervisor starts
+this process as a user of its own, with no network, no data, no writes and the kernel's limits, which the process sets
+on itself before it reads a byte. The fence is proved the same way: a probe run as that user, under those limits.
+
 The app reads at most _ANSWER_LIMIT bytes of the answer and stops the reader past it, so a reader taken over by a
 hostile file cannot fill the app's memory; and everything the reader started is stopped when it ends (security
 review, 2026-12-03).
@@ -31,6 +36,7 @@ import re
 import resource
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -48,6 +54,13 @@ SANDBOX = "/usr/bin/sandbox-exec"
 PATH = "/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin"  # where the child looks for Tesseract
 KEYCHAINS = Path("Library") / "Keychains"  # inside the home folder; joined in the app, never in the reading process
 KINDS = frozenset({"body", "email", "pdf", "image", "spreadsheet", "word", "text"})
+# Linux, the reader container (§18.2)
+READER_SOCKET_ENV = "PO_DASHBOARD_READER_SOCKET"
+WORKER_UID = 10003  # the reading process's own user: no other process runs as it, no file belongs to it
+LINUX_PATH = "/usr/bin:/bin"
+MAX_PROCESSES = 32  # the reading process, Tesseract, and their threads
+MAX_FILES = 64
+_REPLY_HEADER_LIMIT = 1024
 _EXTENSION = re.compile(r"[a-z0-9]{1,8}")
 # The longest proper answer: every character escaped as a JSON surrogate pair (12 bytes). Anything longer is refused.
 _ANSWER_LIMIT = 12 * MAX_TEXT_CHARS + 100_000
@@ -145,21 +158,28 @@ _fence_lock = threading.Lock()
 
 
 def sandbox_present() -> bool:
-    """True when the reader has a working fence. Today that is the macOS sandbox, proved by a probe run through it
-    (cached; a failure is tried again after five minutes); the Linux reader container (ARCHITECTURE §18.2) adds its
-    own check. With no working fence nothing is read (DEC-101 (1))."""
-    if not Path(SANDBOX).exists():
+    """True when the reader has a working fence: the reader container's when the app is given its socket (§18.2), else
+    the macOS sandbox. Either is proved by a probe run inside the fence (cached; a failure is tried again after five
+    minutes), never by a file being there. With no working fence nothing is read (DEC-101 (1))."""
+    remote = os.environ.get(READER_SOCKET_ENV)
+    if not remote and not Path(SANDBOX).exists():
         return False
     with _fence_lock:
         if _fence.get("ok") is True:
             return True
         if time.monotonic() - float(_fence.get("at", -1e9)) < _PROBE_RETRY_SECONDS:
             return False
-        ok = _probe()
+        ok = _remote_probe(remote) if remote else _probe()
         _fence.update(ok=ok, at=time.monotonic())
         if not ok:
-            log.error("The document reader's sandbox did not hold in its self-check: documents wait (DEC-101).")
+            log.error("The document reader's fence did not hold in its self-check: documents wait (DEC-101).")
         return ok
+
+
+def _forget_fence() -> None:
+    """The reader could not be reached after it had passed: prove it again before the next document."""
+    with _fence_lock:
+        _fence.clear()
 
 
 def _probe() -> bool:
@@ -204,15 +224,40 @@ def _stop(child: subprocess.Popen[bytes]) -> None:
             child.kill()
 
 
-def _run(command_: list[str], data: bytes, env: dict[str, str], seconds: float) -> tuple[int, bytes, str | None]:
+def _stop_user(uid: int) -> None:
+    """Stop every process of the worker user (§18.2). A process started as that user signals all of them, itself
+    excepted: the supervisor holds no capability to signal another user's processes, and this also reaches a child that
+    left its process group (DEF-051). Only the reading process and what it started ever run as that user."""
+    script = "import os, signal\ntry:\n    os.kill(-1, signal.SIGKILL)\nexcept ProcessLookupError:\n    pass\n"
+    try:
+        subprocess.run(  # noqa: S603 - a fixed command
+            [sys.executable, "-I", "-S", "-c", script], user=uid, group=uid, extra_groups=[], env={"PATH": LINUX_PATH},
+            cwd="/", stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30,
+            check=False,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        log.error("reader: could not stop the reading process's user")
+
+
+def _run(
+    command_: list[str], data: bytes, env: dict[str, str], seconds: float, *, user: int | None = None
+) -> tuple[int, bytes, str | None]:
     """(exit code, answer, what went wrong). The answer is read as it comes and the reader is stopped once it passes
     _ANSWER_LIMIT, so the app never holds more than that (DEF-047). Whatever it started is stopped when it ends, even
-    after a normal exit (DEF-048)."""
+    after a normal exit (DEF-048). `user`: the reader container's supervisor starts the process as that user and group,
+    with no other group (§18.2)."""
     got = bytearray()
     problem: list[str] = []
+
+    def stop(child: subprocess.Popen[bytes]) -> None:
+        if user is None:
+            _stop(child)
+        else:
+            _stop_user(user)
+
     with subprocess.Popen(  # noqa: S603 - a fixed command; the document goes in on stdin, never as an argument
         command_, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, cwd="/",
-        start_new_session=True,
+        start_new_session=True, user=user, group=user, extra_groups=None if user is None else [],
     ) as child:  # fmt: skip
         stdin, stdout = child.stdin, child.stdout
         assert stdin is not None and stdout is not None  # noqa: S101 - both are pipes, as asked
@@ -228,7 +273,7 @@ def _run(command_: list[str], data: bytes, env: dict[str, str], seconds: float) 
             while chunk := stdout.read1(1 << 16):  # type: ignore[attr-defined]  # a buffered pipe has read1
                 if len(got) + len(chunk) > _ANSWER_LIMIT:
                     problem.append("flood")
-                    _stop(child)
+                    stop(child)
                     return
                 got.extend(chunk)
 
@@ -239,7 +284,7 @@ def _run(command_: list[str], data: bytes, env: dict[str, str], seconds: float) 
             child.wait(timeout=seconds)
         except subprocess.TimeoutExpired:
             problem.append("timeout")
-        _stop(child)
+        stop(child)
         child.wait()
         for helper in helpers:
             helper.join(timeout=5)
@@ -256,8 +301,12 @@ def read_isolated(
         raise NotReadable("a kind of file the app does not read")
     extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     extension = extension if _EXTENSION.fullmatch(extension) else "-"
-    env = {"PATH": PATH, "LANG": "en_US.UTF-8", "OMP_THREAD_LIMIT": "1"}
-    returncode, out, problem = _run(command(kind, extension, memory, hidden), data, env, seconds)
+    remote = os.environ.get(READER_SOCKET_ENV)
+    if remote:
+        returncode, out, problem = _ask_reader(remote, kind, extension, data, seconds, memory)
+    else:
+        env = {"PATH": PATH, "LANG": "en_US.UTF-8", "OMP_THREAD_LIMIT": "1"}
+        returncode, out, problem = _run(command(kind, extension, memory, hidden), data, env, seconds)
     if problem == "timeout":
         raise NotReadable("reading the file took too long")
     if returncode == MEMORY_EXIT:
@@ -265,6 +314,61 @@ def read_isolated(
     if problem == "flood" or returncode != 0:
         raise ReaderFailed("the reader stopped unexpectedly")
     return _answer(out)
+
+
+# ---------------------------------------------------------------- talking to the reader container (§18.2)
+
+
+def _exchange(path: str, request: dict[str, object], data: bytes, seconds: float) -> tuple[int, bytes, str | None]:
+    """Send one request (a header line, then `data`) and read the reply: a header line, then at most _ANSWER_LIMIT
+    bytes. Raises ReaderUnavailable when the reader cannot be reached; the document then waits."""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            conn.settimeout(10)
+            conn.connect(path)
+            conn.settimeout(seconds + 60)  # the supervisor stops the reading process at `seconds`
+            conn.sendall(json.dumps(request).encode("ascii") + b"\n" + data)
+            conn.shutdown(socket.SHUT_WR)
+            reply = conn.makefile("rb")
+            header = reply.readline(_REPLY_HEADER_LIMIT)
+            out = reply.read(_ANSWER_LIMIT + 1)
+    except OSError:  # not running, restarting, or gone quiet: nothing was read
+        raise ReaderUnavailable("the reader container could not be reached") from None
+    try:
+        got = json.loads(header)
+        code, problem = got["exit"], got["problem"]
+    except (ValueError, TypeError, KeyError):
+        raise ReaderFailed("the reader gave an answer the app does not understand") from None
+    if not isinstance(code, int) or problem not in (None, "timeout", "flood"):
+        raise ReaderFailed("the reader gave an answer the app does not understand")
+    if len(out) > _ANSWER_LIMIT:
+        return code, b"", "flood"
+    return code, out, problem
+
+
+def _ask_reader(
+    path: str, kind: str, extension: str, data: bytes, seconds: float, memory: int
+) -> tuple[int, bytes, str | None]:
+    if not sandbox_present():
+        raise ReaderUnavailable("the reader container is missing or did not pass its self-check")
+    request = {"op": "read", "kind": kind, "extension": extension, "seconds": seconds, "memory": memory,
+               "size": len(data)}  # fmt: skip
+    try:
+        return _exchange(path, request, data, seconds)
+    except ReaderUnavailable:
+        # it passed before and cannot be reached now: prove it again before the next document. Never called while the
+        # probe holds the fence lock, which is not re-entrant (DEF-050)
+        _forget_fence()
+        raise
+
+
+def _remote_probe(path: str) -> bool:
+    try:
+        code, out, problem = _exchange(path, {"op": "probe"}, b"", 60)
+        found = json.loads(out)
+    except (ReaderUnavailable, ReaderFailed, ValueError):
+        return False
+    return code == 0 and problem is None and found == {name: True for name in PROBE_CHECKS}
 
 
 def _answer(out: bytes) -> Text:
@@ -303,8 +407,101 @@ def _watch_memory(limit: int) -> None:
     threading.Thread(target=watch, daemon=True).start()
 
 
+_NO_WRITES = ("/", "/tmp")  # noqa: S108 - folders the probe proves it cannot write in
+PROBE_CHECKS = ("user", "capabilities", "network", "data", "socket", "writes", "limits")
+
+
+def lock_down(memory: int) -> None:
+    """Linux: the kernel's own limits, set by the reading process on itself before it reads a byte, soft and hard alike
+    so they cannot be raised again. Memory (the kernel refuses more), no file writes at all, CPU time, open files,
+    processes and threads, no core file."""
+    if not sys.platform.startswith("linux"):
+        return
+    for limit, value in (
+        (resource.RLIMIT_AS, memory), (resource.RLIMIT_FSIZE, 0), (resource.RLIMIT_CPU, int(DOCUMENT_SECONDS)),
+        (resource.RLIMIT_NOFILE, MAX_FILES), (resource.RLIMIT_NPROC, MAX_PROCESSES), (resource.RLIMIT_CORE, 0),
+    ):  # fmt: skip
+        resource.setrlimit(limit, (value, value))
+
+
+def fence_report(memory: int, socket_dir: str = "/run/reader") -> dict[str, bool]:
+    """What the reader container's probe checks, from inside the reading process (§18.2). Each is True when the fence
+    holds."""
+
+    def refused(action: object) -> bool:
+        try:
+            action()  # type: ignore[operator]
+        except OSError:
+            return True
+        return False
+
+    def capabilities() -> int:
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("CapEff:"):
+                return int(line.split()[1], 16)
+        return -1
+
+    def reach_outside() -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.settimeout(2)
+            probe.connect(("192.0.2.1", 443))  # TEST-NET-1: never a real host, only a route would let this start
+
+    def create(folder: str) -> None:
+        """Creating a file must fail, not only writing bytes into it: the no-writes limit alone still lets an empty
+        file be made where the folder allows it."""
+        os.close(os.open(os.path.join(folder, "reader-probe"), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+
+    def read_only(folder: str) -> bool:
+        try:
+            return bool(os.statvfs(folder).f_flag & os.ST_RDONLY)
+        except OSError:
+            return False
+
+    def only_loopback_routes() -> bool:
+        """Every IPv4 and IPv6 route leads to the loopback device. (Interfaces alone do not tell: some kernels show
+        tunnel devices, down and without a route, in every network namespace.)"""
+        try:
+            four = Path("/proc/net/route").read_text().splitlines()[1:]
+            six = Path("/proc/net/ipv6_route").read_text().splitlines()
+        except OSError:
+            return False
+        return all(line.split()[0] == "lo" for line in four if line.strip()) and all(
+            line.split()[-1] == "lo" for line in six if line.strip()
+        )
+
+    def nothing_mounted_or_kept(folder: str) -> bool:
+        """The folder is absent, or an empty folder of the image itself, not a mount of the app's data or secrets."""
+        path = Path(folder)
+        if not path.exists():
+            return True
+        try:
+            return not os.path.ismount(path) and not any(path.iterdir())
+        except OSError:
+            return False
+
+    groups = set(os.getgroups())
+    return {
+        "user": os.getuid() == WORKER_UID and os.getgid() == WORKER_UID and groups <= {WORKER_UID},
+        "capabilities": capabilities() == 0,
+        "network": only_loopback_routes() and refused(reach_outside),
+        "data": nothing_mounted_or_kept("/data") and nothing_mounted_or_kept("/run/secrets"),
+        "socket": refused(lambda: os.listdir(socket_dir)),
+        "writes": all(read_only(folder) and refused(lambda f=folder: create(f)) for folder in _NO_WRITES),
+        "limits": resource.getrlimit(resource.RLIMIT_AS)[1] <= memory
+        and resource.getrlimit(resource.RLIMIT_FSIZE) == (0, 0),
+    }
+
+
 def main(argv: Sequence[str]) -> int:
+    if argv and argv[0] == "--probe":
+        memory = int(argv[1])
+        lock_down(memory)
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN)  # a refused write is an error to see, not a signal that kills
+        sys.stdout.buffer.write(json.dumps(fence_report(memory)).encode("ascii"))
+        sys.stdout.buffer.flush()
+        return 0
     kind, extension, memory = argv[0], argv[1], int(argv[2])
+    lock_down(memory)
     _watch_memory(memory)
     data = sys.stdin.buffer.read()
     name = "document" if extension == "-" else f"document.{extension}"
@@ -312,6 +509,8 @@ def main(argv: Sequence[str]) -> int:
     try:
         found = extract_text(kind, name, data)
         answer = {"state": "read", "text": found.text, "pages": found.pages}
+    except MemoryError:  # the kernel refused more memory (Linux)
+        os._exit(MEMORY_EXIT)
     except ReaderUnavailable:
         answer = {"state": "waiting"}
     except NotReadable as why:

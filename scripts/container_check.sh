@@ -1,20 +1,35 @@
 #!/usr/bin/env bash
-# Builds the app image and checks its fences (GL-4, ARCHITECTURE 18.1; TC-OPS-13). Needs a running Docker. Uses throwaway
-# settings and an empty secrets folder: no real document, key or data is involved. Safe to re-run.
+# Builds the image and checks the fences of the app container (TC-OPS-13) and the reader container (TC-OPS-14)
+# (GL-4, ARCHITECTURE 18.1, 18.2). Needs a running Docker. Throwaway settings, an empty secrets folder and synthetic
+# bytes: no real document, key or data is involved. Safe to re-run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 docker info >/dev/null 2>&1 || { echo "Start Docker first."; exit 1; }
-NAME=pod-check IMAGE=po-dashboard:check
+NAME=pod-check READER=pod-check-reader IMAGE=po-dashboard:check
 SECRETS=$(mktemp -d)
-cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; docker volume rm "$NAME-data" >/dev/null 2>&1 || true; rm -rf "$SECRETS"; }
+cleanup() {
+  docker rm -f "$NAME" "$READER" "$READER-bad" >/dev/null 2>&1 || true
+  docker volume rm "$NAME-data" "$NAME-socket" "$NAME-other" >/dev/null 2>&1 || true
+  rm -rf "$SECRETS"
+}
 trap cleanup EXIT
 fail() { echo "FAIL: $1"; exit 1; }
 
 docker build -q -t "$IMAGE" . >/dev/null
 echo "Image size: $(docker image ls "$IMAGE" --format '{{.Size}}')"
 
+# the reader container, as deploy/compose.yaml runs it
+READER_FLAGS=(--init --user 0:10001 --network none --ipc none --read-only --cap-drop ALL --cap-add SETUID
+  --cap-add SETGID --security-opt no-new-privileges:true --memory 2g --pids-limit 64)
+docker run -d --name "$READER" "${READER_FLAGS[@]}" -v "$NAME-socket:/run/reader" "$IMAGE" reader >/dev/null
+for _ in $(seq 20); do docker logs "$READER" 2>&1 | grep -q "reader: ready" && break; sleep 1; done
+logs=$(docker logs "$READER" 2>&1)
+case "$logs" in *"reader: ready"*) echo "ok: the reader passed its own self-check and serves" ;; *) fail "the reader did not start: $logs" ;; esac
+
 docker run -d --name "$NAME" --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
-  -v "$NAME-data:/data" -v "$SECRETS:/run/secrets:ro" \
+  -v "$NAME-data:/data" -v "$SECRETS:/run/secrets:ro" -v "$NAME-socket:/run/reader" \
+  -v "$PWD/scripts/container_reader_checks.py:/checks/reader.py:ro" \
+  -e PO_DASHBOARD_READER_SOCKET=/run/reader/reader.sock \
   -e PO_DASHBOARD_PROFILE=pilot -e PO_DASHBOARD_HTTPS=1 -e PO_DASHBOARD_SECRETS_DIR=/run/secrets \
   -e PO_DASHBOARD_ALLOWED_HOSTS=po.test.example -e PO_DASHBOARD_PROVIDER=ollama \
   -e PO_DASHBOARD_APPROVED_PROVIDERS=ollama "$IMAGE" >/dev/null
@@ -41,4 +56,27 @@ out=$(docker run --rm -e PO_DASHBOARD_PROFILE=pilot -e PO_DASHBOARD_HTTPS=1 -e P
   -e PO_DASHBOARD_ALLOWED_HOSTS=po.test.example -e PO_DASHBOARD_PROVIDER=anthropic \
   -e PO_DASHBOARD_APPROVED_PROVIDERS=ollama "$IMAGE" serve 2>&1 || true)
 case "$out" in *"approved list"*) echo "ok: an unapproved provider is refused" ;; *) fail "an unapproved provider was not refused" ;; esac
+# the reader, used by the app (TC-OPS-14)
+docker exec "$NAME" python /checks/reader.py || fail "a reader check from the app failed"
+leftover=$(docker exec "$READER" sh -c 'for p in /proc/[0-9]*; do [ "$(stat -c %u "$p")" = 10003 ] && echo "$p"; done; true')
+[ -z "$leftover" ] || fail "a reading process or its child is left in the reader: $leftover"
+echo "ok: nothing of a stopped reading is left behind, not even a zombie"
+for who in 10003 0; do
+  out=$(docker exec -u "$who" "$NAME" python -c 'from po_dashboard.intake import worker; print(worker.sandbox_present())' 2>/dev/null)
+  [ "$out" = False ] || fail "user $who in the app container could use the reader"
+done
+echo "ok: no user in the app container but the app can use the reader"
+
+# a reader set up wrongly serves nothing (fail closed, DEC-101 (1))
+bad() {  # $1: words; the rest: changed docker run flags
+  local words=$1; shift
+  docker rm -f "$READER-bad" >/dev/null 2>&1 || true
+  out=$(docker run --name "$READER-bad" "$@" -v "$NAME-other:/run/reader" "$IMAGE" reader 2>&1 || true)
+  case "$out" in *"serving nothing"*) echo "ok: a reader $words serves nothing" ;; *) fail "a reader $words still served" ;; esac
+}
+bad "with no init" --user 0:10001 --network none --read-only --cap-drop ALL --cap-add SETUID --cap-add SETGID
+bad "with a network" --init --user 0:10001 --read-only --cap-drop ALL --cap-add SETUID --cap-add SETGID
+bad "that can see the data" --init --user 0:10001 --network none --read-only --cap-drop ALL --cap-add SETUID \
+  --cap-add SETGID -v "$NAME-data:/data"
+bad "with a writable root" --init --user 0:10001 --network none --cap-drop ALL --cap-add SETUID --cap-add SETGID
 echo "All container checks passed."

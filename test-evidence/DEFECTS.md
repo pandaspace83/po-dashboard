@@ -55,6 +55,9 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-047](#def-047) | 12/03/2026 | [TC-MAIL-29](TEST_CASES.md#tc-mail-29) | Medium | The app read a reader's whole answer into memory before checking its size | Fixed and retested |
 | [DEF-048](#def-048) | 12/03/2026 | [TC-MAIL-29](TEST_CASES.md#tc-mail-29) | Low | A program a reader started was left running when the reader ended normally | Fixed and retested |
 | [DEF-049](#def-049) | 12/03/2026 | [TC-MAIL-29](TEST_CASES.md#tc-mail-29) | Medium | A sandbox that is there but does not work would have marked every document failed instead of leaving it waiting | Fixed and retested |
+| [DEF-050](#def-050) | 12/03/2026 | [TC-OPS-14](TEST_CASES.md#tc-ops-14) | High | With the reader container unreachable, checking the reader hung for ever | Fixed and retested |
+| [DEF-051](#def-051) | 12/03/2026 | [TC-OPS-14](TEST_CASES.md#tc-ops-14) | High | The reader container could not stop a reading at its time limit | Fixed and retested |
+| [DEF-052](#def-052) | 12/03/2026 | [TC-OPS-14](TEST_CASES.md#tc-ops-14) | Medium | Every stopped scan left a zombie Tesseract in the reader container | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -1211,3 +1214,68 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** A probe is run through the same rules first and must show each fence holding (network, writes, hidden folder, home folder, system services); a failure is tried again after five minutes. Not committed yet.
 
 **Retest:** 12/03/2026: TC-MAIL-29 passes; the probe passes on this Mac.
+
+
+<a id="def-050"></a>
+
+## DEF-050: With the reader container unreachable, checking the reader hung for ever
+
+**Found:** 12/03/2026 by Claude, running the reader container in Docker (GL-4, on Opus) · **Case:** TC-OPS-14 · **Browser:** None: found by reading as another user in the app container, which hung · **Severity:** High · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Point the app at a reader socket it cannot open.
+2. Ask it to read a document.
+
+**Expected:** The document waits, with the banner saying the reader is not available.
+
+**Actual:** The call never returned: the scanner and the health banner would have stopped with it.
+
+**Cause:** The probe ran while holding the fence lock, and its error path cleared the fence, taking the same lock again (it is not re-entrant).
+
+**Fix:** Only a failed reading clears the fence, outside the lock; the probe's own failure just answers no. Not committed yet.
+
+**Retest:** 12/03/2026: TC-OPS-14 passes; test_a_reader_that_cannot_be_reached_leaves_the_document_waiting_without_hanging.
+
+
+<a id="def-051"></a>
+
+## DEF-051: The reader container could not stop a reading at its time limit
+
+**Found:** 12/03/2026 by Claude, running the reader container in Docker (GL-4, on Opus) · **Case:** TC-OPS-14 · **Browser:** None: found by a slow scan with a 2-second limit; the reader's log said PermissionError · **Severity:** High · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Read a large noisy scan with a 2-second limit through the reader container.
+
+**Expected:** The reading is stopped at the limit with everything it started, and the document is marked too slow to read.
+
+**Actual:** The stop was refused (PermissionError) and the request dropped; the scan ran on until it ended by itself.
+
+**Cause:** The supervisor is root with only the setuid and setgid capabilities, so it may not signal a process of another user.
+
+**Fix:** A stop starts a small process as the worker user that signals every process of that user. No capability is added, and it also reaches a child that left its process group. Not committed yet.
+
+**Retest:** 12/03/2026: TC-OPS-14 passes; the reading stops at about 2 seconds and says it took too long.
+
+
+<a id="def-052"></a>
+
+## DEF-052: Every stopped scan left a zombie Tesseract in the reader container
+
+**Found:** 12/03/2026 by Claude, running the reader container in Docker (GL-4, on Opus) · **Case:** TC-OPS-14 · **Browser:** None: found by listing the reader container's processes after a stopped reading · **Severity:** Medium · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Stop a scan at its time limit.
+2. List the reader container's processes.
+
+**Expected:** Nothing of the reading is left.
+
+**Actual:** A zombie Tesseract of the worker user stayed; enough of them would use up the container's 64 processes and stop all reading.
+
+**Cause:** The supervisor was process 1, and nothing reaped orphaned grandchildren.
+
+**Fix:** The reader runs with an init in front (init: true), and the supervisor refuses to serve as process 1. Not committed yet.
+
+**Retest:** 12/03/2026: TC-OPS-14 passes; three stopped scans leave nothing behind, and a reader with no init serves nothing.

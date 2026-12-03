@@ -1327,6 +1327,24 @@ gets a container of its own.
   presence of a file.
 - **Tested on Linux.** CI builds the image and runs the hostile-file tests (DEC-53's bombs) against the reader
   container, plus tests of the self-check and of the fail-closed path. The macOS tests stay on a macOS job.
+- **Built (GL-4, 2026-12-03; TC-OPS-14),** with what running it in Docker changed:
+  - `po-dashboard reader` (`intake/reader_service.py`) is root inside the container with only `SETUID` and `SETGID`,
+    group `app`, so its socket (mode 0660, in a folder of mode 0750 owned by root and the app's group) is the app's to
+    use; it answers only the app's user, which the kernel names (`SO_PEERCRED`). The worker user is 10003.
+  - **A stop runs as the worker user** (DEF-051): root without `KILL` may not signal another user's process, so a
+    small process started as the worker user signals all of that user's processes. No capability is added, and this
+    also reaches a child that left its process group.
+  - **An init in front** (`init: true`, DEF-052): as process 1 the supervisor would never reap a stopped scan's
+    orphaned Tesseract; it now refuses to serve as process 1.
+  - **The self-check**, run by the worker as its own user under its own limits: it is the worker user with no other
+    group; no capability; every IPv4 and IPv6 route leads to loopback and a connection out fails (Docker Desktop's
+    kernel shows down tunnel devices in every namespace, so interfaces alone do not tell); nothing is mounted at
+    `/data` or `/run/secrets` and `/data` is empty; the socket folder cannot be listed; `/` and `/tmp` are mounted
+    read-only and no file can be created in them (a no-writes limit alone still lets an empty file be made); the
+    memory and no-writes limits are in place. The supervisor checks itself before serving; the app checks it before
+    the first document and again after the reader could not be reached (without holding its lock: DEF-050).
+  - Proved by `scripts/container_check.sh`, including that a reader with no init, with a network, that can see the
+    data, or with a writable root serves nothing. The hostile-file tests in a Linux CI job are still to come.
 
 ### 18.3 Deployment profiles (DEC-101 (2))
 
