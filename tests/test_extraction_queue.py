@@ -289,10 +289,11 @@ def test_a_read_is_stored_exactly_with_the_numbers_the_model_gave(env, db: Sessi
     queued(db, store, 1)
     answer = {**GOOD, "lines": [{"qty": 14.9}], "total": 1234.5000}
     raw = '{"doc_type": "order_acknowledgement", "po_number": "4521", "total": 1234.5000}'
-    stub = Stub(llm.Extraction(answer=answer, seconds=2.5, raw=raw, prompt_tokens=700))
+    stub = Stub(llm.Extraction(answer=answer, seconds=2.5, raw=raw, prompt_tokens=700, reply_tokens=90))
     outcome = extractor(env, store, stub).run_once()
     assert outcome.kind == "done"
     (row,) = rows(db)
+    assert (row.provider, row.reply_tokens) == ("ollama", 90)  # DEC-98 (4): which provider read it, and the reply size
     assert (row.state, row.doc_type, row.po_number, row.seconds, row.prompt_tokens) == (
         "done",
         "order_acknowledgement",

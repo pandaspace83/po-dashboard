@@ -57,6 +57,11 @@ class LineState:
     po_needs_update: bool  # open, and the vendor confirmed a different quantity: the purchaser is told (DEC-36)
     facts: LineFacts
 
+    @property
+    def billing_gap(self) -> bool:
+        """DEC-99: a closed line billed beyond the shipments seen. Shown on the PO page; it never reopens the line."""
+        return self.status is LineStatus.CLOSED and self.facts.shipped < self.facts.invoiced
+
 
 @dataclass(frozen=True)
 class POState:

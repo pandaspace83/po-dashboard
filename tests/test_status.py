@@ -378,3 +378,23 @@ def test_the_number_of_queries_does_not_grow_with_the_lines(db: Session, engine:
     finally:
         event.remove(engine, "before_cursor_execute", counted)
     assert count["queries"] <= 4
+
+
+def test_a_closed_line_billed_beyond_what_shipped_has_a_billing_gap_and_stays_closed() -> None:
+    """DEC-99: closure stays billed in full; the gap is shown, never a reason to reopen."""
+    gap = state(ordered="250", shipped="144", invoiced="250")
+    assert gap.status is LineStatus.CLOSED and gap.billing_gap
+    assert gap.open_qty == 0
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "gap"),
+    [
+        ({"ordered": "250", "shipped": "250", "invoiced": "250"}, False),  # all shipped and billed
+        ({"ordered": "250", "shipped": "144", "invoiced": "144"}, False),  # still open, so no gap to show
+        ({"ordered": "250", "shipped": "144", "invoiced": "250", "closed": "cancelled"}, False),  # cancelled
+        ({"ordered": "250", "shipped": "0", "invoiced": "250"}, True),  # billed, nothing seen shipped
+    ],
+)
+def test_the_billing_gap_shows_only_on_a_closed_line(kwargs: dict[str, str], gap: bool) -> None:
+    assert state(**kwargs).billing_gap is gap

@@ -548,7 +548,7 @@ the build steps suit Sonnet.
   the small credit; the result picks the model tier (DEC-98). Needs the client's account (OPEN-47 (d)).
 - [ ] GL-3 Code fixes before any pilot (**done 2026-12-03, uncommitted: the reader fails closed (no sandbox, no
   reading, the document waits, the banner says so, TC-OPS-08) and deployment profiles with the approved-provider check
-  (TC-OPS-07)**; still to do: the closure gap, token logging, the branch): the fail-closed reader and the Linux sandbox (DEC-101 (1)); deployment profiles
+  (TC-OPS-07)**; 2026-12-03 also: the closure gap on the PO page (TC-PO-10) and the provider and reply tokens saved with each reading (migration 0014, TC-OPS-09); still to do: the branch `fewer-touches` with DEC-87 narrowed, which needs the owner's look first (PD-10.2); the provider's request id, cache tokens and retries come with the Anthropic adapter in GL-4): the fail-closed reader and the Linux sandbox (DEC-101 (1)); deployment profiles
   (DEC-101 (2)); the gap shown on a closed line billed beyond shipped (DEC-99); model, provider and token logging
   (DEC-98 (4)); the branch `fewer-touches` with DEC-87 narrowed and its extra tests (DEC-102 (3), PD-10.2). Opus review
   of the sandbox.

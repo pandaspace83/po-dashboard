@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**240 cases:** 59 Critical, 158 High, 23 Medium; 4 terminal, 154 automated, 78 browser, 4 owner only.
+**242 cases:** 59 Critical, 158 High, 25 Medium; 4 terminal, 156 automated, 78 browser, 4 owner only.
 
 Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit e84cbf0 with uncommitted changes: **78 of 78** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -218,6 +218,8 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-OPS-06](#tc-ops-06) | A save from a page that is out of date is refused | High | Automated | Automated tests | — |
 | [TC-OPS-07](#tc-ops-07) | A deployment profile is chosen explicitly, and the app refuses to start when its settings do not match it | High | Automated | Automated tests | — |
 | [TC-OPS-08](#tc-ops-08) | With no sandbox for the reader, documents wait and the banner says so | High | Automated | Automated tests | — |
+| [TC-PO-10](#tc-po-10) | A line closed because it is billed in full, but with fewer shipments seen than billed, shows a gap and stays closed | Medium | Automated | Automated tests | — |
+| [TC-OPS-09](#tc-ops-09) | Each reading records which provider read it and the size of the reply | Medium | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
 | [TC-DRAFT-01](#tc-draft-01) | A flagged line gets a fixed-template draft for each reason, filled from the records | High | Automated | Automated tests | — |
@@ -4321,6 +4323,44 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** When the sandbox is missing, no reading process is started, the document stays stored (not failed) to be read later, the log says so once, and the health banner on every page names how many documents are waiting. When the sandbox is back the line goes.
 
 **Automated tests:** `test_hostile.py::test_without_the_sandbox_nothing_is_read_and_the_document_waits`, `test_health.py::test_documents_waiting_for_a_missing_sandbox_show_in_the_banner`
+
+**Latest:** Owner: not recorded.
+
+
+## Purchase orders
+
+<a id="tc-po-10"></a>
+
+### TC-PO-10: A line closed because it is billed in full, but with fewer shipments seen than billed, shows a gap and stays closed
+
+**Priority:** Medium · **How:** Automated · **Refs:** GL-3, DEC-99, DEC-36
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** A line billed in full closes as before. When its shipped quantity is below its billed quantity, the PO page adds 'Billed N, shipments seen M: billed, not all shipments seen' under the status; the line is not reopened and no alert is raised. An open line, a cancelled line and a line shipped in full show no gap.
+
+**Automated tests:** `test_status.py::test_a_closed_line_billed_beyond_what_shipped_has_a_billing_gap_and_stays_closed`, `test_status.py::test_the_billing_gap_shows_only_on_a_closed_line`, `test_entries_web.py::test_the_po_page_shows_a_gap_when_a_line_is_billed_beyond_the_shipments_seen`
+
+**Latest:** Owner: not recorded.
+
+
+## Operations
+
+<a id="tc-ops-09"></a>
+
+### TC-OPS-09: Each reading records which provider read it and the size of the reply
+
+**Priority:** Medium · **How:** Automated · **Refs:** GL-3, DEC-98
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** A finished reading stores the AI provider in use, the model, the prompt version, and the prompt and reply token counts, and no prompt or reply text beyond the answer already kept. Existing rows read as ollama. The database is at revision 0014.
+
+**Automated tests:** `test_extraction_queue.py::test_a_read_is_stored_exactly_with_the_numbers_the_model_gave`, `test_backup.py::test_a_backup_restores_to_exactly_what_was_backed_up`
 
 **Latest:** Owner: not recorded.
 

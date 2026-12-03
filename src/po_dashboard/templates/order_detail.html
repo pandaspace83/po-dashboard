@@ -45,6 +45,7 @@
       {% if st.status.value == "Closed" %}<span class="pill ok">{{ icon("check-circle") }}Closed</span>
       {% elif st.status.value == "Cancelled" %}<span class="pill">{{ icon("ban") }}Cancelled</span>
       {% else %}<span class="pill">{{ st.status.value }}</span>{% endif %}
+      {% if st.billing_gap %}<p class="muted" data-billing-gap>{{ icon("alert") }}Billed {{ st.facts.invoiced|quantity }}, shipments seen {{ st.facts.shipped|quantity }}: billed, not all shipments seen.</p>{% endif %}
       {% if line.closed_reason %}<p class="muted">Settled by hand: {{ actions[line.closed_reason]|lower }}. {{ line.close_note }}</p>
       <form method="post" action="/orders/{{ order.id }}/lines/{{ line.id }}/reopen" class="inline-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

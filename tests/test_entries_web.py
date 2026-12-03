@@ -287,3 +287,17 @@ def test_text_in_a_shipment_is_escaped_and_the_audit_keeps_who_and_where(client:
     with Session(env[1]) as db:
         entry = db.scalars(select(AuditLog).where(AuditLog.action == "shipment.record")).one()
         assert entry.user_id is not None and entry.client_address
+
+
+def test_the_po_page_shows_a_gap_when_a_line_is_billed_beyond_the_shipments_seen(client: TestClient, po) -> None:  # noqa: ANN001
+    """DEC-99: closed because billed in full, with a visible note that not all shipments were seen."""
+    po_id, first, _ = po
+    shipment = {"carrier": "UPS", "tracking_number": "1Z1", "eta": "2026-12-10", "line_id": [str(first)],
+                "line_qty": ["4"], "line_eta": [""]}  # fmt: skip
+    post(client, f"/orders/{po_id}/shipments", shipment)
+    assert "data-billing-gap" not in page(client, po_id)
+    invoice = {"invoice_number": "INV-1", "line_id": [str(first)], "line_qty": ["10"], "line_price": ["2.50"]}
+    post(client, f"/orders/{po_id}/invoices", invoice)
+    html = page(client, po_id)
+    assert "data-billing-gap" in html and "Billed 10, shipments seen 4" in html
+    assert '<span class="pill ok">' in html  # the line is still Closed

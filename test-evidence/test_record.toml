@@ -2423,6 +2423,28 @@ expected = "When the sandbox is missing, no reading process is started, the docu
 tests = ["test_hostile.py::test_without_the_sandbox_nothing_is_read_and_the_document_waits", "test_health.py::test_documents_waiting_for_a_missing_sandbox_show_in_the_banner"]
 
 [[case]]
+id = "TC-PO-10"
+area = "Purchase orders"
+title = "A line closed because it is billed in full, but with fewer shipments seen than billed, shows a gap and stays closed"
+priority = "Medium"
+kind = "automated"
+refs = ["GL-3", "DEC-99", "DEC-36"]
+steps = ["Covered by the tests named."]
+expected = "A line billed in full closes as before. When its shipped quantity is below its billed quantity, the PO page adds 'Billed N, shipments seen M: billed, not all shipments seen' under the status; the line is not reopened and no alert is raised. An open line, a cancelled line and a line shipped in full show no gap."
+tests = ["test_status.py::test_a_closed_line_billed_beyond_what_shipped_has_a_billing_gap_and_stays_closed", "test_status.py::test_the_billing_gap_shows_only_on_a_closed_line", "test_entries_web.py::test_the_po_page_shows_a_gap_when_a_line_is_billed_beyond_the_shipments_seen"]
+
+[[case]]
+id = "TC-OPS-09"
+area = "Operations"
+title = "Each reading records which provider read it and the size of the reply"
+priority = "Medium"
+kind = "automated"
+refs = ["GL-3", "DEC-98"]
+steps = ["Covered by the tests named."]
+expected = "A finished reading stores the AI provider in use, the model, the prompt version, and the prompt and reply token counts, and no prompt or reply text beyond the answer already kept. Existing rows read as ollama. The database is at revision 0014."
+tests = ["test_extraction_queue.py::test_a_read_is_stored_exactly_with_the_numbers_the_model_gave", "test_backup.py::test_a_backup_restores_to_exactly_what_was_backed_up"]
+
+[[case]]
 id = "TC-GMAIL-01"
 area = "Gmail end to end"
 title = "18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should"
