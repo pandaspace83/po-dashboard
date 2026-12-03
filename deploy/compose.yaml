@@ -17,10 +17,12 @@ services:
       PO_DASHBOARD_SECRETS_DIR: /run/secrets
       PO_DASHBOARD_DATA: /data
       PO_DASHBOARD_READER_SOCKET: /run/reader/reader.sock
+      PO_DASHBOARD_BACKUP_REPO: /mnt/backup/po-dashboard
     volumes:
       - data:/data
       - ./secrets:/run/secrets:ro
       - reader-socket:/run/reader
+      - ${PO_DASHBOARD_BACKUP_DIR:-./backup}:/mnt/backup # the one OneDrive folder for backups (18.7), nothing else of it
     depends_on: [reader]
     logging: &logs
       driver: json-file

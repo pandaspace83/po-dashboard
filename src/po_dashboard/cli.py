@@ -23,7 +23,7 @@ from po_dashboard.mail.gmail_connect import disconnect as disconnect_gmail
 from po_dashboard.mail.gmail_connect import save_client
 from po_dashboard.mail.graph import GraphError, GraphSource, check_one_mailbox
 from po_dashboard.mail.graph_auth import GraphTokens
-from po_dashboard.ops import backup, logs
+from po_dashboard.ops import backup, logs, offsite
 from po_dashboard.secrets_store import SecretsError, open_secrets
 from po_dashboard.web import create_app
 
@@ -83,7 +83,10 @@ def build_parser() -> argparse.ArgumentParser:
     backup_cmd = commands.add_parser("backup", help="copy the database and every stored original to a folder")
     backup_cmd.add_argument("--to", required=True, type=Path, help="a folder on this Mac, outside iCloud")
     restore_cmd = commands.add_parser("restore", help="restore a backup into a new, empty data folder")
-    restore_cmd.add_argument("backup", type=Path)
+    restore_cmd.add_argument("backup", type=Path, nargs="?", help="a backup folder; or use --from-restic")
+    restore_cmd.add_argument("--from-restic", type=Path, metavar="REPO", help="a restic repository (nightly backups)")
+    restore_cmd.add_argument("--snapshot", default="latest", help="with --from-restic: 'latest' or a snapshot id")
+    restore_cmd.add_argument("--password-file", type=Path, help="with --from-restic: the file holding its password")
     restore_cmd.add_argument("--into", required=True, type=Path, help="a data folder that has no database yet")
     user = commands.add_parser("user", help="manage sign-in accounts, at this Mac")
     actions = user.add_subparsers(dest="user_command", required=True)
@@ -157,13 +160,20 @@ def run_backup_command(settings: Settings, args: argparse.Namespace) -> int:
         if args.command == "backup":
             report = backup.create_backup(settings, args.to)
             print(f"Backed up to {report.folder}: the database and {report.files} stored originals, checked.")
+        elif args.from_restic is not None:
+            password = args.password_file or offsite.password_file(settings)
+            report = offsite.restore_from_restic(args.from_restic, password, args.into, args.snapshot)
+            print(f"Restored {report.files} stored originals and the database into {args.into} from the latest copy.")
+        elif args.backup is None:
+            print("Name a backup folder, or use --from-restic.", file=sys.stderr)
+            return 1
         else:
             report = backup.restore_backup(args.backup, args.into)
             print(
                 f"Restored {report.files} stored originals and the database into {args.into}. Start the app with "
                 f"PO_DASHBOARD_DATA={args.into} to use it."
             )
-    except backup.BackupError as problem:
+    except (backup.BackupError, offsite.OffsiteError) as problem:
         print(problem, file=sys.stderr)
         return 1
     return 0

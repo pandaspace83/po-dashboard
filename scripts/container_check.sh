@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds the image and checks the fences of the app container (TC-OPS-13) and the reader container (TC-OPS-14)
+# Builds the image and checks the fences of the app container (TC-OPS-13), the reader container (TC-OPS-14) and the
+# nightly backups with the real restic (TC-OPS-15)
 # (GL-4, ARCHITECTURE 18.1, 18.2). Needs a running Docker. Throwaway settings, an empty secrets folder and synthetic
 # bytes: no real document, key or data is involved. Safe to re-run.
 set -euo pipefail
@@ -29,6 +30,8 @@ case "$logs" in *"reader: ready"*) echo "ok: the reader passed its own self-chec
 docker run -d --name "$NAME" --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   -v "$NAME-data:/data" -v "$SECRETS:/run/secrets:ro" -v "$NAME-socket:/run/reader" \
   -v "$PWD/scripts/container_reader_checks.py:/checks/reader.py:ro" \
+  -v "$PWD/scripts/container_backup_checks.py:/checks/backup.py:ro" \
+  --tmpfs /mnt/backup:rw,uid=10001,gid=10001,mode=0700 \
   -e PO_DASHBOARD_READER_SOCKET=/run/reader/reader.sock \
   -e PO_DASHBOARD_PROFILE=pilot -e PO_DASHBOARD_HTTPS=1 -e PO_DASHBOARD_SECRETS_DIR=/run/secrets \
   -e PO_DASHBOARD_ALLOWED_HOSTS=po.test.example -e PO_DASHBOARD_PROVIDER=ollama \
@@ -66,6 +69,10 @@ for who in 10003 0; do
   [ "$out" = False ] || fail "user $who in the app container could use the reader"
 done
 echo "ok: no user in the app container but the app can use the reader"
+
+# nightly encrypted backups with the real restic (TC-OPS-15)
+docker exec -e PO_DASHBOARD_SECRETS_DIR=/tmp/s -e PO_DASHBOARD_BACKUP_REPO=/mnt/backup/po "$NAME" python /checks/backup.py \
+  || fail "a backup check failed"
 
 # a reader set up wrongly serves nothing (fail closed, DEC-101 (1))
 bad() {  # $1: words; the rest: changed docker run flags

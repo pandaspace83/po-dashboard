@@ -7,10 +7,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import datetime
 
 from sqlalchemy import Engine
 
+from po_dashboard.config import Settings
 from po_dashboard.extraction.runner import Extractor
+from po_dashboard.ops import offsite
 from po_dashboard.rules import alerts
 from po_dashboard.scheduler.scanner import Scanner
 
@@ -73,3 +76,19 @@ async def run_rules(engine: Engine, interval: float = RULES_SECONDS, retry: floa
             log.warning("alert rules failed: %s", type(problem).__name__)
             wait = retry
         await asyncio.sleep(wait)
+
+
+async def run_backups(settings: Settings) -> None:
+    """Nightly encrypted backup (§18.7): at the time in settings, soon after a start that finds the last one old, and
+    an hour after a failure. Only when a repository is set. Never raises; the result is on the banner."""
+    if settings.backup_repo is None:
+        return
+    while True:
+        try:
+            now = datetime.now().astimezone()  # the machine's time zone is the client's (§18.1)
+            due = offsite.next_run(settings, now)
+            await asyncio.sleep(max(0.0, (due - now).total_seconds()))
+            await asyncio.to_thread(offsite.run_nightly, settings, datetime.now().astimezone())
+        except Exception as problem:
+            log.warning("backup loop failed: %s", type(problem).__name__)
+            await asyncio.sleep(offsite.RETRY_AFTER.total_seconds())

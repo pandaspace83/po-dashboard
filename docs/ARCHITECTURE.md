@@ -1481,6 +1481,15 @@ Anthropic.
 - **Restore:** `po-dashboard restore` from a restic copy into an empty data folder (the existing rule). One restore
   drill on the PC before go-live (the checklist), then monthly (OPERATIONS).
 - From Linux only the backup folder is visible, never the rest of OneDrive or C:.
+- **Built (GL-4, 2026-12-03; TC-OPS-15):** `ops/offsite.py`, `scheduler/loop.run_backups`, settings
+  `PO_DASHBOARD_BACKUP_REPO` and `PO_DASHBOARD_BACKUP_TIME`, restic in the image, the backup folder mounted into the
+  app container only. The staging folder is the existing backup (`ops/backup.py`) made inside the data folder and
+  removed after each run, so a night needs free disk of about one copy. The password file is `backup-password`; restic
+  is given its file name, not its contents, with a cleared environment, and its own output is never kept (it can hold a
+  path). The repository must be a folder: network addresses are refused. If the folder's parent is not there (OneDrive
+  not mounted) the run fails instead of writing the repository on the container's own disk, which would look like a
+  backup and protect nothing. Each run is recorded in `backup-status.json` in the data folder (the data folder's backup
+  holds it too, harmlessly). Not yet: the external-drive second copy, and the first restore drill on the client's PC.
 
 ### 18.8 Starting after a restart
 

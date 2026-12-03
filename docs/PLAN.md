@@ -566,8 +566,9 @@ the build steps suit Sonnet.
   (migration 0015) and the daily token ceiling, is built and tested against a pretend API (TC-OPS-12); no call has gone
   to Anthropic. The app image and its compose file (`Dockerfile`, `deploy/compose.yaml`) build and pass
   `scripts/container_check.sh` (TC-OPS-13). The reader container (§18.2) is built and passes the same script (TC-OPS-14);
-  running it found and fixed DEF-050 to DEF-052. Still to do: its security review on Opus, restic backups, Linux CI
-  (with the hostile-file tests against the reader container).
+  running it found and fixed DEF-050 to DEF-052. Nightly encrypted backups with restic (PD-6.5) are built and pass
+  the real restic in the real image (TC-OPS-15). Still to do: the reader's security review on Opus, Linux CI (with the
+  hostile-file tests against the reader container).
 - [ ] GL-5 **Pilot go-live** on the client's PC. **First (owner, 2026-12-02): a pre-deployment checklist written in
   OPERATIONS and walked through item by item with the owner; nothing is installed until every item is checked.** The
   must-haves: the client's written OK (including Claude reading documents), the reader refusing to run without its

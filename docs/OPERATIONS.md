@@ -68,7 +68,7 @@ for 30 minutes.
 
 ## 6. Backup and restore (PD-6.5)
 
-**Built 2026-11-11 (the nightly schedule and the 35-day pruning are still PD-6.5):**
+**Built 2026-11-11 (the nightly schedule and the 35-day pruning came with GL-4, below):**
 
 - **Back up now:** `uv run po-dashboard backup --to ~/Backups` (a folder on this Mac, outside iCloud, Desktop and
   Documents; the command refuses those, and refuses a folder inside the data folder). It makes a new folder with the
@@ -82,10 +82,25 @@ for 30 minutes.
 - **Before every upgrade** the app makes a safety copy in the data folder's `backups/` folder when a migration is about to
   change a database that has data, and does not start if that copy fails. It also refuses, in plain words, a database that
   a newer version of the app has changed.
-- **By hand until PD-6.5 schedules it:** run the backup command before every update and once a week. Until then, stored
-  originals exist in only one place.
-- **Still to come (PD-6.5):** the nightly run, 35 days kept (removing old backups needs the owner's yes, so the app will
-  ask or list them, never silently delete), and a second copy on a different disk.
+- **On the owner's Mac, by hand:** run the backup command before every update and once a week. The Mac has no nightly
+  run; stored originals exist in only one place until you do.
+- **Nightly, on the pilot and the server (built 2026-12-03, GL-4, TC-OPS-15):** when `PO_DASHBOARD_BACKUP_REPO` is set
+  (a folder, in the container `/mnt/backup/po`), the app makes the same backup into a staging folder inside its data
+  folder at `PO_DASHBOARD_BACKUP_TIME` (default 02:30, the machine's time zone), copies it into a restic repository
+  (encrypted and compressed; each file is stored once, so a night costs only what changed), keeps 35 daily copies,
+  checks the repository and removes the staging folder. The password is the secret file `backup-password` in the
+  secrets folder (owner-only, never in a setting); **print a copy and keep it with the client: without it no backup
+  can be read.** A run that fails is tried again an hour later, and a restart or a PC that was off runs one within
+  minutes. The banner says when backups are not set up, or when none has worked for 36 hours.
+- **Removal:** `restic forget --keep-daily 35 --prune` on the app's own repository is the only thing the app removes;
+  the owner approved it with the design (ARCHITECTURE §18.7, 2026-12-02). Nothing else is pruned and no other file is
+  deleted, except the staging folder this job made.
+- **Restore from a nightly copy:** stop the app, then
+  `po-dashboard restore --from-restic /mnt/backup/po --password-file <file> --into <empty data folder>` (add
+  `--snapshot <id>` for an older night). It restores into a new, empty folder, verifies the backup inside as above, and
+  touches nothing that exists.
+- **Still to come:** a second copy on a different disk (the external drive, if the client wants it), and one restore
+  drill on the client's PC before go-live (the GL-5 checklist), then monthly.
 
 ## 7. Update (PD-6.5)
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -24,6 +25,7 @@ from po_dashboard.extraction import review as review_rules
 from po_dashboard.extraction.runner import Extractor
 from po_dashboard.intake.store import FileStore
 from po_dashboard.models import llm
+from po_dashboard.ops import offsite
 from po_dashboard.pages import (
     account,
     admin,
@@ -47,7 +49,7 @@ from po_dashboard.pages import (
 from po_dashboard.pages.formats import money, quantity
 from po_dashboard.pages.tables import with_query
 from po_dashboard.scheduler.health import banner as health_banner
-from po_dashboard.scheduler.loop import run_extractor, run_forever, run_rules
+from po_dashboard.scheduler.loop import run_backups, run_extractor, run_forever, run_rules
 from po_dashboard.scheduler.scanner import Scanner
 from po_dashboard.secrets_store import open_secrets
 
@@ -71,6 +73,7 @@ def create_app(
             tasks.append(asyncio.create_task(run_forever(scanner)))
             tasks.append(asyncio.create_task(run_extractor(Extractor(engine, store, settings, extract=llm.extract))))
             tasks.append(asyncio.create_task(run_rules(engine)))
+            tasks.append(asyncio.create_task(run_backups(settings)))
         try:
             yield
         finally:
@@ -92,7 +95,7 @@ def create_app(
         app_name=APP_NAME,
         has_logo=(HERE / "static" / "brand" / "logo.png").is_file(),
         with_query=with_query,
-        health_banner=lambda: health_banner(engine),
+        health_banner=lambda: [*health_banner(engine), *offsite.problems(settings, datetime.now().astimezone())],
     )
 
     app.state.templates.env.filters.update(

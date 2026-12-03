@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**256 cases:** 62 Critical, 168 High, 26 Medium; 6 terminal, 167 automated, 79 browser, 4 owner only.
+**257 cases:** 63 Critical, 168 High, 26 Medium; 6 terminal, 168 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -233,6 +233,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-OPS-12](#tc-ops-12) | The Anthropic provider sits behind the one gateway: approved, fixed host, closed schema, counted retries, a daily ceiling, every call recorded | Critical | Automated | Automated tests | — |
 | [TC-OPS-13](#tc-ops-13) | The app image runs as one non-root process on a read-only root, holds no real document, and refuses a bad configuration | High | Terminal | — | — |
 | [TC-OPS-14](#tc-ops-14) | On Linux every document is read in the reader container, as its own user, with no network, data or writes, and a reader that is set up wrongly reads nothing | Critical | Terminal | — | — |
+| [TC-OPS-15](#tc-ops-15) | Each night the app makes an encrypted restic backup of the database and every original, keeps 35, says when it fails, and restores it | Critical | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
 | [TC-DRAFT-01](#tc-draft-01) | A flagged line gets a fixed-template draft for each reason, filled from the records | High | Automated | Automated tests | — |
@@ -4611,6 +4612,24 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** The reader passes its own self-check and serves. The app proves the fence before the first document and reads a text and an email through it; a PDF bomb is refused; a reading past its time limit is stopped, nothing of it is left behind (not even a zombie), and the next document is read. No user in the app container but the app can use the reader, and the socket is closed to other users. A reader with no init, with a network, that can see the data, or with a writable root serves nothing. The unit tests cover the protocol, the refusals, the caller check and DEF-050 to DEF-052. The script ends with 'All container checks passed.'
 
 **Automated tests:** `test_reader_service.py::test_a_document_is_passed_to_a_fresh_reading_process_as_the_worker_user`, `test_reader_service.py::test_the_probe_runs_as_the_same_user_under_the_same_limits`, `test_reader_service.py::test_a_stop_and_its_reason_go_back_to_the_app`, `test_reader_service.py::test_anything_unexpected_gets_no_answer_and_runs_nothing`, `test_reader_service.py::test_only_the_app_user_is_answered`, `test_reader_service.py::test_the_self_check_needs_every_fence`, `test_reader_service.py::test_as_process_one_or_without_a_passing_self_check_it_serves_nothing`, `test_reader_service.py::test_the_app_reads_through_the_reader_once_it_has_passed_its_probe`, `test_reader_service.py::test_the_readers_stop_reasons_mean_what_they_mean_on_a_mac`, `test_reader_service.py::test_an_answer_past_the_limit_is_a_flood`, `test_reader_service.py::test_a_reader_that_cannot_be_reached_leaves_the_document_waiting_without_hanging`, `test_reader_service.py::test_a_reader_that_goes_away_after_passing_is_proved_again`, `test_reader_service.py::test_without_a_socket_the_mac_sandbox_is_still_the_reader`, `test_reader_service.py::test_in_the_container_a_stop_reaches_every_process_of_the_worker_user`, `test_reader_service.py::test_the_reading_process_sets_no_limits_outside_linux`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-15"></a>
+
+### TC-OPS-15: Each night the app makes an encrypted restic backup of the database and every original, keeps 35, says when it fails, and restores it
+
+**Priority:** Critical · **How:** Automated · **Refs:** GL-4, PD-6.5, NFR-06, ARCHITECTURE 18.7
+
+**Steps**
+
+1. Covered by the tests named, which use a stand-in for restic.
+2. With Docker running, scripts/container_check.sh runs the real restic in the real image.
+
+**Expected:** A night makes the backup folder, copies it with restic (the password only as a file name, in a cleared environment), keeps 35 daily copies, checks the repository and removes the staging folder. A failing step, an unsafe or missing password file, an unmounted backup folder and a network repository each fail in fixed words with no restic output, and the old success is kept. The banner says when backups are not set up or none worked for 36 hours. The loop runs at the set time, soon after a stale start and an hour after a failure. A restore from restic goes only into an empty folder and takes only a snapshot id. In the real image: the repository holds no readable text, a second night adds a copy, a wrong password opens nothing, the latest copy restores and a stored original comes back byte for byte, and a damaged repository is a failed night.
+
+**Automated tests:** `test_offsite.py::test_a_night_makes_a_backup_copies_it_trims_checks_and_leaves_no_staging`, `test_offsite.py::test_the_password_goes_to_restic_as_a_file_never_in_its_arguments_or_environment`, `test_offsite.py::test_the_second_night_does_not_start_the_repository_again`, `test_offsite.py::test_a_failing_step_is_recorded_in_fixed_words_and_leaves_no_staging`, `test_offsite.py::test_without_a_safe_password_file_restic_is_never_started`, `test_offsite.py::test_a_backup_folder_that_is_not_mounted_is_not_made_up`, `test_offsite.py::test_a_repository_that_is_a_network_address_is_refused`, `test_offsite.py::test_the_banner_says_when_backups_are_missing_or_old`, `test_offsite.py::test_outside_the_owners_mac_no_repository_is_a_banner_and_on_the_mac_it_is_not`, `test_offsite.py::test_a_damaged_status_file_reads_as_nothing_yet`, `test_offsite.py::test_the_loop_runs_at_the_set_time_soon_after_a_stale_start_and_an_hour_after_a_failure`, `test_offsite.py::test_the_loop_does_nothing_without_a_repository`, `test_offsite.py::test_the_time_of_day_must_be_a_time`, `test_offsite.py::test_a_restore_from_restic_gives_back_the_database_and_every_original`, `test_offsite.py::test_a_restore_goes_only_into_an_empty_folder_and_names_only_a_snapshot`, `test_offsite.py::test_the_restore_command_takes_a_restic_copy`
 
 **Latest:** Owner: not recorded.
 

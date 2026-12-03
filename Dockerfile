@@ -11,9 +11,9 @@ COPY src ./src
 RUN uv sync --frozen --no-dev
 
 FROM python:3.13-slim-bookworm
-# Tesseract for scanned pages (English only); nothing else is added.
+# Tesseract for scanned pages (English only) and restic for the nightly encrypted backups (ARCHITECTURE 18.7).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tzdata \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng restic tzdata \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 app && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
     && groupadd --gid 10003 worker \

@@ -64,6 +64,8 @@ class Settings:
     secrets_dir: Path | None = None  # a folder of read-only secret files; none means the macOS Keychain (§18.4)
     effort: str | None = None  # Anthropic only: the effort level the bake-off picked
     daily_token_limit: int | None = None  # Anthropic only: past it, documents wait for the next day (§18.6)
+    backup_repo: Path | None = None  # the restic repository for nightly backups (§18.7); none: no nightly backup
+    backup_time: str = "02:30"  # client time, 24-hour
     graph_tenant_id: str | None = None  # Microsoft 365 (§18.4, §18.5): plain settings; the certificate key is a secret
     graph_client_id: str | None = None
 
@@ -86,6 +88,10 @@ class Settings:
             raise ConfigError(f"port {self.port} is not valid")
         self._check_profile()
         self._check_provider()
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", self.backup_time):
+            raise ConfigError("PO_DASHBOARD_BACKUP_TIME must be a time like 02:30")
+        if self.backup_repo is not None and not self.backup_repo.is_absolute():
+            raise ConfigError("PO_DASHBOARD_BACKUP_REPO must be a full path")
         for value in (self.graph_tenant_id, self.graph_client_id):
             if value is not None and not _PLAIN_ID.fullmatch(value):
                 raise ConfigError("a Microsoft 365 tenant id or app id holds only letters, digits, dots and dashes")
@@ -149,6 +155,8 @@ class Settings:
             ),
             effort=env.get("PO_DASHBOARD_EFFORT") or None,
             daily_token_limit=_whole(env.get("PO_DASHBOARD_DAILY_TOKEN_LIMIT")),
+            backup_repo=Path(env["PO_DASHBOARD_BACKUP_REPO"]) if env.get("PO_DASHBOARD_BACKUP_REPO") else None,
+            backup_time=env.get("PO_DASHBOARD_BACKUP_TIME", "02:30"),
             graph_tenant_id=env.get("PO_DASHBOARD_GRAPH_TENANT_ID") or None,
             graph_client_id=env.get("PO_DASHBOARD_GRAPH_CLIENT_ID") or None,
         )
