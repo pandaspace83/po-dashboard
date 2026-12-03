@@ -23,7 +23,6 @@ from po_dashboard.display import day, moment
 from po_dashboard.extraction import review as review_rules
 from po_dashboard.extraction.runner import Extractor
 from po_dashboard.intake.store import FileStore
-from po_dashboard.mail.gmail_auth import Keychain
 from po_dashboard.models import llm
 from po_dashboard.pages import (
     account,
@@ -50,6 +49,7 @@ from po_dashboard.pages.tables import with_query
 from po_dashboard.scheduler.health import banner as health_banner
 from po_dashboard.scheduler.loop import run_extractor, run_forever, run_rules
 from po_dashboard.scheduler.scanner import Scanner
+from po_dashboard.secrets_store import open_secrets
 
 HERE = Path(__file__).parent
 APP_NAME = "RaceSpec Internal Dashboard"
@@ -84,7 +84,7 @@ def create_app(
     )
     app.state.settings = settings
     app.state.engine = engine
-    app.state.secrets = Keychain()  # the macOS Keychain; tests put an in-memory one here
+    app.state.secrets = open_secrets(settings)  # Keychain, or files outside local; tests put an in-memory one here
     app.state.google_http = None  # the HTTP client for Google's calls; tests put a pretend Google here
     app.state.templates = Jinja2Templates(directory=HERE / "templates")
     app.state.templates.env.globals.update(

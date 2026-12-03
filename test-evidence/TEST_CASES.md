@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**251 cases:** 60 Critical, 165 High, 26 Medium; 4 terminal, 164 automated, 79 browser, 4 owner only.
+**252 cases:** 60 Critical, 166 High, 26 Medium; 4 terminal, 165 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -228,6 +228,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-OPS-09](#tc-ops-09) | Each reading records which provider read it and the size of the reply | Medium | Automated | Automated tests | — |
 | [TC-ACC-14](#tc-acc-14) | A second notice in the same email is filed as a copy only when its tracking number, lines and quantities all agree | High | Automated | Automated tests | — |
 | [TC-MATCH-08](#tc-match-08) | A PO number taken from the email's thread must follow a PO label; a vendor's sales order number is never taken | High | Automated | Automated tests | — |
+| [TC-OPS-10](#tc-ops-10) | Outside the owner's Mac, secrets are read-only owner-only files that the app never writes | High | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
 | [TC-DRAFT-01](#tc-draft-01) | A flagged line gets a fixed-template draft for each reason, filled from the records | High | Automated | Automated tests | — |
@@ -4519,6 +4520,25 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** 'Sales Order 4570001', 'sales order no. 4570001' and 'Vendor Order # 4570001' do not match our PO 4570001. A bare 'Order 4570001' does, with the note flag. A subject naming one PO and quoted text naming another of the vendor's leaves the document for a person. Two documents of one email each keep the PO they print.
 
 **Automated tests:** `test_thread_po.py::test_a_vendors_own_sales_order_number_that_equals_one_of_our_pos_is_not_taken_as_that_po`, `test_thread_po.py::test_a_new_pos_subject_with_an_older_quoted_po_in_the_thread_leaves_it_for_a_person`, `test_thread_po.py::test_two_documents_of_one_email_each_keep_the_po_they_print`
+
+**Latest:** Owner: not recorded.
+
+
+## Operations
+
+<a id="tc-ops-10"></a>
+
+### TC-OPS-10: Outside the owner's Mac, secrets are read-only owner-only files that the app never writes
+
+**Priority:** High · **How:** Automated · **Refs:** GL-4, DEC-101, ARCHITECTURE 18.4
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** A secret file is read; a missing one is none. A file other users can read, a link, or a folder is refused with fixed words that never show the secret. A name cannot leave the folder. put and forget refuse. The pilot and production profiles need a secrets folder; local uses the Keychain.
+
+**Automated tests:** `test_secrets_store.py::test_a_secret_file_is_read_and_a_missing_one_is_none`, `test_secrets_store.py::test_a_secret_other_users_can_read_is_refused_without_showing_it`, `test_secrets_store.py::test_a_link_or_a_folder_in_place_of_a_secret_is_refused`, `test_secrets_store.py::test_a_secret_name_cannot_leave_the_folder`, `test_secrets_store.py::test_the_app_never_writes_or_erases_a_file_secret`, `test_secrets_store.py::test_the_profile_picks_the_store`, `test_profiles.py::test_pilot_and_production_need_a_secrets_folder`
 
 **Latest:** Owner: not recorded.
 

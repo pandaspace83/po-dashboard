@@ -2533,6 +2533,17 @@ expected = "'Sales Order 4570001', 'sales order no. 4570001' and 'Vendor Order #
 tests = ["test_thread_po.py::test_a_vendors_own_sales_order_number_that_equals_one_of_our_pos_is_not_taken_as_that_po", "test_thread_po.py::test_a_new_pos_subject_with_an_older_quoted_po_in_the_thread_leaves_it_for_a_person", "test_thread_po.py::test_two_documents_of_one_email_each_keep_the_po_they_print"]
 
 [[case]]
+id = "TC-OPS-10"
+area = "Operations"
+title = "Outside the owner's Mac, secrets are read-only owner-only files that the app never writes"
+priority = "High"
+kind = "automated"
+refs = ["GL-4", "DEC-101", "ARCHITECTURE 18.4"]
+steps = ["Covered by the tests named."]
+expected = "A secret file is read; a missing one is none. A file other users can read, a link, or a folder is refused with fixed words that never show the secret. A name cannot leave the folder. put and forget refuse. The pilot and production profiles need a secrets folder; local uses the Keychain."
+tests = ["test_secrets_store.py::test_a_secret_file_is_read_and_a_missing_one_is_none", "test_secrets_store.py::test_a_secret_other_users_can_read_is_refused_without_showing_it", "test_secrets_store.py::test_a_link_or_a_folder_in_place_of_a_secret_is_refused", "test_secrets_store.py::test_a_secret_name_cannot_leave_the_folder", "test_secrets_store.py::test_the_app_never_writes_or_erases_a_file_secret", "test_secrets_store.py::test_the_profile_picks_the_store", "test_profiles.py::test_pilot_and_production_need_a_secrets_folder"]
+
+[[case]]
 id = "TC-GMAIL-01"
 area = "Gmail end to end"
 title = "18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should"

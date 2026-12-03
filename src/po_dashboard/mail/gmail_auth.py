@@ -19,15 +19,17 @@ import time
 import webbrowser
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import httpx
 
+from po_dashboard.secrets_store import Keychain as Keychain  # noqa: PLC0414 - the tests and the CLI use this name
+from po_dashboard.secrets_store import Secrets as Secrets  # noqa: PLC0414
+
 SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 - an address, not a secret
-SERVICE = "po-dashboard"
 CLIENT_ID_KEY, CLIENT_SECRET_KEY = "gmail-client-id", "gmail-client-secret"
 CALLBACK_PATH = "/mailboxes/callback"
 LOOPBACK = "127.0.0.1"
@@ -41,35 +43,6 @@ class GmailError(Exception):
 
 class NeedsReconnect(GmailError):
     """Google no longer accepts the saved sign-in (it lapsed, or was withdrawn). The person signs in again."""
-
-
-class Secrets(Protocol):
-    def get(self, name: str) -> str | None: ...
-    def put(self, name: str, value: str) -> None: ...
-    def forget(self, name: str) -> None: ...
-
-
-class Keychain:
-    """The macOS Keychain through `keyring`."""
-
-    def get(self, name: str) -> str | None:
-        import keyring
-
-        return keyring.get_password(SERVICE, name)
-
-    def put(self, name: str, value: str) -> None:
-        import keyring
-
-        keyring.set_password(SERVICE, name, value)
-
-    def forget(self, name: str) -> None:
-        import keyring
-        from keyring.errors import PasswordDeleteError
-
-        try:
-            keyring.delete_password(SERVICE, name)
-        except PasswordDeleteError:
-            pass
 
 
 def token_key(address: str) -> str:

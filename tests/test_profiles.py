@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from po_dashboard.config import ConfigError, Settings
 
-PILOT = {"profile": "pilot", "https": True, "allowed_hosts": ("pc.tail1234.ts.net",)}
+PILOT = {
+    "profile": "pilot", "https": True, "allowed_hosts": ("pc.tail1234.ts.net",), "secrets_dir": Path("/run/secrets"),
+}
 
 
 def test_the_default_profile_is_local_and_keeps_today_rules() -> None:
@@ -50,6 +54,7 @@ def test_outside_local_provider_settings_must_be_explicit(monkeypatch: pytest.Mo
     monkeypatch.setenv("PO_DASHBOARD_PROFILE", "pilot")
     monkeypatch.setenv("PO_DASHBOARD_HTTPS", "1")
     monkeypatch.setenv("PO_DASHBOARD_ALLOWED_HOSTS", "pc.tail1234.ts.net")
+    monkeypatch.setenv("PO_DASHBOARD_SECRETS_DIR", "/run/secrets")
     with pytest.raises(ConfigError, match="PO_DASHBOARD_PROVIDER"):
         Settings.from_env()
     monkeypatch.setenv("PO_DASHBOARD_PROVIDER", "ollama")
@@ -57,3 +62,9 @@ def test_outside_local_provider_settings_must_be_explicit(monkeypatch: pytest.Mo
         Settings.from_env()
     monkeypatch.setenv("PO_DASHBOARD_APPROVED_PROVIDERS", "ollama")
     assert Settings.from_env().profile == "pilot"
+
+
+@pytest.mark.parametrize("profile", ["pilot", "production"])
+def test_pilot_and_production_need_a_secrets_folder(profile: str) -> None:
+    with pytest.raises(ConfigError, match="SECRETS_DIR"):
+        Settings(**{**PILOT, "profile": profile, "secrets_dir": None})

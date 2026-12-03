@@ -59,6 +59,7 @@ class Settings:
     profile: str = "local"  # DEC-101 (2): local (the owner's Mac), pilot (the client's PC), production (the server)
     provider: str = "ollama"  # the AI provider in use (DEC-98)
     approved_providers: tuple[str, ...] = ("ollama",)  # approved in writing by the client; set outside local
+    secrets_dir: Path | None = None  # a folder of read-only secret files; none means the macOS Keychain (§18.4)
 
     @property
     def accepted_hosts(self) -> frozenset[str]:
@@ -87,6 +88,8 @@ class Settings:
             return
         if not self.https:
             raise ConfigError(f"the {self.profile} profile needs HTTPS on (PO_DASHBOARD_HTTPS=1) behind its proxy")
+        if self.secrets_dir is None:
+            raise ConfigError(f"the {self.profile} profile reads its secrets from files: set PO_DASHBOARD_SECRETS_DIR")
         if not [h for h in self.allowed_hosts if not is_loopback_host(h)]:
             raise ConfigError(
                 f"the {self.profile} profile needs the name people reach the app by (PO_DASHBOARD_ALLOWED_HOSTS)"
@@ -115,6 +118,7 @@ class Settings:
             allowed_hosts=tuple(h for h in env.get("PO_DASHBOARD_ALLOWED_HOSTS", "").split(",") if h.strip()),
             https=env.get("PO_DASHBOARD_HTTPS") == "1",
             profile=env.get("PO_DASHBOARD_PROFILE", "local"),
+            secrets_dir=Path(env["PO_DASHBOARD_SECRETS_DIR"]) if env.get("PO_DASHBOARD_SECRETS_DIR") else None,
             provider=env.get("PO_DASHBOARD_PROVIDER", "ollama"),
             approved_providers=tuple(
                 p.strip() for p in env.get("PO_DASHBOARD_APPROVED_PROVIDERS", "ollama").split(",") if p.strip()
