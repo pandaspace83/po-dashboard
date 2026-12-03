@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**250 cases:** 60 Critical, 165 High, 25 Medium; 4 terminal, 163 automated, 79 browser, 4 owner only.
+**251 cases:** 60 Critical, 165 High, 26 Medium; 4 terminal, 164 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -77,6 +77,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-QB-09](#tc-qb-09) | The company's real export previews with counts that match QuickBooks | Critical | Owner only | — | Not yet run (Claude's dry run 11/06/2026: 0 problems; counts only) |
 | [TC-QB-10](#tc-qb-10) | A Shipping or Freight row in the report is listed as skipped and never becomes a PO line | High | Browser | Pass 12/03/2026 | Not yet run |
 | [TC-QB-11](#tc-qb-11) | Charge names come from a setting; only a whole item name (or the part before a colon) counts, and a file of only charges is not an error | High | Automated | Automated tests | — |
+| [TC-QB-12](#tc-qb-12) | QuickBooks' Open Purchase Orders Detail export, with items only as headings, loads like the Open POs report | Medium | Automated | Automated tests | — |
 | [TC-EVT-01](#tc-evt-01) | A short confirmation at another price is recorded and the purchaser is told to update the PO | Critical | Browser | Pass 12/03/2026 | Pass 11/05/2026 (Safari, Chrome) |
 | [TC-EVT-02](#tc-evt-02) | A later promised date is shown as a slip | High | Browser | Pass 12/03/2026 | Pass 11/05/2026 (Safari, Chrome) |
 | [TC-EVT-03](#tc-evt-03) | Shipments move a line from Partially shipped to Shipped, with who entered them | Critical | Browser | Pass 12/03/2026 | Pass 11/05/2026 (Safari, Chrome) |
@@ -1509,6 +1510,25 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** Shipping and Freight are charges by default; the po_charge_items setting adds more; Freight Brackets is goods; a charge row makes no line and is counted in the audit; a file with only charge rows has no problem and nothing to create.
 
 **Automated tests:** `test_quickbooks.py::test_shipping_and_freight_rows_are_skipped_and_listed_not_made_lines`, `test_quickbooks.py::test_more_charge_names_come_from_a_setting_and_a_goods_name_that_only_contains_one_is_kept`, `test_quickbooks.py::test_a_charge_row_never_becomes_a_line_and_a_file_of_only_charges_is_not_an_error`, `test_quickbooks.py::test_the_preview_lists_the_skipped_charges`
+
+**Latest:** Owner: not recorded.
+
+
+## QuickBooks load
+
+<a id="tc-qb-12"></a>
+
+### TC-QB-12: QuickBooks' Open Purchase Orders Detail export, with items only as headings, loads like the Open POs report
+
+**Priority:** Medium · **How:** Automated · **Refs:** DEC-46, DEC-55, DEC-88, owner 2026-12-03
+
+**Steps**
+
+1. Covered by the tests named. Also tried on the client's real export on a throwaway database (not kept): 44 POs, 149 lines, 9 charge lines skipped, no problem rows, a second load created nothing.
+
+**Expected:** The file is recognised as the QuickBooks report. Each line's item is the innermost heading above it; an item whose name starts with Total is still an item; lines under Other Charges > Shipping are skipped as charges; received quantities and customers are read as from the Open POs report; the load creates the POs and lines.
+
+**Automated tests:** `test_quickbooks.py::test_the_detail_export_takes_each_lines_item_from_the_heading_above_it`, `test_quickbooks.py::test_the_detail_export_loads_like_the_open_pos_report`
 
 **Latest:** Owner: not recorded.
 

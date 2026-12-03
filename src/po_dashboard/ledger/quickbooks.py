@@ -5,6 +5,13 @@ number (`Num`) is a line, unless its item is a charge (Shipping and Freight, and
 setting: DEC-55), which would never close and is listed as skipped; every other row is skipped. Columns are found by
 name. Reading never changes anything; `plan_load` says what would happen and `apply_load` does it, all or nothing.
 
+QuickBooks also exports the report as "Open Purchase Orders Detail" (Reports > Purchases), which has no `Item`
+column: each item is only a heading row, nested under its groups (`Inventory > Autosport > AS > <part number>`), and a
+"Total <name>" row closes each group. Then the line's item is the innermost heading above it (the part number, as vendor
+documents print it), and the line is a charge when any heading above it is a charge name (`Other Charges > Shipping >
+UPS`). A "Total" row closes only the heading whose name it repeats, so an item whose name starts with "Total" is still
+an item (owner, 2026-12-03).
+
 What is not read, on purpose: `Other 1` (lead times typed by hand), `Print`, `Deliv Date`, `Due Date`, `P. O. #`,
 `S. O. #`: dates and sending come from emails only (DEC-41, DEC-43).
 """
@@ -34,6 +41,7 @@ from po_dashboard.ledger.sheets import SheetRejected, read_table
 from po_dashboard.ledger.vendors import vendor_for_name
 
 REQUIRED = ("date", "num", "source name", "item", "qty", "rcv'd", "amount")
+REQUIRED_BY_HEADINGS = tuple(name for name in REQUIRED if name != "item")  # the "Detail" export: items are headings
 OPTIONAL = ("memo", "name")
 CURRENCY = "USD"  # the report has no currency; the owner's default (DEC-41)
 UNIT = "EA"  # the report has no unit; the owner's default (DEC-46)
@@ -60,7 +68,7 @@ def is_report(raw: bytes, filename: str | None) -> bool:
     except SheetRejected:
         return False
     header = {cell.strip().lower() for cell in (table[0] if table else [])}
-    return header.issuperset(REQUIRED) and not header.issuperset(rules.REQUIRED)
+    return header.issuperset(REQUIRED_BY_HEADINGS) and not header.issuperset(rules.REQUIRED)
 
 
 @dataclass
@@ -186,7 +194,8 @@ def plan_load(db: Session, raw: bytes, filename: str | None, export_date: date |
     except SheetRejected as problem:
         raise QuickBooksRejected(str(problem)) from None
     header = [cell.strip().lower() for cell in (table[0] if table else [])]
-    missing = [name for name in REQUIRED if name not in header]
+    by_headings = "item" not in header  # the "Open Purchase Orders Detail" export: the item is the heading above
+    missing = [name for name in (REQUIRED_BY_HEADINGS if by_headings else REQUIRED) if name not in header]
     if missing and set(rules.REQUIRED).issubset(header):
         raise QuickBooksRejected(
             "This is a purchase order file in the app's own import format, not the QuickBooks report. "
@@ -215,15 +224,20 @@ def plan_load(db: Session, raw: bytes, filename: str | None, export_date: date |
 
     charges = charge_names(db)
     found: dict[str, QBOrder] = {}
+    headings: dict[int, str] = {}  # column -> the open heading in it, outermost first
     for row_number, cells in enumerate(table[1:], start=2):
         number_ = cell(cells, "num")
         if not number_:
+            if by_headings:
+                _follow_heading(cells, headings)
             continue  # an item heading, a "Total" row or a blank row
-        if is_charge(cell(cells, "item"), charges):
-            plan.skipped.append(SkippedCharge(row_number, number_[:64], cell(cells, "item")[:200]))
+        path = [headings[column] for column in sorted(headings)]
+        item = (path[-1] if path else "") if by_headings else cell(cells, "item")
+        if is_charge(item, charges) or (by_headings and any(is_charge(part, charges) for part in path)):
+            plan.skipped.append(SkippedCharge(row_number, number_[:64], item[:200]))
             continue
         try:
-            line = _line(cells, cell, row_number)
+            line = _line(cells, cell, row_number, item)
             vendor_name = text(cell(cells, "source name"), "Source Name (the vendor)", longest=200, required=True) or ""
             po_date = when(cell(cells, "date"), "Date")
             if po_date is None:
@@ -264,8 +278,23 @@ def plan_load(db: Session, raw: bytes, filename: str | None, export_date: date |
     return plan
 
 
-def _line(cells: list[str], cell: Callable[[list[str], str], str], row_number: int) -> QBLine:
-    item = text(cell(cells, "item"), "Item", longest=200, required=True) or ""
+def _follow_heading(cells: list[str], headings: dict[int, str]) -> None:
+    """Keep `headings` in step with a row that has no PO number: a heading opens a group in its column (closing any
+    deeper ones); "Total <that heading>" closes it; a blank row changes nothing."""
+    filled = [column for column, value in enumerate(cells) if value.strip()]
+    if not filled:
+        return
+    column, label = filled[0], cells[filled[0]].strip()
+    for deeper in [c for c in headings if c > column]:
+        del headings[deeper]
+    if label.lower() == "total" or label.lower() == f"total {headings.get(column, '')}".lower():
+        headings.pop(column, None)
+    else:
+        headings[column] = label
+
+
+def _line(cells: list[str], cell: Callable[[list[str], str], str], row_number: int, raw_item: str) -> QBLine:
+    item = text(raw_item, "Item", longest=200, required=True) or ""
     memo = text(cell(cells, "memo"), "Memo", longest=2000, multiline=True)
     # Four places at most on a quantity, as for a typed one: more is refused, never rounded.
     qty = number(str(_amount(cell(cells, "qty"), "Qty", positive=True)), "Qty", Quantity, positive=True)

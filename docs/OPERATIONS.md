@@ -162,7 +162,10 @@ Once, at go-live; after that, POs come from the emails.
 1. **Vendors first.** Import the vendor file (§13) so every vendor on the open POs is in the app, with its email.
 2. **Export the report.** In QuickBooks run **Open Purchase Orders** (the detail report), all vendors and all dates, and
    export it as CSV or Excel. Keep QuickBooks' name, such as `Open POs 110526 Project.CSV`: the six digits are the export
-   date (MMDDYY). Do not convert it.
+   date (MMDDYY). Do not convert it. **Reports → Purchases → Open Purchase Orders Detail** (Dates: All, exported to
+   Excel without edits) works too: it has no Item column, so each line's item is read from the part-number heading
+   above it, and lines under Other Charges → Shipping are skipped as charges (tried on the client's export,
+   2026-12-03: 44 POs, 149 lines, no problem rows). Its name has no date, so type the export date on the preview.
 3. **Preview.** **Purchase orders → Load from QuickBooks**, choose the file, **Show what it would do**. Nothing changes
    yet. The page lists the POs to create, any **waiting for a vendor** (add those vendors, then load the same file again),
    any already in the app (left alone), partly received lines and any price it had to round.

@@ -1,0 +1,24 @@
+,,,,Date,Num,Name,Source Name,Memo,Deliv Date,Qty,Rcv'd,Backordered,Amount,Open Balance
+Inventory,,,,,,,,,,,,,,
+,Bolts,,,,,,,,,,,,,
+,,BLT-M8,,,,,,,,,,,,
+,,,,10/20/2026,5001,Acme Fasteners,Acme Fasteners,"M8 bolts, zinc",12/10/2026,100,0,100,25.00,25.00
+,,Total BLT-M8,,,,,,,,,,,,
+,,Total Seal Kit,,,,,,,,,,,,
+,,,,10/20/2026,5001,Acme Fasteners,Acme Fasteners,Seal kit,12/10/2026,2,0,2,10.00,10.00
+,,Total Total Seal Kit,,,,,,,,,,,,
+,Total Bolts,,,,,,,,,,,,,
+,Sheet,,,,,,,,,,,,,
+,,ALU-2MM,,,,,,,,,,,,
+,,,,10/22/2026,5002,Café Racing,Northwind Metals,"2 mm sheet, cut to size",12/10/2026,10,4,6,500.00,500.00
+,,Total ALU-2MM,,,,,,,,,,,,
+,Total Sheet,,,,,,,,,,,,,
+Total Inventory,,,,,,,,,,,,,,
+Other Charges,,,,,,,,,,,,,,
+,Shipping,,,,,,,,,,,,,
+,,UPS,,,,,,,,,,,,
+,,,,10/20/2026,5001,Acme Fasteners,Acme Fasteners,Freight,12/10/2026,1,0,1,15.00,15.00
+,,Total UPS,,,,,,,,,,,,
+,Total Shipping,,,,,,,,,,,,,
+Total Other Charges,,,,,,,,,,,,,,
+TOTAL,,,,,,,,,,,,,,

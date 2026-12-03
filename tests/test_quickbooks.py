@@ -382,3 +382,26 @@ def test_the_load_needs_a_sign_in(env) -> None:  # noqa: ANN001
     for method, path in (("GET", "/orders/quickbooks"), ("POST", "/orders/quickbooks"),
                          ("POST", "/orders/quickbooks/create")):  # fmt: skip
         assert anonymous.request(method, path, headers=ORIGIN).status_code in (303, 401, 403)
+
+
+# ---- the "Open Purchase Orders Detail" export: items are only headings (owner, 2026-12-03)
+
+DETAIL = Path(__file__).parent / "data" / "quickbooks_open_po_detail_110526.csv"
+
+
+def test_the_detail_export_takes_each_lines_item_from_the_heading_above_it(env, vendors: TestClient) -> None:  # noqa: ANN001
+    data = DETAIL.read_bytes()
+    assert qb.is_report(data, "Open PO Detail 110526.csv")
+    found = plan(env, data, "Open PO Detail 110526.csv")
+    assert not found.problems and found.ready and found.export_date == EXPORTED
+    assert [(o.po_number, [(x.line_no, x.item, x.qty) for x in o.lines]) for o in found.create] == [
+        ("5001", [(1, "BLT-M8", D("100")), (2, "Total Seal Kit", D("2"))]),  # a name starting with Total is an item
+        ("5002", [(1, "ALU-2MM", D("10"))]),
+    ]
+    assert found.create[1].lines[0].received == D("4") and found.create[1].lines[0].customer == "Café Racing"
+    assert [(s.po_number, s.item) for s in found.skipped] == [("5001", "UPS")]  # under Other Charges > Shipping
+
+
+def test_the_detail_export_loads_like_the_open_pos_report(env, vendors: TestClient) -> None:  # noqa: ANN001
+    result = load(env, DETAIL.read_bytes())
+    assert (result.created, result.lines, result.received_lines) == (["5001", "5002"], 3, 1)

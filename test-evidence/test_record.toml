@@ -748,6 +748,17 @@ tests = ["test_quickbooks.py::test_shipping_and_freight_rows_are_skipped_and_lis
 # Entries by hand: acknowledgements, shipments, invoices, settling
 
 [[case]]
+id = "TC-QB-12"
+area = "QuickBooks load"
+title = "QuickBooks' Open Purchase Orders Detail export, with items only as headings, loads like the Open POs report"
+priority = "Medium"
+kind = "automated"
+refs = ["DEC-46", "DEC-55", "DEC-88", "owner 2026-12-03"]
+steps = ["Covered by the tests named. Also tried on the client's real export on a throwaway database (not kept): 44 POs, 149 lines, 9 charge lines skipped, no problem rows, a second load created nothing."]
+expected = "The file is recognised as the QuickBooks report. Each line's item is the innermost heading above it; an item whose name starts with Total is still an item; lines under Other Charges > Shipping are skipped as charges; received quantities and customers are read as from the Open POs report; the load creates the POs and lines."
+tests = ["test_quickbooks.py::test_the_detail_export_takes_each_lines_item_from_the_heading_above_it", "test_quickbooks.py::test_the_detail_export_loads_like_the_open_pos_report"]
+
+[[case]]
 id = "TC-EVT-01"
 area = "Entries by hand"
 title = "A short confirmation at another price is recorded and the purchaser is told to update the PO"
