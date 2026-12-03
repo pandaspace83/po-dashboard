@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**252 cases:** 60 Critical, 166 High, 26 Medium; 4 terminal, 165 automated, 79 browser, 4 owner only.
+**253 cases:** 60 Critical, 167 High, 26 Medium; 4 terminal, 166 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -229,6 +229,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-ACC-14](#tc-acc-14) | A second notice in the same email is filed as a copy only when its tracking number, lines and quantities all agree | High | Automated | Automated tests | — |
 | [TC-MATCH-08](#tc-match-08) | A PO number taken from the email's thread must follow a PO label; a vendor's sales order number is never taken | High | Automated | Automated tests | — |
 | [TC-OPS-10](#tc-ops-10) | Outside the owner's Mac, secrets are read-only owner-only files that the app never writes | High | Automated | Automated tests | — |
+| [TC-OPS-11](#tc-ops-11) | The Microsoft 365 reader reads one mailbox with GET requests to Graph only, and the refusal test proves the scope | High | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
 | [TC-DRAFT-01](#tc-draft-01) | A flagged line gets a fixed-template draft for each reason, filled from the records | High | Automated | Automated tests | — |
@@ -4539,6 +4540,23 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** A secret file is read; a missing one is none. A file other users can read, a link, or a folder is refused with fixed words that never show the secret. A name cannot leave the folder. put and forget refuse. The pilot and production profiles need a secrets folder; local uses the Keychain.
 
 **Automated tests:** `test_secrets_store.py::test_a_secret_file_is_read_and_a_missing_one_is_none`, `test_secrets_store.py::test_a_secret_other_users_can_read_is_refused_without_showing_it`, `test_secrets_store.py::test_a_link_or_a_folder_in_place_of_a_secret_is_refused`, `test_secrets_store.py::test_a_secret_name_cannot_leave_the_folder`, `test_secrets_store.py::test_the_app_never_writes_or_erases_a_file_secret`, `test_secrets_store.py::test_the_profile_picks_the_store`, `test_profiles.py::test_pilot_and_production_need_a_secrets_folder`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-11"></a>
+
+### TC-OPS-11: The Microsoft 365 reader reads one mailbox with GET requests to Graph only, and the refusal test proves the scope
+
+**Priority:** High · **How:** Automated · **Refs:** GL-4, DEC-101 (4), DEC-07, ARCHITECTURE 18.5
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** GraphSource passes the shared mail contract. Every request is a GET to graph.microsoft.com under the one mailbox's path; an address that could change the path is refused; a saved position or next link pointing elsewhere is never followed. Pages are followed, removed items skipped, a forgotten delta link re-reads the window, 429 and 503 wait for Retry-After, a refusal is in fixed words. The sign-in asks only for the default scope and never repeats Microsoft's error text; the tenant and app ids are plain settings that cannot change the sign-in address, and the scanner takes secrets from the store the profile calls for. mailbox check passes only if the own mailbox reads and the other is refused.
+
+**Automated tests:** `test_graph.py::TestGraphSource::test_it_scans_the_inbox_and_sent_items`, `test_graph.py::TestGraphSource::test_an_empty_folder_gives_nothing_and_a_position`, `test_graph.py::TestGraphSource::test_each_message_comes_once`, `test_graph.py::TestGraphSource::test_a_message_that_arrives_later_is_returned_once`, `test_graph.py::TestGraphSource::test_the_bytes_are_handed_over_unchanged`, `test_graph.py::TestGraphSource::test_a_batch_limit_loses_nothing_and_repeats_nothing`, `test_graph.py::TestGraphSource::test_the_two_folders_are_separate`, `test_graph.py::TestGraphSource::test_a_position_it_does_not_understand_means_start_again`, `test_graph.py::TestGraphSource::test_an_unknown_folder_is_refused`, `test_graph.py::TestGraphSource::test_health_is_ok_and_then_says_what_is_wrong_without_raising`, `test_graph.py::TestGraphSource::test_reading_changes_nothing`, `test_graph.py::TestGraphSource::test_it_has_no_way_to_change_a_mailbox`, `test_graph.py::test_every_request_is_a_get_to_graph_under_the_one_mailbox`, `test_graph.py::test_a_mailbox_address_that_could_change_the_path_is_refused`, `test_graph.py::test_a_position_pointing_elsewhere_is_not_followed`, `test_graph.py::test_a_next_link_to_another_address_is_refused`, `test_graph.py::test_a_delta_link_graph_forgets_means_read_the_window_again`, `test_graph.py::test_throttling_waits_for_retry_after_then_succeeds`, `test_graph.py::test_a_refusal_of_the_mailbox_says_so_in_fixed_words`, `test_graph.py::test_the_sign_in_asks_for_the_default_scope_and_never_repeats_microsofts_error_text`, `test_graph.py::test_the_refusal_test_passes_only_when_the_other_mailbox_is_refused`, `test_graph.py::test_the_refusal_test_does_not_pass_when_the_app_cannot_read_its_own_mailbox`, `test_graph.py::test_missing_secrets_are_reported_without_naming_values`, `test_graph.py::test_the_tenant_and_app_ids_are_plain_settings_that_cannot_change_the_sign_in_address`, `test_graph.py::test_the_scanner_reads_secrets_from_the_store_the_profile_calls_for`, `test_mail_readonly.py::test_the_mail_package_calls_nothing_that_changes_a_mailbox_or_a_file`, `test_mail_readonly.py::test_the_mail_package_names_no_write_address_or_scope`
 
 **Latest:** Owner: not recorded.
 

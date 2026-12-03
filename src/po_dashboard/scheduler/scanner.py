@@ -20,7 +20,7 @@ from datetime import datetime
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from po_dashboard.config import DEFAULT_MODEL
+from po_dashboard.config import DEFAULT_MODEL, Settings
 from po_dashboard.customers import config as settings_table
 from po_dashboard.db.base import utcnow
 from po_dashboard.db.mail import Mailbox, ScanState, SourceDocument
@@ -63,9 +63,9 @@ class Scanner:
     def __init__(
         self, engine: Engine, store: FileStore, *, open_mailbox: Callable[[Mailbox], MailSource] = open_source,
         batch: int = BATCH, max_messages: int = MAX_MESSAGES_PER_SCAN, max_reads: int = MAX_READS_PER_SCAN,
-        now: Callable[[], datetime] = utcnow, model: str = DEFAULT_MODEL,
+        now: Callable[[], datetime] = utcnow, model: str = DEFAULT_MODEL, settings: Settings | None = None,
     ) -> None:  # fmt: skip
-        self.engine, self.store, self.model = engine, store, model
+        self.engine, self.store, self.model, self.settings = engine, store, model, settings
         self.open_mailbox = open_mailbox if open_mailbox is not open_source else self._open_by_setting
         self.batch, self.max_messages, self.max_reads, self.now = batch, max_messages, max_reads, now
         self._running = threading.Lock()
@@ -91,7 +91,7 @@ class Scanner:
             unread_only = settings_table.flag(db, "unread_only")
         if unread_only:
             mailbox.read_since = None  # the copy in hand, not the stored row: unread mail needs no start date (DEC-83)
-        return open_source(mailbox, unread_only=unread_only)
+        return open_source(mailbox, unread_only=unread_only, settings=self.settings)
 
     # ---- storing
 

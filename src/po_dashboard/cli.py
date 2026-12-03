@@ -20,7 +20,10 @@ from po_dashboard.mail import gmail_auth
 from po_dashboard.mail.gmail_connect import connect as connect_gmail
 from po_dashboard.mail.gmail_connect import disconnect as disconnect_gmail
 from po_dashboard.mail.gmail_connect import save_client
+from po_dashboard.mail.graph import GraphError, GraphSource, check_one_mailbox
+from po_dashboard.mail.graph_auth import GraphTokens
 from po_dashboard.ops import backup, logs
+from po_dashboard.secrets_store import SecretsError, open_secrets
 from po_dashboard.web import create_app
 
 
@@ -102,6 +105,9 @@ def build_parser() -> argparse.ArgumentParser:
     boxes.add_parser("gmail-client", help="save your Google client id and secret in the Keychain (hidden prompts)")
     connect = boxes.add_parser("connect-gmail", help="sign in to Gmail on Google's page and connect the mailbox")
     connect.add_argument("--days", type=int, default=0, help="also read this many days of older mail (default 0)")
+    check = boxes.add_parser("check", help="Microsoft 365: the app reads its own mailbox and is refused another one")
+    check.add_argument("--mailbox", required=True, help="the purchasing mailbox the app is set up for")
+    check.add_argument("--other", required=True, help="another mailbox in the company, which must be refused")
     boxes.add_parser("disconnect-gmail", help="forget the saved Gmail sign-in").add_argument("address")
     return parser
 
@@ -111,6 +117,8 @@ def run_mailbox_command(db: Session, args: argparse.Namespace) -> int:
     file or the screen."""
     keychain = gmail_auth.Keychain()
     try:
+        if args.mailbox_command == "check":
+            return run_graph_check(Settings.from_env(), args.mailbox, args.other)
         if args.mailbox_command == "gmail-client":
             save_client(keychain, getpass.getpass("Google client id: "), getpass.getpass("Google client secret: "))
             print("Saved in the Keychain.")
@@ -125,6 +133,20 @@ def run_mailbox_command(db: Session, args: argparse.Namespace) -> int:
         print(problem, file=sys.stderr)
         return 1
     return 0
+
+
+def run_graph_check(settings: Settings, mailbox: str, other: str) -> int:
+    """The refusal test of ARCHITECTURE §18.5. Exit 0 only if the own mailbox reads and the other one is refused."""
+    tokens = GraphTokens(open_secrets(settings), settings.graph_tenant_id, settings.graph_client_id)
+    try:
+        passed, words = check_one_mailbox(
+            GraphSource(mailbox, tokens.current, tokens.renew), GraphSource(other, tokens.current, tokens.renew)
+        )
+    except (GraphError, SecretsError) as problem:
+        print(problem, file=sys.stderr)
+        return 1
+    print(words, file=sys.stdout if passed else sys.stderr)
+    return 0 if passed else 1
 
 
 def run_backup_command(settings: Settings, args: argparse.Namespace) -> int:

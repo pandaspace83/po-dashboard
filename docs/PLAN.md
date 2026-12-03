@@ -559,6 +559,10 @@ the build steps suit Sonnet.
 - [ ] GL-4 Portability: the container (one app process); secrets off the Keychain; the Microsoft Graph connector on
   `MailSource`, limited to one mailbox, with the refusal test (DEC-101 (4); was PD-6.1, 6.2, 6.8); the provider adapter
   in the gateway with the approved-provider list; automated encrypted backups (PD-6.5); Linux CI.
+  **Progress 2026-12-03:** secrets as read-only files (TC-OPS-10) done; the Graph connector `GraphSource`, its MSAL
+  certificate sign-in and `po-dashboard mailbox check --mailbox A --other B` (the refusal test) are built and tested
+  against a pretend Graph (TC-OPS-11); not yet tried against a real Microsoft 365 tenant (needs the client's app
+  registration and Exchange access policy, OPEN-47). Still to do: the container, the Anthropic adapter, restic backups, Linux CI.
 - [ ] GL-5 **Pilot go-live** on the client's PC. **First (owner, 2026-12-02): a pre-deployment checklist written in
   OPERATIONS and walked through item by item with the owner; nothing is installed until every item is checked.** The
   must-haves: the client's written OK (including Claude reading documents), the reader refusing to run without its

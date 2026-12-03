@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
@@ -25,6 +26,7 @@ PROFILES = ("local", "pilot", "production")
 # Providers the gateway can call today. "anthropic" joins when its adapter is built (GL-4); until then a setting that
 # names it is refused instead of quietly calling the local model.
 KNOWN_PROVIDERS = frozenset({"ollama"})
+_PLAIN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]{0,99}")  # a tenant GUID or domain, an app GUID: safe in an address
 
 
 class ConfigError(ValueError):
@@ -60,6 +62,8 @@ class Settings:
     provider: str = "ollama"  # the AI provider in use (DEC-98)
     approved_providers: tuple[str, ...] = ("ollama",)  # approved in writing by the client; set outside local
     secrets_dir: Path | None = None  # a folder of read-only secret files; none means the macOS Keychain (§18.4)
+    graph_tenant_id: str | None = None  # Microsoft 365 (§18.4, §18.5): plain settings; the certificate key is a secret
+    graph_client_id: str | None = None
 
     @property
     def accepted_hosts(self) -> frozenset[str]:
@@ -80,6 +84,9 @@ class Settings:
             raise ConfigError(f"port {self.port} is not valid")
         self._check_profile()
         self._check_provider()
+        for value in (self.graph_tenant_id, self.graph_client_id):
+            if value is not None and not _PLAIN_ID.fullmatch(value):
+                raise ConfigError("a Microsoft 365 tenant id or app id holds only letters, digits, dots and dashes")
 
     def _check_profile(self) -> None:
         if self.profile not in PROFILES:
@@ -123,4 +130,7 @@ class Settings:
             approved_providers=tuple(
                 p.strip() for p in env.get("PO_DASHBOARD_APPROVED_PROVIDERS", "ollama").split(",") if p.strip()
             ),
+            graph_tenant_id=env.get("PO_DASHBOARD_GRAPH_TENANT_ID") or None,
+            graph_client_id=env.get("PO_DASHBOARD_GRAPH_CLIENT_ID") or None,
         )
+

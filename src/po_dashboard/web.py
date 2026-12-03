@@ -67,7 +67,8 @@ def create_app(
         tasks: list[asyncio.Task[None]] = []
         if start_scanner:  # the clocks: mail comes in, the model reads (DEC-54), and the alert rules run hourly
             store = FileStore(settings.data_dir / "originals")
-            tasks.append(asyncio.create_task(run_forever(Scanner(engine, store, model=settings.model))))
+            scanner = Scanner(engine, store, model=settings.model, settings=settings)
+            tasks.append(asyncio.create_task(run_forever(scanner)))
             tasks.append(asyncio.create_task(run_extractor(Extractor(engine, store, settings, extract=llm.extract))))
             tasks.append(asyncio.create_task(run_rules(engine)))
         try:

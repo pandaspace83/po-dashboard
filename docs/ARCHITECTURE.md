@@ -1361,6 +1361,9 @@ database.
 
 The pilot's secrets: the Graph app's certificate key, the Anthropic API key and the backup password. The tenant id, the
 app id and the mailbox address are plain settings. Graph access tokens are held in memory and fetched again each hour.
+**Built (GL-4, 2026-12-03):** `secrets_store.py`; the secret files are `graph-certificate-pem` and
+`graph-certificate-thumbprint` (the thumbprint is not secret, but it is kept beside its key so a renewed certificate
+replaces both at once). The scanner takes its secrets from the store the profile calls for.
 
 ### 18.5 Mail: the Microsoft Graph connector (DEC-101 (4); was PD-6.1, 6.2, 6.8)
 
@@ -1380,6 +1383,10 @@ app id and the mailbox address are plain settings. Graph access tokens are held 
 - **The refusal test:** `po-dashboard mailbox check --other <address>` asks for a second mailbox's message list and must
   be refused. It is on the pre-deployment checklist, and is run again after any change to the client's Microsoft 365
   admin settings.
+- **Built (GL-4, 2026-12-03):** `mail/graph.py` and `mail/graph_auth.py`; settings `PO_DASHBOARD_GRAPH_TENANT_ID` and
+  `PO_DASHBOARD_GRAPH_CLIENT_ID` (letters, digits, dots and dashes only, so they cannot change the sign-in address); a
+  next or delta link in Graph's answer is followed only if it starts with this mailbox's own delta address. Tested
+  against a pretend Graph only (TC-OPS-11): the first run against the client's tenant is a GL-5 checklist item.
 
 ### 18.6 The AI provider (DEC-98)
 
