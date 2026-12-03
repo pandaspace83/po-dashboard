@@ -19,6 +19,9 @@
 > below.** The app will not read QuickBooks; it learns our POs, vendors, customers and splits from forwarded email, and
 > automates step by step inside fixed safety lines (DEC-89). Where Phase 6 (the client's mail system and machine) and
 > PD-8.8 fall in that order is set at PD-10.0.
+> **Go-live route (owner, 2026-12-02, DEC-97 to DEC-102):** a pilot on the client's own PC, then a cloud server in the
+> client's account; Claude as the AI provider after a bake-off and the client's written approval; closure stays billed in
+> full. See "Go-live plan" below; it replaces Phase 6's office-Mac route.
 
 **How this file works.** Each task has an ID (`PD-3.2`) and a checkbox. Phases run in order and each ends with a demo
 or a test run you can check. Nothing is built until you approve the plan; after that I tick tasks as they are done and
@@ -386,6 +389,10 @@ reopens it as a slip.
 
 ## Phase 6: The company's mail system, the office Mac, running for real
 
+*Replaced 2026-12-02 by the go-live plan (DEC-97): the office Mac becomes the client's PC for the pilot and a
+client-owned cloud server for production. PD-6.1, 6.2, 6.5, 6.6, 6.7 and 6.8 carry over into GL-4 and GL-5; PD-6.3
+moves to PD-10.1; PD-6.0a, 6.3a and 6.4 (macOS and office network) are dropped.*
+
 *Needs: OPEN-13(a) (OPEN-14 answered 2026-11-13: Microsoft 365), then the mailbox access from the company's admin; the mailbox is read whole, Inbox and Sent Items (DEC-30). Opus for the access check. This phase comes before the demo on real laptops.*
 
 - [ ] PD-6.0 Documentation pass (DEC-25). Verify against the provider's current docs: how a shared mailbox is granted, and whether its sign-in accepts the office Mac's name as a return address. Neither is confirmed.
@@ -522,6 +529,43 @@ fixes DEF-037 and DEF-038 (fb01c00); not merged, not pushed. FT-5 and FT-6 are t
 - [ ] FT-5 OPEN-43, vendor part numbers: waits for the owner's choice and the client's item list.
 - [ ] FT-6 OPEN-42, shadow mode then auto-accept: waits for the owner's go-ahead; Opus design and security review.
 
+## Go-live plan (owner, 2026-12-02; DEC-97 to DEC-102)
+
+Goal: the app in real use, as cheaply as possible for the client while trust builds, without weakening correctness.
+Four reviews (ChatGPT three times, Claude once) agreed on the architecture; this is the route they settled on. Two
+gates: **pilot go-live** on the client's PC (a person accepts every document), then **production go-live** on a cloud
+server in the client's account. Every paid account is the client's (DEC-100). Design and security reviews suit Opus;
+the build steps suit Sonnet.
+
+- [x] GL-1 Decisions DEC-97 to DEC-102 and OPEN-47 written 2026-12-02 (owner's answers); the README brought up to date.
+  The pilot's design is ARCHITECTURE §18, **approved by the owner 2026-12-02**: one image, with the reader in its own
+  no-network container; fail closed; deployment profiles; secrets in read-only files; the Graph connector; the
+  Anthropic provider with the approved list and no switch to another model (owner: off until performance calls for
+  it); nightly encrypted backups with restic (owner: kept, storage is small); start-up after a restart; Linux CI; the
+  closure gap. **Owner, 2026-12-02:** DEC-102's Phase 10 designs and the sender rule move to PD-10.0, because during
+  the pilot a person still decides every document. DEC-102 (3) (DEC-87 narrowed) stays in GL-3.
+- [ ] GL-2 Bake-off on the golden set (made-up documents only): the 14b baseline against Claude models; the client pays
+  the small credit; the result picks the model tier (DEC-98). Needs the client's account (OPEN-47 (d)).
+- [ ] GL-3 Code fixes before any pilot: the fail-closed reader and the Linux sandbox (DEC-101 (1)); deployment profiles
+  (DEC-101 (2)); the gap shown on a closed line billed beyond shipped (DEC-99); model, provider and token logging
+  (DEC-98 (4)); the branch `fewer-touches` with DEC-87 narrowed and its extra tests (DEC-102 (3), PD-10.2). Opus review
+  of the sandbox.
+- [ ] GL-4 Portability: the container (one app process); secrets off the Keychain; the Microsoft Graph connector on
+  `MailSource`, limited to one mailbox, with the refusal test (DEC-101 (4); was PD-6.1, 6.2, 6.8); the provider adapter
+  in the gateway with the approved-provider list; automated encrypted backups (PD-6.5); Linux CI.
+- [ ] GL-5 **Pilot go-live** on the client's PC. **First (owner, 2026-12-02): a pre-deployment checklist written in
+  OPERATIONS and walked through item by item with the owner; nothing is installed until every item is checked.** The
+  must-haves: the client's written OK (including Claude reading documents), the reader refusing to run without its
+  sandbox, mail access limited to one mailbox, no public access, WSL unable to see the C: drive, backups with one
+  restore test, start after a Windows restart. Then: WSL2, the container, Tailscale with the client's Microsoft sign-in,
+  backups to their OneDrive and a drive with one restore drill, a 24-hour soak with a restart (was PD-6.6), the
+  OPERATIONS runbook followed for real (was PD-6.7), a security review on Opus. Gate: OPEN-47 done.
+- [ ] GL-6 Phase 10 on the pilot (PD-10.1 to PD-10.8), with real mail in shadow mode.
+- [ ] GL-7 **Production go-live** on a client-owned cloud server when the client asks: Entra MFA, an HTTPS proxy, rate
+  limits, monitoring, separate-account backups, a private deploy repository, incident and continuity notes, the
+  client agreement, a security review on Opus; Phase 10's core scored on real mail.
+- [ ] GL-8 Automatic acceptance, kind by kind, as each passes its gate (DEC-96, PD-10.9).
+
 ## Phase 10: Email only: the app does the heavy lifting (owner, 2026-12-02)
 
 Goal: everything comes from the mailbox (DEC-88). The app reads each email completely, tells our POs from vendor replies
@@ -532,12 +576,17 @@ next. Design and scoring work suit Opus; the build steps suit Sonnet.
 
 - [ ] PD-10.0 Documentation and design (DEC-25), on Opus. Decisions DEC-88 to DEC-96 and OPEN-44 to OPEN-46 written
   2026-12-02 (owner agreed). Still to do: ARCHITECTURE sections for complete reading, roles and parties, the order file
-  and its loop, learned rules, the resolver agent and the gate; the scoring design (SCORING.md: what each step is
+  and its loop, learned rules, the resolver agent and the gate, taking in DEC-102 (1), (2), (4) to (6) (evidence by
+  cell and column, reading by parts, provisional POs, rule approval, where each fact came from) and DEC-101 (3) (sender
+  trust and the approved buyers list), moved here from GL-1 by the owner on 2026-12-02; the owner's prompts for the
+  loop, its guardrails and the agent, as input; the scoring design (SCORING.md: what each step is
   measured on, and the gate's targets); where Phase 6 and PD-8.8 fall; the README; the owner's go-ahead.
 - [ ] PD-10.1 The scoring set from real mail (OPEN-45, DEC-13): the demo mail first. A baseline of today's code on it:
   per document, what a person had to do. DEF-039 to DEF-042 become cases.
 - [ ] PD-10.2 Merge the branch `fewer-touches` (DEC-85 to DEC-87, DEF-037, DEF-038) after the owner's look: they are
-  the first pieces of this phase.
+  the first pieces of this phase. Before merging (GL-3): DEC-87 narrowed to agreeing lines and quantities (DEC-102 (3)),
+  and tests for a vendor "Order" number equal to one of our PO numbers, several orders in one thread, quoted old orders,
+  and attachments for different POs in one email.
 - [ ] PD-10.3 Complete reading (DEC-90): forwarded headers at any depth (To, Cc, Date, Subject), emails attached as
   files, thread headers; copies found before the model, their earlier reading reused.
 - [ ] PD-10.4 Roles and parties (DEC-91) and our POs from forwards (DEC-92): both parties read; code decides the role;

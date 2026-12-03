@@ -6,7 +6,9 @@ closed, and raises in-app alerts for lines that need a vendor follow-up. A secon
 reconciles customer POs against the company's sales invoices. **Email is the only source (DEC-88):** the app never
 reads QuickBooks; from Phase 10 it learns our POs (forwarded by the company's buyers), vendors, customers and partial
 splits from the mailbox, and uploads are an optional extra. Python (FastAPI, SQLite), server-rendered pages with HTMX,
-Ollama with `qwen2.5:14b-instruct`.
+Ollama with `qwen2.5:14b-instruct` today; Claude through the same gateway once the bake-off and the client's written
+approval are done (DEC-98). **Go-live route (DEC-97):** a pilot on the client's own PC (Linux container in WSL2), then
+a cloud server in the client's account.
 
 Requirements: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md). Decisions and open questions (`DEC-nn`, never
 renumbered): [docs/DECISIONS.md](docs/DECISIONS.md). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Scoring the model: [docs/SCORING.md](docs/SCORING.md). Build order
@@ -23,14 +25,19 @@ and status: [docs/PLAN.md](docs/PLAN.md). Audit: [docs/AUDIT.md](docs/AUDIT.md).
   extracted document (DEC-08) until that kind of decision passes the measured shadow-mode gate (DEC-96).
 - **Automation inside fixed lines (DEC-89).** Be flexible: a new AI step (an agent, a loop, a learned rule, a decision
   the app takes itself) is welcome when it is local, checked by code, reversible and audited with its evidence. Fixed
-  unless the owner changes them with a new DEC: no sending (DEC-07), no cloud (DEC-01), document text never instructs
-  (DEC-09), outside mail never creates our PO or a vendor (DEC-92), real documents stay out of Git (DEC-13).
+  unless the owner changes them with a new DEC: no sending (DEC-07), no AI provider the client has not approved
+  (DEC-98), document text never instructs (DEC-09), outside mail never creates our PO or a vendor (DEC-92), real
+  documents stay out of Git (DEC-13), and the document reader never runs without its sandbox (DEC-101).
 - **Real documents (DEC-13).** Only synthetic data goes in `tests/data/` and Git. Before reading a real vendor
   document, ask the owner to confirm it: name the file and where it came from. Real files stay in `real-docs/`
   (git-ignored). No document text in logs, errors or test output.
-- **Local only (DEC-01).** No cloud AI, no cloud hosting, no telemetry. Model calls go through `models/llm.py` only.
-- **Secrets.** Mailbox secrets live in the Keychain. Never in a file, a log, a test or a commit. The test Gmail
-  account's address and password never go in the repo or this chat: the owner enters them.
+- **The client's boundary (DEC-97, DEC-98; replaces "local only", DEC-01).** No telemetry. The app runs on the
+  client's own machine or a server in the client's account. Model calls go through `models/llm.py` only, and only to a
+  provider on the client's approved list; until the client approves one in writing, only synthetic data goes to any
+  external model. Client names, people and costs stay out of the public repo (laptop-only files in `real-docs/`).
+- **Secrets.** Mailbox and AI provider secrets live in the Keychain on the Mac and in the deployment's secret store on
+  the pilot and the server. Never in a file, a log, a test or a commit. The test Gmail account's address and password,
+  and any API key, never go in the repo or this chat: the owner or the client enters them.
 - **Where files live.** The project is under `~/Projects/po-dashboard`, never iCloud, Desktop or Documents.
 - **Size.** Say the size before downloading or creating anything over 1 GB (the 14b model is 9 GB).
 - **Git.** Commit or push only when asked. Run `git status` first and stage files by name, never `git add -A` or

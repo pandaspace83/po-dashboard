@@ -1,10 +1,10 @@
 # PO Dashboard: Technical Architecture
 
-2026-11-04 · Shashank Panda · **v0.3. Phase 0 (the app shell) is built; everything else here is design.** What is
-built is tracked in [AUDIT.md](AUDIT.md).
+2026-11-04 · Shashank Panda · **v0.4, 2026-12-02. Phases 0 to 5, 8 and 9 are built; §18, the go-live design, is
+approved and not built yet.** What is built is tracked in [AUDIT.md](AUDIT.md).
 
 PO Dashboard watches the company's purchasing mailbox or mailboxes for vendor replies to purchase orders, extracts what they say with a local model,
-lets a person accept it, and tracks every PO line from "sent" to "closed". It runs entirely on one always-on Mac in the office, and people use it from a browser on their own laptops (DEC-28).
+lets a person accept it, and tracks every PO line from "sent" to "closed". It was designed to run on one always-on Mac in the office, used from a browser on people's own laptops (DEC-28); from go-live it runs on the client's PC, then on a server in the client's account (DEC-97, §18).
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md). DEC and OPEN IDs: [DECISIONS.md](DECISIONS.md). The build order is
 [PLAN.md](PLAN.md). Each choice below is **Decided**, **Assumed** (a default to confirm) or **Open**.
 
@@ -541,7 +541,8 @@ accessibility test (NFR-12).
 - Limits so a hostile message cannot exhaust the machine (DEC-51, DEC-53): 50 MB per message, 20 MB per attachment,
   25 attachments read per message, 50 pages per PDF, 2,000 MIME parts per message, an allowed list of file types and
   image formats. Attachments are never executed. Each one is read in a separate process in the macOS sandbox (no
-  network, no writes, no program but Tesseract, the other originals hidden), stopped after 10 minutes or 1.5 GB.
+  network, no writes, no program but Tesseract, the other originals hidden), stopped after 10 minutes or 1.5 GB. On
+  Linux the reader container does the same, and with no sandbox nothing is read (DEC-101, §18.2).
   Headers are parsed from their raw bytes, never by the structured parser. A malware scan is **Open** (ClamAV is what
   LegalLens used).
 - The audit trail covers every change (NFR-03).
@@ -673,7 +674,8 @@ or sits beside them is decided then. The gate, sessions, roles, CSRF checks and 
 
 ## 11. Running locally after go-live
 
-The full runbook is [OPERATIONS.md](OPERATIONS.md). The design points that make it possible:
+The full runbook is [OPERATIONS.md](OPERATIONS.md). The design points that make it possible are below; for the pilot and
+production, §18 replaces the service, network and backup points (DEC-97):
 
 - **Service.** A launchd user agent starts the app at login and restarts it if it stops (DEC-12). It runs under the office
   Mac's account, because the Keychain needs that login. After a restart nothing runs until someone logs in there, and
@@ -1253,3 +1255,214 @@ question that changes what happens next; each change is marked ✎.
 | Over 1,000 characters | Keep the question to 1,000 characters. (as now) |
 | Anything the catalog does not hold | The rules, then the model if they cannot decide, as now: an answer, a question back, or what it cannot do |
 | A service error, the model stopped or busy | As now: the real error, never a made-up answer (DEF-031) |
+
+## 18. Go-live: the pilot and production (DEC-97 to DEC-101; GL-1, approved by the owner 2026-12-02)
+
+Sections 1 to 17 describe the app as built on the owner's Mac. This section is what changes so that it runs on the
+client's Windows PC (the pilot) and later on a Linux server in the client's cloud account (production). The pipeline,
+the review queue, the status rules and the screens do not change. Phase 10's own design (DEC-102 (1), (2), (4) to (6)
+and DEC-92's sender rule) is PD-10.0's work, before GL-6: the pilot does not need it, because a person still accepts
+every document.
+
+### 18.1 The shape
+
+```
+Client's Windows 11 PC (on all the time)
+└─ WSL2: a small Linux machine (Ubuntu), systemd on, the C: drive not mounted
+   ├─ Tailscale: https://<pc>.<tailnet>.ts.net → 127.0.0.1:8000   (the client's tailnet only; never Funnel)
+   ├─ Docker Engine
+   │   ├─ app     host network, listens on 127.0.0.1:8000, the /data volume, secrets read-only
+   │   └─ reader  no network, read-only, no data; a fresh process per document (§18.2)
+   └─ /mnt/backup: the one OneDrive folder for backups, mounted on purpose (§18.7)
+Outbound only: graph.microsoft.com, login.microsoftonline.com, api.anthropic.com, Tailscale's coordination server
+```
+
+Production is the same two containers on a Linux server in the client's account, with Caddy in front instead of
+Tailscale and Microsoft Entra sign-in (GL-7).
+
+- **One image, two commands.** The same container image runs `po-dashboard serve` (the app) and `po-dashboard reader`.
+  The app is **exactly one process** (one uvicorn worker): the scanner, extractor, rules and backup loops live in it,
+  as §11 already requires. The reader is not a second app process: it holds no database and runs no loop.
+- **Docker Engine inside WSL**, not Docker Desktop: no licence question and one layer less.
+- **Data on Linux's own disk.** `/data` is a Docker volume on WSL's disk, never on `/mnt/c`: SQLite's locking is not
+  reliable on the Windows file share, and the C: drive stays out of reach.
+- **WSL settings** (`/etc/wsl.conf`): `automount` off, so Linux cannot see C: and QuickBooks; `mountFsTab` on, with one
+  line for the backup folder; `interop` off, so Linux cannot start Windows programs; `systemd` on.
+- Logs go to Docker's log with a size limit and hold ids and counts, never document text (as now). The container's
+  time zone is the client's.
+
+### 18.2 Reading documents: the reader container (DEC-101 (1))
+
+The macOS sandbox has no Linux twin that works inside a normal container: bubblewrap and nsjail need user namespaces,
+which Docker's default seccomp profile blocks, and opening them up would loosen the app's own container. So the reader
+gets a container of its own.
+
+- **The container:** no network (`network_mode: none`), read-only root, no shared memory (`ipc: none`), no volume but a
+  socket folder shared with the app, every capability dropped except the two that let it start a process as another
+  user, `no-new-privileges`, 2 GB of memory, 64 processes.
+- **Inside:** a small supervisor listens on the socket. For each document it starts today's
+  `po_dashboard.intake.worker` as a fresh process under a second user, with the document on standard input and the
+  kernel's own limits: 1.5 GiB of memory (Linux enforces it; macOS needed a watchdog), CPU time, open files, no file
+  writes. It keeps the 10-minute limit and kills the whole process group afterwards. The worker and what it returns do
+  not change.
+- **What a hostile file can reach:** nothing. No network; no data volume, so no other originals, database or secrets;
+  no writes; no shared memory with the next document; it cannot signal or trace the supervisor (another user). At worst
+  it returns wrong text for its own document, which a hostile document can always do.
+- **Fail closed, everywhere.** `read_isolated()` picks the reader: `sandbox-exec` on a Mac, the reader socket in a
+  container profile. If neither is there, or the reader fails its self-check, it raises `ReaderUnavailable`: the
+  document stays `stored` (read later, not lost) and the health banner says documents are waiting for the reader. The
+  branch that warns and reads anyway goes.
+- **Self-check.** When the app starts and at every health check, the reader proves its fence: a socket cannot be
+  opened, `/data` does not exist, the root is read-only, and it runs as the second user. Anything else counts as no
+  reader.
+- **Tested on Linux.** CI builds the image and runs the hostile-file tests (DEC-53's bombs) against the reader
+  container, plus tests of the self-check and of the fail-closed path. The macOS tests stay on a macOS job.
+
+### 18.3 Deployment profiles (DEC-101 (2))
+
+`PO_DASHBOARD_PROFILE` is `local` (the default, today's rules), `pilot` or `production`. `Settings` checks the
+profile's rules when it is built, and the app refuses to start on any mismatch, naming the setting.
+
+| Rule | local (the owner's Mac) | pilot (the client's PC) | production (the client's server) |
+|---|---|---|---|
+| Listens on | 127.0.0.1 | 127.0.0.1, behind Tailscale on the same machine | 127.0.0.1, behind Caddy on the same machine |
+| HTTPS and Secure cookie | off (loopback only) | required (Tailscale's certificate) | required (Caddy) |
+| Host names it answers to | loopback | plus the PC's tailnet name | plus the public name |
+| Sign-in | the app's | the app's, behind Tailscale's sign-in with the client's Microsoft accounts and their MFA | Entra with MFA checked in the token; one local break-glass admin with a second factor (GL-7) |
+| Reader | the macOS sandbox | the reader container | the reader container |
+| Secrets | Keychain | read-only files (§18.4) | read-only files |
+| Mail | Gmail (test) or a folder | Graph, one mailbox (§18.5) | Graph, one mailbox |
+| AI | Ollama on 127.0.0.1 | the approved provider (§18.6) | the approved provider |
+| Backups | the manual command | nightly, encrypted, required (§18.7) | nightly, to a separate account, required |
+
+The app never listens on a network address in any profile; whatever is in front of it on the same machine does the TLS
+and the access control. That keeps `config.py`'s loopback rule true everywhere, and DEC-34's "no network without a
+second factor" too: in the pilot the second factor is Microsoft's, at the tailnet. Forwarded headers are trusted from
+127.0.0.1 only.
+
+### 18.4 Secrets, off the Keychain
+
+The `Secrets` protocol (`get`, `put`, `forget`, today in `mail/gmail_auth.py`) already keeps the store apart from its
+users. It moves to its own module and gains `FileSecrets`: one file per secret in a read-only folder (`/run/secrets`),
+owned by the app's user, mode 0400, on the PC's encrypted disk. `put` and `forget` refuse: in the pilot every secret is
+fixed, set by the install script, which asks for it without echoing it (the owner or the client types it). No secret is
+ever in an environment variable (they show in `docker inspect` and crash reports), the repo, the image, a log or the
+database.
+
+The pilot's secrets: the Graph app's certificate key, the Anthropic API key and the backup password. The tenant id, the
+app id and the mailbox address are plain settings. Graph access tokens are held in memory and fetched again each hour.
+
+### 18.5 Mail: the Microsoft Graph connector (DEC-101 (4); was PD-6.1, 6.2, 6.8)
+
+`GraphSource` implements `MailSource` beside `GmailSource`; nothing after it changes.
+
+- **App-only access** (client credentials with a certificate, through Microsoft's MSAL library): no person's sign-in,
+  so nothing lapses after 90 days. The Mailboxes screen shows the connection and its health instead of a Connect button.
+- **Permission:** `Mail.Read` through Exchange Online RBAC for Applications, scoped to the purchasing mailbox only, and
+  no tenant-wide `Mail.Read` grant in Entra (it would override the scope). The app holds no send, write or settings
+  permission at all.
+- **Calls:** the folder delta query on Inbox and Sent Items, ids only; each new message fetched whole as MIME
+  (`/messages/{id}/$value`), so intake, storage and dedupe stay as they are. The delta link is the position in
+  `scan_state`; if Graph refuses it, the scanner re-reads the last 14 days and relies on dedupe (§7). 429 and 503 wait
+  for `Retry-After`. Every call is a GET to a constant address, with the mailbox address from settings, never from a
+  message; the read-only test (DEC-07) is extended to check it. Every 5 minutes, as now; no change notifications (they
+  need a public address).
+- **The refusal test:** `po-dashboard mailbox check --other <address>` asks for a second mailbox's message list and must
+  be refused. It is on the pre-deployment checklist, and is run again after any change to the client's Microsoft 365
+  admin settings.
+
+### 18.6 The AI provider (DEC-98)
+
+`models/llm.py` stays the only door. It gains a provider seam with two implementations: Ollama (today's code) and
+Anthropic.
+
+- **The approved list.** `PO_DASHBOARD_PROVIDER` names the provider in use and `PO_DASHBOARD_APPROVED_PROVIDERS` lists
+  what the client approved in writing, both set in the private deploy repository. The app refuses to start if the
+  provider is not on the list; pilot and production have no default. In the `local` profile the app uses Ollama only;
+  the bake-off script may call Anthropic, and only with the golden set.
+- **One model, no silent fallback.** If the provider is down, or still busy after the retries, documents wait
+  (`ModelUnavailable`, as now) and the banner says so. Anthropic can retry a refused request on another Claude model; it
+  stays off, because DEC-98 (3) wants no silent change of model. A refusal sends the document to a person. The owner,
+  2026-12-02: off for now; it is turned on later only if performance calls for it.
+- **The call:** the official `anthropic` Python SDK, pinned, with the model the bake-off picked. The reply is held to
+  the existing extraction JSON schema by the API's structured output, so a reply outside the schema becomes rare.
+  Current Claude models take no temperature setting and always think a little, so the knob is the effort level,
+  measured in the bake-off; the reply limit leaves room for thinking and answer. The fixed instructions and the schema
+  come first and are cached, so each document pays mostly for its own text. Document text stays fenced, as now (DEC-09).
+- **DEC-54's assumption changes.** "Same text, same reply" held for the 14b at temperature 0, but not for a hosted
+  model. A reply that is cut off or outside the schema is still not retried in a loop: the document goes to a person
+  with the reason.
+- **Retries:** the SDK's own retries are off; the gateway retries 429, 529 (overloaded) and 5xx itself, at most three
+  times, honouring `retry-after`, so the count is recorded. Other 4xx errors are not retried.
+- **Recorded for each call** (the extraction row and the assistant's log; one migration): provider, model id, prompt
+  version, input, output, cache-read and cache-write tokens, retries, seconds, the provider's request id and why the
+  reply stopped. Never prompt or reply text.
+- **Spending:** a daily token ceiling in settings; past it, documents wait for the next day and the banner says so (a
+  guard against a bug that re-reads in a loop). The client also sets a monthly limit in their own Anthropic account.
+- **The assistant** (§17) uses the same door and provider. Its questions carry record data, so the client's approval
+  covers them too.
+- **What the client approves (OPEN-47 (a)).** What leaves the PC: each document's text (or the PDF itself, if the
+  bake-off picks that) and the assistant's questions with the records they need. Anthropic keeps API data for a limited
+  period under its standard terms; zero retention is a separate arrangement, not offered for every model; processing in
+  the US only is a request option whose price is to be confirmed. The client reads Anthropic's current terms and data
+  pages before signing; the approval does not paraphrase them.
+- **The bake-off (GL-2)** compares the text as today against the PDF page itself (Claude reads PDFs and images
+  directly, and seeing the table may avoid the demo's column misreads, DEF-039 to DEF-042), and the Haiku, Sonnet and
+  Opus tiers at two effort levels. It scores T-1 to T-5, wrong line pairings, invented values, seconds and cost per
+  document. The API's own citations cannot be combined with structured output, so DEC-102 (1)'s evidence (page, table,
+  row, column) becomes fields in our schema, designed at PD-10.0.
+
+### 18.7 Backups (PD-6.5)
+
+- **What they protect.** Mail can be read again; the work people did on it cannot. The database holds every accept,
+  edit and reject, every line closed by hand with its reason, the follow-up history, the people and their sign-ins, the
+  audit trail (NFR-03) and, from Phase 10, the learned rules and confirmed vendors and customers. The originals are the
+  evidence behind each fact, and the mailbox may not keep them. Without a backup, a dead disk or a bad update means
+  reading all the mail again (hours, and the AI provider's cost) and reviewing every document again. Backups do not make
+  the app faster; they make it safe to rely on.
+- **Size.** In the demo, an email with its attachments and their text took about 250 KB, and the database stays small.
+  At 20 to 50 emails a working day that is roughly 1.5 to 3 GB a year. restic stores each file once and only the night's
+  changes after that, so 35 nightly copies take little more than the data itself, a small part of a Microsoft 365
+  OneDrive.
+- **Nightly, inside the app.** At 02:30 client time a loop runs the existing backup (SQLite's online copy, originals
+  checked against their hashes, a manifest) into a staging folder on `/data`. Then `restic` copies it to the OneDrive
+  folder at `/mnt/backup`, and to an external drive too if the client wants a second copy. restic encrypts, compresses,
+  keeps 35 daily copies and checks itself. That OneDrive folder is set to stay on the device, so OneDrive syncs it
+  instead of swapping files out.
+- **The password** is a secret (§18.4), and a printed copy stays with the client: without it no backup can be read.
+- **Visible:** each run is recorded; no successful backup for 36 hours raises a `backup_stale` alert and the banner.
+- **Restore:** `po-dashboard restore` from a restic copy into an empty data folder (the existing rule). One restore
+  drill on the PC before go-live (the checklist), then monthly (OPERATIONS).
+- From Linux only the backup folder is visible, never the rest of OneDrive or C:.
+
+### 18.8 Starting after a restart
+
+- Both containers have `restart: unless-stopped`; Docker and Tailscale are systemd services inside WSL.
+- WSL starts only when something asks for it, and may stop when nothing keeps it open. A Windows scheduled task, at
+  start-up and whether anyone is signed in or not, starts the WSL machine and keeps it running.
+- **To check on the client's PC first** (about an hour, before GL-4's build): the WSL version, Tailscale inside WSL,
+  and that the scheduled task brings everything up after a restart with nobody signed in, including a Windows Update
+  restart. This is the pilot's biggest unknown. If that PC cannot do it, the pilot needs someone to sign in after each
+  restart (the client is told), or the cloud server comes sooner.
+
+### 18.9 Release and update
+
+- **CI on Linux:** ruff, mypy and pytest on an Ubuntu runner; the image is built and the reader's hostile-file tests
+  run against it. A macOS job keeps the Keychain and `sandbox-exec` tests. Actions are pinned by commit.
+- **The image:** each tagged commit's image goes to GitHub's container registry. The code is public anyway, and the
+  image holds no secret and no data. The private deploy repository pins the image by digest and holds the compose file,
+  the WSL settings and the install and backup scripts, with no secrets.
+- **Update:** back up, pull the new digest, restart; the app migrates at start after its own safety copy (§11).
+  **Roll back:** the previous digest, plus the safety copy if a migration ran.
+
+### 18.10 The closure gap (DEC-99)
+
+The status rule does not change (`status.py`). On the PO page, a closed line whose shipped quantity is below its
+invoiced quantity shows "Billed 250, shipments seen 144: billed, not all shipments seen". It never reopens the line
+and raises no alert.
+
+### 18.11 Left for production or later
+
+Entra sign-in, Caddy, rate limits at the proxy, monitoring and separate-account backups (GL-7); Phase 10's designs
+(PD-10.0); the malware scan (still Open, §10); Litestream, only if the client wants a smaller recovery window than a
+night.
