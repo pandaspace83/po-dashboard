@@ -39,23 +39,27 @@ def answers() -> list[dict[str, Any]]:
     return [json.loads(p.read_text(encoding="utf-8"), parse_float=Decimal) for p in paths]
 
 
-def same_tree(a: Path, b: Path) -> list[str]:
+def same_tree(a: Path, b: Path, *, skip_bytes: tuple[str, ...] = ()) -> list[str]:
     differences: list[str] = []
     compared = filecmp.dircmp(a, b)
     differences += [f"only in one: {name}" for name in compared.left_only + compared.right_only]
-    differences += [f"{a.name}/{name}" for name in compared.diff_files + compared.funny_files]
+    differences += [
+        f"{a.name}/{name}" for name in compared.diff_files + compared.funny_files if not name.endswith(skip_bytes)
+    ]
     # dircmp's file check is shallow (size and time); compare the bytes too
     for name in compared.common_files:
-        if (a / name).read_bytes() != (b / name).read_bytes():
+        if not name.endswith(skip_bytes) and (a / name).read_bytes() != (b / name).read_bytes():
             differences.append(f"{a.name}/{name}")
     for sub in compared.common_dirs:
-        differences += same_tree(a / sub, b / sub)
+        differences += same_tree(a / sub, b / sub, skip_bytes=skip_bytes)
     return sorted(set(differences))
 
 
 def test_the_generator_rebuilds_the_committed_set_exactly(tmp_path: Path) -> None:
     generator().generate(tmp_path / "golden")
-    assert same_tree(tmp_path / "golden", GOLDEN) == []
+    # The pictures are drawn by FreeType, whose build differs between macOS and Linux wheels: off the Mac every file
+    # must match in name and every other file in its bytes, and the pictures only in name.
+    assert same_tree(tmp_path / "golden", GOLDEN, skip_bytes=() if sys.platform == "darwin" else (".png",)) == []
 
 
 def test_the_set_has_the_mix_the_decision_asks_for() -> None:

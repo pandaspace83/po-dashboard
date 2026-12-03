@@ -49,8 +49,11 @@ def ask(raw: bytes, runs: Runs, callers: Any = None) -> bytes:
         reader_service.handle(supervisor, user=10003, run=runs, callers=callers)
         supervisor.close()
         got = b""
-        while piece := app.recv(65536):
-            got += piece
+        try:
+            while piece := app.recv(65536):
+                got += piece
+        except ConnectionResetError:  # Linux resets a socket closed with unread data; macOS just says it is closed
+            pass
     return got
 
 
@@ -147,7 +150,7 @@ def test_as_process_one_or_without_a_passing_self_check_it_serves_nothing(
     """DEF-052: as process 1 nothing reaps a stopped reader's children, so it refuses to start."""
     monkeypatch.setattr(reader_service.os, "getpid", lambda: 1)
     assert reader_service.serve(short_dir, run=Runs(), callers=None) == 1
-    monkeypatch.undo()
+    monkeypatch.setattr(reader_service.os, "getpid", lambda: 2)
     assert reader_service.serve(short_dir, run=lambda *a, **k: (0, b"{}", None), callers=None) == 1
     assert not (short_dir / reader_service.SOCKET_NAME).exists()
 
@@ -166,6 +169,7 @@ def short_dir() -> Iterator[Path]:
 def reader(short_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Runs]:
     """A supervisor serving on a socket in a thread, with the app pointed at it."""
     runs = Runs()
+    monkeypatch.setattr(reader_service.os, "getpid", lambda: 2)  # not process 1, whatever runs the tests
     stopping = threading.Event()
     thread = threading.Thread(
         target=reader_service.serve, args=(short_dir,),

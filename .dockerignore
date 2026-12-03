@@ -1,11 +1,8 @@
-# DEC-13: real documents, data, secrets and test evidence never go into an image
+# DEC-13: real documents, data and secrets never go into an image. tests, evals, scripts, docs and test-evidence are
+# in the build context for the CI-only `test` stage (made-up data only); the runtime image copies none of them.
 real-docs/
 data/
 backups/
-test-evidence/
-evals/
-tests/
-docs/
 .git/
 .venv/
 .venv.nosync/

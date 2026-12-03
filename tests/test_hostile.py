@@ -37,6 +37,13 @@ from test_text import picture_of
 needs_tesseract = pytest.mark.skipif(shutil.which("tesseract") is None, reason="Tesseract is not installed")
 # On a Mac the sandbox must be there: if Apple ever removes sandbox-exec these fail rather than quietly skip (RISK-14).
 needs_sandbox = pytest.mark.skipif(sys.platform != "darwin", reason="the macOS sandbox exists only on macOS")
+# On Linux the app reads through the reader container (TC-OPS-14) when PO_DASHBOARD_READER_SOCKET is set, as in
+# scripts/linux_tests.sh. The tests that stand in for the macOS reading path (they replace `worker.command`) cannot
+# apply there; the Linux counterparts below do the same jobs against the real reader, and the protocol's own cases are
+# in test_reader_service.py.
+through_reader = bool(os.environ.get(worker.READER_SOCKET_ENV))
+mac_reading_path = pytest.mark.skipif(through_reader, reason="simulates the macOS reading path; see the Linux twin")
+linux_reader = pytest.mark.skipif(not through_reader, reason="needs the reader container (scripts/linux_tests.sh)")
 
 
 # ---------------------------------------------------------------- builders (all synthetic)
@@ -317,6 +324,7 @@ def test_a_word_file_with_nested_entities_is_refused_at_once() -> None:
 # ---------------------------------------------------------------- the reading process
 
 
+@mac_reading_path
 def test_a_reader_that_hangs_is_stopped_with_everything_it_started(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -340,10 +348,13 @@ def test_a_reader_that_hangs_is_stopped_with_everything_it_started(
 
 
 def test_a_reader_that_uses_too_much_memory_stops_and_the_file_is_not_read() -> None:
+    # a Mac watchdog stops a reader past 1 byte at once; the Linux kernel refuses memory past 64 MB (the supervisor's
+    # smallest limit), which a Python reading even a plain text cannot live in
     with pytest.raises(NotReadable, match="too much memory"):
-        read_isolated("text", "a.txt", b"PO 4521", memory=1)
+        read_isolated("text", "a.txt", b"PO 4521", memory=64 * 1024 * 1024 if through_reader else 1)
 
 
+@mac_reading_path
 @pytest.mark.parametrize(
     ("script", "reason"),
     [
@@ -486,6 +497,7 @@ def test_the_sandbox_proves_itself_before_any_document_is_read() -> None:
     assert worker._probe() is True
 
 
+@mac_reading_path
 def test_a_sandbox_that_is_there_but_does_not_hold_leaves_documents_waiting(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -506,6 +518,7 @@ def test_a_sandbox_that_is_there_but_does_not_hold_leaves_documents_waiting(
     assert worker.sandbox_present() is True and tries == [1]
 
 
+@mac_reading_path
 def test_a_reader_that_floods_its_answer_is_stopped_at_the_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     """DEF-047: the app read the whole answer into memory before checking its size; an endless one is now cut off."""
     script = "import sys\nwhile True: sys.stdout.buffer.write(b'x' * 65536)"
@@ -516,6 +529,7 @@ def test_a_reader_that_floods_its_answer_is_stopped_at_the_limit(monkeypatch: py
     assert time.monotonic() - started < 15
 
 
+@mac_reading_path
 def test_what_a_reader_started_is_stopped_even_when_it_ends_normally(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -538,6 +552,7 @@ def test_what_a_reader_started_is_stopped_even_when_it_ends_normally(
         pytest.fail("the program the reader started was left running")
 
 
+@mac_reading_path
 def test_without_the_sandbox_nothing_is_read_and_the_document_waits(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -557,6 +572,7 @@ def test_without_the_sandbox_nothing_is_read_and_the_document_waits(
     assert result.state == "stored" and result.text_path is None  # kept, read later, not failed
 
 
+@mac_reading_path
 def test_a_hostile_file_name_or_kind_never_reaches_the_reading_process_command(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[tuple[str, ...]] = []
     real = worker.command
@@ -573,14 +589,22 @@ def test_a_hostile_file_name_or_kind_never_reaches_the_reading_process_command(m
 def test_a_header_with_thousands_of_encoded_words_cannot_exhaust_memory(db: Session, store: FileStore) -> None:
     """The structured email parser took over 2 GB for this 0.3 MB Subject. Checked in a separate process with a
     500 MB cap, so a regression fails the test instead of the Mac."""
+    # macOS: the reader's own watchdog. Linux keeps a process's peak size across exec, so a child would inherit this
+    # test run's peak; there the kernel's address-space limit does the capping, as it does in the reader container.
+    cap = (
+        "import resource; resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))\n"
+        if sys.platform != "darwin"
+        else ""
+    )
     script = (
-        "from po_dashboard.intake import messages, worker; worker._watch_memory(500 * 1024 * 1024)\n"
-        "words = b' '.join(b'=?utf-8?q?a=%02X?=' % (n % 128) for n in range(20_000))\n"
+        "from po_dashboard.intake import messages, worker\n"
+        + (cap or "worker._watch_memory(500 * 1024 * 1024)\n")
+        + "words = b' '.join(b'=?utf-8?q?a=%02X?=' % (n % 128) for n in range(20_000))\n"
         "raw = b'From: a@vendor.test\\r\\nSubject: ' + words + b'\\r\\n\\r\\nx\\r\\n'\n"
         "print(len(messages.header(messages.parse(raw), 'Subject') or ''))\n"
     )
     done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=120)  # noqa: S603
-    assert done.returncode == 0, "the header used more than 500 MB" if done.returncode == worker.MEMORY_EXIT else ""
+    assert done.returncode == 0, "the header used more than the memory cap" if done.returncode != 0 else ""
     assert 0 < int(done.stdout) <= 1000
     put(db, store, message(b"Subject: " + encoded_words(20_000) + b"\r\n", b"x\r\n"))  # and the whole intake path
     assert 0 < len(db.scalars(select(SourceMessage)).one().subject or "") <= 1000
@@ -633,3 +657,42 @@ def test_a_silent_connection_cannot_hold_up_the_sign_in(monkeypatch: pytest.Monk
     (tokens, _), _, _ = run_sign_in(callback, wait=8)
     assert tokens["access_token"]
     silent[0].close()
+
+
+# ---------------------------------------------------------------- the Linux twins (against the reader container)
+
+
+@linux_reader
+def test_a_reading_past_its_time_limit_is_stopped_in_the_reader_container_and_the_next_one_works() -> None:
+    """The twin of the hang test: a large noisy scan takes Tesseract longer than 2 seconds."""
+    import io as _io
+    import random
+
+    from PIL import Image
+
+    rng = random.Random(1)  # noqa: S311 - noise for a slow scan, not a secret
+    image = Image.frombytes("L", (3000, 3000), bytes(rng.getrandbits(8) for _ in range(3000 * 3000)))
+    out = _io.BytesIO()
+    image.save(out, format="PNG")
+    started = time.monotonic()
+    with pytest.raises(NotReadable, match="took too long"):
+        read_isolated("image", "scan.png", out.getvalue(), seconds=2)
+    assert time.monotonic() - started < 15
+    assert read_isolated("text", "a.txt", b"PO 4521").text.strip() == "PO 4521"
+
+
+@linux_reader
+def test_a_hostile_file_name_or_kind_is_cleaned_before_it_is_sent_to_the_reader(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The twin of the command test: what goes to the reader is a known kind and a plain extension, never a name."""
+    sent: list[dict[str, object]] = []
+    real = worker._exchange
+    monkeypatch.setattr(
+        worker, "_exchange", lambda path, request, *a, **k: sent.append(request) or real(path, request, *a, **k)
+    )
+    read_isolated("text", "a.txt; rm -rf ~ .$(reboot)", b"x")
+    assert [(r["kind"], r["extension"]) for r in sent if r["op"] == "read"] == [("text", "-")]
+    with pytest.raises(NotReadable):
+        read_isolated("--help", "a.txt", b"x")
+    assert len([r for r in sent if r["op"] == "read"]) == 1  # a bad kind never left the app

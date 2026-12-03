@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import logging
+import shutil
 from pathlib import Path
 
 import pytest
@@ -92,6 +93,10 @@ def png() -> bytes:
     return out.getvalue()
 
 
+@pytest.mark.skipif(
+    shutil.which("tesseract", path="/usr/bin:/bin") is not None,
+    reason="Tesseract is in a system folder here (Linux), so narrowing the path cannot make it missing",
+)
 def test_a_missing_program_leaves_the_document_waiting_and_it_is_read_later(
     db: Session, store: FileStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:

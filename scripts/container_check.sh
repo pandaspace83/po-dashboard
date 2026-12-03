@@ -20,7 +20,7 @@ docker build -q -t "$IMAGE" . >/dev/null
 echo "Image size: $(docker image ls "$IMAGE" --format '{{.Size}}')"
 
 # the reader container, as deploy/compose.yaml runs it
-READER_FLAGS=(--init --user 0:10001 --network none --ipc none --read-only --cap-drop ALL --cap-add SETUID
+READER_FLAGS=(--no-healthcheck --init --user 0:10001 --network none --ipc none --read-only --cap-drop ALL --cap-add SETUID
   --cap-add SETGID --security-opt no-new-privileges:true --memory 2g --pids-limit 64)
 docker run -d --name "$READER" "${READER_FLAGS[@]}" -v "$NAME-socket:/run/reader" "$IMAGE" reader >/dev/null
 for _ in $(seq 20); do docker logs "$READER" 2>&1 | grep -q "reader: ready" && break; sleep 1; done

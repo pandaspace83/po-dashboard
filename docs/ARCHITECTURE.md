@@ -1505,6 +1505,17 @@ Anthropic.
 
 - **CI on Linux:** ruff, mypy and pytest on an Ubuntu runner; the image is built and the reader's hostile-file tests
   run against it. A macOS job keeps the Keychain and `sandbox-exec` tests. Actions are pinned by commit.
+  **Built (GL-4, 2026-12-03; TC-OPS-16):** `.github/workflows/ci.yml` has two jobs, `macos` (as before) and `linux`
+  (Ubuntu 24.04: lock check, ruff, mypy, the real-documents guard, the test record, `scripts/container_check.sh`, then
+  `scripts/linux_tests.sh`). The Dockerfile's `test` stage (CI only, never shipped) is the runtime image plus the dev
+  packages, the tests, the evals, the scripts, the docs and git; the whole suite runs in it as the app user with the app
+  pointed at the reader container, so every document read, hostile ones included, goes through the container's fence.
+  What running it on Linux showed: the tests that replace the macOS reading path skip themselves there and have Linux
+  twins; Linux keeps a process's peak memory across `exec`, so the memory test caps address space instead; the golden
+  set's pictures differ byte for byte between FreeType builds, so off the Mac only their names are compared; a tmpfs
+  `/tmp` is `noexec` unless asked, which the tests need and the app does not. Actions are pinned by commit
+  (`actions/checkout` v4.4.0, `astral-sh/setup-uv` v6.8.0); to update one, look up the new tag's commit and change both
+  jobs. The tagged-image push to the registry is not built yet.
 - **The image:** each tagged commit's image goes to GitHub's container registry. The code is public anyway, and the
   image holds no secret and no data. The private deploy repository pins the image by digest and holds the compose file,
   the WSL settings and the install and backup scripts, with no secrets.
