@@ -99,3 +99,28 @@ def test_home_shows_the_alert_count_and_a_strip_by_rule(client: TestClient, po) 
 
 def test_the_health_page_needs_a_sign_in(env) -> None:  # noqa: ANN001
     assert new_client(env[0]).get("/system").status_code in (303, 401, 403)
+
+
+def test_documents_waiting_for_a_missing_sandbox_show_in_the_banner(env, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ANN001
+    """DEC-101 (1): with no sandbox nothing is read, and the banner says so instead of staying quiet."""
+    from po_dashboard.db.mail import SourceDocument, SourceMessage
+    from po_dashboard.intake import worker
+
+    with Session(env[1]) as db:
+        box = Mailbox(address="orders@example.com", provider="folder", state="connected")
+        db.add(box)
+        db.flush()
+        message = SourceMessage(
+            mailbox_id=box.id, folder="Inbox", content_hash="h", provider_id="m", subject="s", sender="a@b.test",
+            raw_path="x", size=1, received_at=utcnow(),
+        )  # fmt: skip
+        db.add(message)
+        db.flush()
+        db.add(SourceDocument(
+            message_id=message.id, kind="body", filename="b", stored_path="x", content_hash="d", size=1, state="stored",
+        ))  # fmt: skip
+        db.commit()
+        monkeypatch.setattr(worker, "sandbox_present", lambda: False)
+        assert any("1 document waiting" in line for line in health.problems(db))
+        monkeypatch.setattr(worker, "sandbox_present", lambda: True)
+        assert not any("waiting" in line for line in health.problems(db))

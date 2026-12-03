@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**238 cases:** 59 Critical, 156 High, 23 Medium; 4 terminal, 152 automated, 78 browser, 4 owner only.
+**240 cases:** 59 Critical, 158 High, 23 Medium; 4 terminal, 154 automated, 78 browser, 4 owner only.
 
 Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit e84cbf0 with uncommitted changes: **78 of 78** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -216,6 +216,8 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-OPS-04](#tc-ops-04) | The log is useful and holds no secret, no message text, no query and no id; its files are private | Critical | Automated | Automated tests | — |
 | [TC-OPS-05](#tc-ops-05) | Extra security headers are sent, and HSTS only when HTTPS is really on | Medium | Automated | Automated tests | — |
 | [TC-OPS-06](#tc-ops-06) | A save from a page that is out of date is refused | High | Automated | Automated tests | — |
+| [TC-OPS-07](#tc-ops-07) | A deployment profile is chosen explicitly, and the app refuses to start when its settings do not match it | High | Automated | Automated tests | — |
+| [TC-OPS-08](#tc-ops-08) | With no sandbox for the reader, documents wait and the banner says so | High | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
 | [TC-DRAFT-01](#tc-draft-01) | A flagged line gets a fixed-template draft for each reason, filled from the records | High | Automated | Automated tests | — |
@@ -2754,15 +2756,15 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 
 ### TC-MAIL-23: Each document is read in its own sandboxed process, and a hang, blow-up or crash costs that document only
 
-**Priority:** High · **How:** Automated · **Refs:** PD-3.6, DEC-53, DEC-13
+**Priority:** High · **How:** Automated · **Refs:** PD-3.6, DEC-53, DEC-13, DEC-101
 
 **Steps**
 
 1. Covered by the tests named.
 
-**Expected:** A reader that hangs is stopped at the time limit together with the program it started. One past the memory limit stops and the file is not read. One that crashes, prints nonsense, floods its output or answers in the wrong shape marks the file failed with fixed words. Inside the sandbox the reader cannot reach the network, write a file, start a program or read the stored originals, but can read other files, and Tesseract still works. The app always reads through the sandbox with the originals and the Keychain files hidden; without sandbox-exec it still reads in a separate process and logs that once. A hostile file name never reaches the command.
+**Expected:** A reader that hangs is stopped at the time limit together with the program it started. One past the memory limit stops and the file is not read. One that crashes, prints nonsense, floods its output or answers in the wrong shape marks the file failed with fixed words. Inside the sandbox the reader cannot reach the network, write a file, start a program or read the stored originals, but can read other files, and Tesseract still works. The app always reads through the sandbox with the originals and the Keychain files hidden; without sandbox-exec nothing is read: the document stays stored, waiting, and the log says so once (DEC-101 (1)). A hostile file name never reaches the command.
 
-**Automated tests:** `test_hostile.py::test_a_reader_that_hangs_is_stopped_with_everything_it_started`, `test_hostile.py::test_a_reader_that_uses_too_much_memory_stops_and_the_file_is_not_read`, `test_hostile.py::test_a_reader_that_crashes_or_answers_wrongly_marks_the_file_failed`, `test_hostile.py::test_the_reader_cannot_use_the_network_write_files_start_programs_or_read_the_originals`, `test_hostile.py::test_the_app_reads_every_document_inside_the_sandbox_with_the_originals_hidden`, `test_hostile.py::test_tesseract_still_works_inside_the_sandbox`, `test_hostile.py::test_without_the_sandbox_the_reader_still_runs_apart_and_says_so_once`, `test_hostile.py::test_a_hostile_file_name_or_kind_never_reaches_the_reading_process_command`, `test_hostile.py::test_a_python_that_restarts_itself_still_runs_in_the_sandbox`
+**Automated tests:** `test_hostile.py::test_a_reader_that_hangs_is_stopped_with_everything_it_started`, `test_hostile.py::test_a_reader_that_uses_too_much_memory_stops_and_the_file_is_not_read`, `test_hostile.py::test_a_reader_that_crashes_or_answers_wrongly_marks_the_file_failed`, `test_hostile.py::test_the_reader_cannot_use_the_network_write_files_start_programs_or_read_the_originals`, `test_hostile.py::test_the_app_reads_every_document_inside_the_sandbox_with_the_originals_hidden`, `test_hostile.py::test_tesseract_still_works_inside_the_sandbox`, `test_hostile.py::test_without_the_sandbox_nothing_is_read_and_the_document_waits`, `test_hostile.py::test_a_hostile_file_name_or_kind_never_reaches_the_reading_process_command`, `test_hostile.py::test_a_python_that_restarts_itself_still_runs_in_the_sandbox`
 
 **Latest:** Owner: not recorded.
 
@@ -4285,6 +4287,40 @@ Latest Chrome run: 12/01/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** A vendor save, a settle and a reopen made from a page drawn before someone else changed the record are refused with 'changed by someone else', change nothing, and the pages carry the version they were drawn from.
 
 **Automated tests:** `test_closing.py::test_a_settle_from_a_stale_page_is_refused_and_changes_nothing`, `test_closing.py::test_a_reopen_from_a_stale_page_is_refused`, `test_closing.py::test_the_pages_carry_the_version_they_were_drawn_from`, `test_orders_web.py::test_a_vendor_save_from_a_stale_page_is_refused`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-07"></a>
+
+### TC-OPS-07: A deployment profile is chosen explicitly, and the app refuses to start when its settings do not match it
+
+**Priority:** High · **How:** Automated · **Refs:** GL-3, DEC-101, DEC-98, ARCHITECTURE 18.3
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** The default profile is local and keeps today's rules. An unknown profile is refused. Pilot and production need HTTPS on and a public name (not a loopback name). No profile lets the app listen on a network address. A provider that is not on the approved list, or not built yet, is refused. Outside local, the provider and its approved list must be set explicitly, with no default.
+
+**Automated tests:** `test_profiles.py::test_the_default_profile_is_local_and_keeps_today_rules`, `test_profiles.py::test_an_unknown_profile_is_refused`, `test_profiles.py::test_pilot_and_production_need_https_and_a_public_name`, `test_profiles.py::test_the_app_never_listens_on_a_network_address_in_any_profile`, `test_profiles.py::test_a_provider_that_is_not_approved_or_not_built_is_refused`, `test_profiles.py::test_outside_local_provider_settings_must_be_explicit`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-08"></a>
+
+### TC-OPS-08: With no sandbox for the reader, documents wait and the banner says so
+
+**Priority:** High · **How:** Automated · **Refs:** GL-3, DEC-101, DEC-53, ARCHITECTURE 18.2
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** When the sandbox is missing, no reading process is started, the document stays stored (not failed) to be read later, the log says so once, and the health banner on every page names how many documents are waiting. When the sandbox is back the line goes.
+
+**Automated tests:** `test_hostile.py::test_without_the_sandbox_nothing_is_read_and_the_document_waits`, `test_health.py::test_documents_waiting_for_a_missing_sandbox_show_in_the_banner`
 
 **Latest:** Owner: not recorded.
 

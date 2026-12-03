@@ -10,11 +10,12 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from po_dashboard.db.base import utcnow
-from po_dashboard.db.mail import Mailbox, ScanState
+from po_dashboard.db.mail import Mailbox, ScanState, SourceDocument
+from po_dashboard.intake import worker
 
 STALE_AFTER = timedelta(minutes=30)  # NFR-05
 _CACHE_SECONDS = 20.0
@@ -57,6 +58,10 @@ def problems(db: Session, now: datetime | None = None) -> list[str]:
         elif now - box.last_success > STALE_AFTER:
             minutes = int((now - box.last_success).total_seconds() // 60)
             out.append(f"{box.address}: no successful scan for {minutes} minutes.")
+    if not worker.sandbox_present():  # DEC-101 (1): no fence, no reading
+        waiting = db.scalar(select(func.count()).select_from(SourceDocument).where(SourceDocument.state == "stored"))
+        if waiting:
+            out.append(f"{waiting} document{'s' if waiting != 1 else ''} waiting: the safe reader is not available.")
     return out
 
 

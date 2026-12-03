@@ -26,7 +26,7 @@ from po_dashboard.db.mail import SourceDocument, SourceMessage
 from po_dashboard.intake import messages, worker
 from po_dashboard.intake.reading import FAILED, NOT_READ, READ, read_pending, read_stored
 from po_dashboard.intake.store import FileStore
-from po_dashboard.intake.text import NotReadable, extract_text
+from po_dashboard.intake.text import NotReadable, ReaderUnavailable, extract_text
 from po_dashboard.intake.worker import ReaderFailed, read_isolated
 from po_dashboard.mail import gmail_auth
 from test_gate import env  # noqa: F401
@@ -447,14 +447,23 @@ def test_tesseract_still_works_inside_the_sandbox(tmp_path: Path) -> None:
     assert "4521" in read_isolated("image", "a.png", picture_of("PO 4521"), hidden=[tmp_path]).text
 
 
-def test_without_the_sandbox_the_reader_still_runs_apart_and_says_so_once(
+def test_without_the_sandbox_nothing_is_read_and_the_document_waits(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """DEC-101 (1): the reader fails closed. No fence, no reading, and no process is started."""
     monkeypatch.setattr(worker, "SANDBOX", str(tmp_path / "no-sandbox-exec"))
     monkeypatch.setattr(worker, "_warned", threading.Event())
-    assert "PO 4521" in read_isolated("text", "a.txt", b"PO 4521").text
-    assert "PO 4521" in read_isolated("text", "b.txt", b"PO 4521").text
-    assert len([r for r in caplog.records if r.name == worker.__name__]) == 1
+    started: list[object] = []
+    monkeypatch.setattr(worker.subprocess, "Popen", lambda *a, **k: started.append(a))
+    for name in ("a.txt", "b.txt"):
+        with pytest.raises(ReaderUnavailable):
+            read_isolated("text", name, b"PO 4521")
+    assert started == []
+    assert len([r for r in caplog.records if r.name == worker.__name__]) == 1  # said once
+    store = FileStore(tmp_path / "originals")
+    _, path = store.put(b"PO 4521 shipped")
+    result = read_stored(store, "text", "a.txt", path)
+    assert result.state == "stored" and result.text_path is None  # kept, read later, not failed
 
 
 def test_a_hostile_file_name_or_kind_never_reaches_the_reading_process_command(monkeypatch: pytest.MonkeyPatch) -> None:

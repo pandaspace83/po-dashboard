@@ -1,8 +1,12 @@
 """Settings read from the environment, with safe defaults.
 
-Two rules are enforced here, not left to the caller:
-- the app listens on this machine's own address unless network access is turned on later (NFR-09, DEC-28);
-- the model server must be on this machine (DEC-01).
+Rules enforced here, not left to the caller:
+- the app listens on this machine's own address, in every profile; whatever is in front of it on the same machine
+  (Tailscale, Caddy) does the TLS and the access control (NFR-09, DEC-28, DEC-101 (2));
+- a deployment profile (`local`, `pilot`, `production`) is chosen explicitly, and the app refuses to start when its
+  settings do not match it (ARCHITECTURE §18.3);
+- the AI provider in use must be on the client's approved list, and the model server of a local model must be on this
+  machine (DEC-01, DEC-98 (3)).
 """
 
 from __future__ import annotations
@@ -17,6 +21,10 @@ LOOPBACK_NAMES = {"localhost"}
 DEFAULT_MODEL = "qwen2.5:14b-instruct"  # DEC-05
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 DEFAULT_PORT = 8000
+PROFILES = ("local", "pilot", "production")
+# Providers the gateway can call today. "anthropic" joins when its adapter is built (GL-4); until then a setting that
+# names it is refused instead of quietly calling the local model.
+KNOWN_PROVIDERS = frozenset({"ollama"})
 
 
 class ConfigError(ValueError):
@@ -48,6 +56,9 @@ class Settings:
     # Extra names the app answers to (the office Mac's name, DEC-28). Loopback names are always allowed.
     allowed_hosts: tuple[str, ...] = ()
     https: bool = False  # true once HTTPS is on; makes the cookie Secure
+    profile: str = "local"  # DEC-101 (2): local (the owner's Mac), pilot (the client's PC), production (the server)
+    provider: str = "ollama"  # the AI provider in use (DEC-98)
+    approved_providers: tuple[str, ...] = ("ollama",)  # approved in writing by the client; set outside local
 
     @property
     def accepted_hosts(self) -> frozenset[str]:
@@ -66,10 +77,35 @@ class Settings:
             )
         if not 1 <= self.port <= 65535:
             raise ConfigError(f"port {self.port} is not valid")
+        self._check_profile()
+        self._check_provider()
+
+    def _check_profile(self) -> None:
+        if self.profile not in PROFILES:
+            raise ConfigError(f"profile {self.profile!r} is not one of {', '.join(PROFILES)}")
+        if self.profile == "local":
+            return
+        if not self.https:
+            raise ConfigError(f"the {self.profile} profile needs HTTPS on (PO_DASHBOARD_HTTPS=1) behind its proxy")
+        if not [h for h in self.allowed_hosts if not is_loopback_host(h)]:
+            raise ConfigError(
+                f"the {self.profile} profile needs the name people reach the app by (PO_DASHBOARD_ALLOWED_HOSTS)"
+            )
+
+    def _check_provider(self) -> None:
+        if self.provider not in KNOWN_PROVIDERS:
+            known = ", ".join(sorted(KNOWN_PROVIDERS))
+            raise ConfigError(f"AI provider {self.provider!r} is not built yet (known: {known})")
+        if self.provider not in self.approved_providers:
+            raise ConfigError(f"AI provider {self.provider!r} is not on the client's approved list (DEC-98)")
 
     @classmethod
     def from_env(cls) -> Settings:
         env = os.environ
+        if env.get("PO_DASHBOARD_PROFILE", "local") != "local":
+            for name in ("PO_DASHBOARD_PROVIDER", "PO_DASHBOARD_APPROVED_PROVIDERS"):  # no default outside local
+                if not env.get(name):
+                    raise ConfigError(f"{name} must be set explicitly in the {env['PO_DASHBOARD_PROFILE']} profile")
         return cls(
             host=env.get("PO_DASHBOARD_HOST", "127.0.0.1"),
             port=int(env.get("PO_DASHBOARD_PORT", DEFAULT_PORT)),
@@ -78,4 +114,9 @@ class Settings:
             ollama_url=env.get("PO_DASHBOARD_OLLAMA_URL", DEFAULT_OLLAMA_URL),
             allowed_hosts=tuple(h for h in env.get("PO_DASHBOARD_ALLOWED_HOSTS", "").split(",") if h.strip()),
             https=env.get("PO_DASHBOARD_HTTPS") == "1",
+            profile=env.get("PO_DASHBOARD_PROFILE", "local"),
+            provider=env.get("PO_DASHBOARD_PROVIDER", "ollama"),
+            approved_providers=tuple(
+                p.strip() for p in env.get("PO_DASHBOARD_APPROVED_PROVIDERS", "ollama").split(",") if p.strip()
+            ),
         )

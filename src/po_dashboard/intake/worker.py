@@ -9,7 +9,7 @@ every document is read by a fresh Python process that:
 - is stopped after DOCUMENT_SECONDS together with any Tesseract it started (its own process group), and stops itself
   past MEMORY_BYTES (macOS does not enforce memory limits on a process, so a watchdog thread checks);
 - runs in the macOS sandbox: no network, no file writes, no program but this Python and Tesseract, and no reading of
-  the stored originals or the Keychain files.
+  the stored originals or the Keychain files. Without the sandbox nothing is read (DEC-101 (1)): the document waits.
 
 A crash, hang or blow-up ends as `failed` or `not_read` with fixed words. The child's error output is thrown away,
 never logged: a traceback could quote the document (DEC-13).
@@ -82,13 +82,19 @@ def profile(programs: Sequence[str], hidden: Sequence[Path], python_home: str | 
     return "\n".join(rules)
 
 
+def sandbox_present() -> bool:
+    """True when the reader has its fence. Today that is the macOS sandbox; the Linux reader container (ARCHITECTURE
+    §18.2) adds its own check. With no fence nothing is read (DEC-101 (1))."""
+    return Path(SANDBOX).exists()
+
+
 def command(kind: str, extension: str, memory: int, hidden: Sequence[Path]) -> list[str]:
     inner = [sys.executable, "-I", "-B", "-m", "po_dashboard.intake.worker", kind, extension, str(memory)]
-    if not Path(SANDBOX).exists():
+    if not sandbox_present():
         if not _warned.is_set():
             _warned.set()
-            log.warning("The macOS sandbox (sandbox-exec) is missing: documents are read in a separate process only.")
-        return inner
+            log.error("No sandbox for the document reader: documents wait and are not read (DEC-101).")
+        raise ReaderUnavailable("the sandbox the reader must run in is missing")
     tesseract = shutil.which("tesseract", path=PATH)
     programs = [sys.executable, *([tesseract] if tesseract else [])]
     return [SANDBOX, "-p", profile(programs, [*hidden, KEYCHAINS], sys.base_prefix), *inner]
