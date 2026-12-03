@@ -6,7 +6,7 @@ be read (password, too many pages, too large) becomes `not_read` with a fixed re
 document stays `stored`, so it is read later, not lost. Nothing here commits: the scanner (PD-3.4) does.
 
 Each file is read in a separate, sandboxed process with a time and memory limit (`intake/worker.py`, PD-3.6), which
-cannot read the other stored documents.
+cannot read the other stored documents, the database or anything else in the data folder.
 """
 
 from __future__ import annotations
@@ -36,7 +36,8 @@ def read_stored(store: FileStore, kind: str, filename: str, stored_path: str) ->
     """Read one file and store its text. Touches no database, so it can take as long as OCR needs without holding a
     lock; `apply` then records the result in a moment."""
     try:
-        found = read_isolated(kind, filename, store.read(stored_path), hidden=[store.root])
+        # the whole data folder is hidden, not only the originals: the database, backups and logs sit beside them
+        found = read_isolated(kind, filename, store.read(stored_path), hidden=[store.root, store.root.parent])
     except ReaderUnavailable:
         return Result(WAITING)
     except NotReadable as why:

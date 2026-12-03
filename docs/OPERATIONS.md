@@ -64,7 +64,7 @@ for 30 minutes.
 | Wrong data was accepted | a person accepted a misread document | Edit the facts on the PO (recorded in the audit trail); report the document so it joins the golden set |
 | The Mac was off for days | | Start it; the catch-up scan reads everything since the last success |
 | A document says "not read" or "failed" with a reason | it is over a limit, damaged, or hostile; it is kept as it came (DEC-51, DEC-53) | Open the original from the message. If a real vendor's file is refused, report it (name the file, not its contents) so the limit can be looked at |
-| The banner says "N documents waiting: the safe reader is not available" (the log: "No sandbox for the document reader") | the reader's fence is missing: a macOS update removed `sandbox-exec` (RISK-14), or on Linux the reader container is down (DEC-101) | Nothing is read and nothing is lost: documents wait and are read once the fence is back. Tell the developer; do not switch the check off |
+| The banner says "N documents waiting: the safe reader is not available" (the log: "No sandbox for the document reader") | the reader's fence is missing or failed its self-check: a macOS update removed or changed `sandbox-exec` (RISK-14), or on Linux the reader container is down (DEC-101). A failed self-check is tried again every five minutes | Nothing is read and nothing is lost: documents wait and are read once the fence is back. Tell the developer; do not switch the check off |
 
 ## 6. Backup and restore (PD-6.5)
 

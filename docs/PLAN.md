@@ -550,9 +550,9 @@ the build steps suit Sonnet.
   the pilot a person still decides every document. DEC-102 (3) (DEC-87 narrowed) stays in GL-3.
 - [ ] GL-2 Bake-off on the golden set (made-up documents only): the 14b baseline against Claude models; the client pays
   the small credit; the result picks the model tier (DEC-98). Needs the client's account (OPEN-47 (d)).
-- [ ] GL-3 Code fixes before any pilot (**done 2026-12-03, uncommitted: the reader fails closed (no sandbox, no
+- [x] GL-3 Code fixes before any pilot (**done 2026-12-03, uncommitted: the reader fails closed (no sandbox, no
   reading, the document waits, the banner says so, TC-OPS-08) and deployment profiles with the approved-provider check
-  (TC-OPS-07)**; 2026-12-03 also: the closure gap on the PO page (TC-PO-10) and the provider and reply tokens saved with each reading (migration 0014, TC-OPS-09); the branch `fewer-touches` is merged (2026-12-03, after the owner's look) with DEC-87 narrowed to agreeing lines and quantities (DEF-044) and a vendor's "Sales Order" number no longer read as our PO (DEF-043), so PD-10.2 is done; Chrome 79 of 79; the provider's request id, cache tokens and retries come with the Anthropic adapter in GL-4): the fail-closed reader and the Linux sandbox (DEC-101 (1)); deployment profiles
+  (TC-OPS-07)**; 2026-12-03 also: the closure gap on the PO page (TC-PO-10) and the provider and reply tokens saved with each reading (migration 0014, TC-OPS-09); the branch `fewer-touches` is merged (2026-12-03, after the owner's look) with DEC-87 narrowed to agreeing lines and quantities (DEF-044) and a vendor's "Sales Order" number no longer read as our PO (DEF-043), so PD-10.2 is done; Chrome 79 of 79; **the Opus security review of the reader, 2026-12-03:** five defects found and fixed (DEF-045 to DEF-049, TC-MAIL-29), and what the Linux reader must carry over written into ARCHITECTURE §18.2. GL-3 is done; the provider's request id, cache tokens and retries come with the Anthropic adapter in GL-4): the fail-closed reader and the Linux sandbox (DEC-101 (1)); deployment profiles
   (DEC-101 (2)); the gap shown on a closed line billed beyond shipped (DEC-99); model, provider and token logging
   (DEC-98 (4)); the branch `fewer-touches` with DEC-87 narrowed and its extra tests (DEC-102 (3), PD-10.2). Opus review
   of the sandbox.

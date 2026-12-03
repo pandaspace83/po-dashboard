@@ -434,7 +434,7 @@ def test_the_app_reads_every_document_inside_the_sandbox_with_the_originals_hidd
     store = FileStore(tmp_path / "originals")
     built = worker.command("pdf", "pdf", worker.MEMORY_BYTES, [store.root])
     assert built[0] == worker.SANDBOX
-    assert str(store.root.resolve()) in built[2] and str(worker.KEYCHAINS) in built[2]
+    assert str(store.root.resolve()) in built[2] and str(Path.home() / worker.KEYCHAINS) in built[2]
     assert f'(subpath "{os.path.realpath(sys.base_prefix)}")' in built[2]  # DEF-011
     assert "(deny network*)" in built[2] and "(deny file-write*)" in built[2]
     _, path = store.put(b"PO 4521 shipped")
@@ -445,6 +445,97 @@ def test_the_app_reads_every_document_inside_the_sandbox_with_the_originals_hidd
 @needs_tesseract
 def test_tesseract_still_works_inside_the_sandbox(tmp_path: Path) -> None:
     assert "4521" in read_isolated("image", "a.png", picture_of("PO 4521"), hidden=[tmp_path]).text
+
+
+@needs_sandbox
+def test_the_reader_cannot_read_the_data_folder_or_the_home_folder_or_ask_system_services(tmp_path: Path) -> None:
+    """Security review 2026-12-03 (DEF-045, DEF-046): the database beside the originals, the owner's other files and
+    Launch Services (which can open a web address in a browser) were all within reach of a hijacked reader."""
+    data = tmp_path / "data"
+    (data / "originals").mkdir(parents=True)
+    (data / "po-dashboard.db").write_text("THE DATABASE")
+    readme = Path(__file__).resolve().parent.parent / "README.md"  # inside the home folder, outside the app's code
+    script = f"""
+import ctypes, json, os
+def attempt(action):
+    try:
+        action(); return "allowed"
+    except PermissionError: return "denied"
+    except OSError as problem: return type(problem).__name__
+def service():
+    lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+    port = ctypes.c_uint()
+    if lib.bootstrap_look_up(ctypes.c_uint.in_dll(lib, "bootstrap_port"), b"com.apple.coreservices.launchservicesd",
+                             ctypes.byref(port)) != 0:
+        raise PermissionError
+print(json.dumps({{"database": attempt(lambda: open({str(data / "po-dashboard.db")!r}).read()),
+                   "home file": attempt(lambda: open({str(readme)!r}).read()),
+                   "home listing": attempt(lambda: os.listdir({str(Path.home())!r})),
+                   "launch services": attempt(service)}}))
+"""
+    built = worker.command("text", "txt", worker.MEMORY_BYTES, [data / "originals", data])
+    done = subprocess.run([*built[:3], sys.executable, "-I", "-c", script], capture_output=True,  # noqa: S603
+                          text=True, timeout=60, check=True, env={"PATH": worker.PATH})  # fmt: skip
+    assert json.loads(done.stdout) == {
+        "database": "denied", "home file": "denied", "home listing": "denied", "launch services": "denied",
+    }  # fmt: skip
+
+
+@needs_sandbox
+def test_the_sandbox_proves_itself_before_any_document_is_read() -> None:
+    assert worker._probe() is True
+
+
+def test_a_sandbox_that_is_there_but_does_not_hold_leaves_documents_waiting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DEF-049: a sandbox-exec that exists but fails its self-check must not read, and must not mark files failed."""
+    monkeypatch.setattr(worker, "SANDBOX", sys.executable)  # a program that exists, standing in for sandbox-exec
+    monkeypatch.setattr(worker, "_fence", {})
+    monkeypatch.setattr(worker, "_warned", threading.Event())
+    monkeypatch.setattr(worker, "_probe", lambda: False)
+    with pytest.raises(ReaderUnavailable):
+        read_isolated("text", "a.txt", b"PO 4521")
+    store = FileStore(tmp_path / "originals")
+    _, path = store.put(b"PO 4521 shipped")
+    assert read_stored(store, "text", "a.txt", path).state == "stored"
+    tries: list[int] = []
+    monkeypatch.setattr(worker, "_probe", lambda: tries.append(1) or True)
+    assert worker.sandbox_present() is False and tries == []  # a failure is not re-probed for five minutes
+    monkeypatch.setattr(worker, "_fence", {})
+    assert worker.sandbox_present() is True and tries == [1]
+
+
+def test_a_reader_that_floods_its_answer_is_stopped_at_the_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """DEF-047: the app read the whole answer into memory before checking its size; an endless one is now cut off."""
+    script = "import sys\nwhile True: sys.stdout.buffer.write(b'x' * 65536)"
+    monkeypatch.setattr(worker, "command", lambda *_args: [sys.executable, "-c", script])
+    started = time.monotonic()
+    with pytest.raises(ReaderFailed, match="stopped unexpectedly"):
+        read_isolated("text", "a.txt", b"x", seconds=60)
+    assert time.monotonic() - started < 15
+
+
+def test_what_a_reader_started_is_stopped_even_when_it_ends_normally(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DEF-048: only a reader that ran out of time had its helpers stopped."""
+    pid_file = tmp_path / "pid"
+    script = (f"import subprocess, pathlib, sys; "
+              f"p = subprocess.Popen(['/bin/sleep', '60'], stdout=subprocess.DEVNULL); "
+              f"pathlib.Path({str(pid_file)!r}).write_text(str(p.pid)); "
+              "sys.stdout.write('{\"state\": \"read\", \"text\": \"PO 4521\", \"pages\": null}')")  # fmt: skip
+    monkeypatch.setattr(worker, "command", lambda *_args: [sys.executable, "-c", script])
+    assert read_isolated("text", "a.txt", b"x", seconds=30).text == "PO 4521"
+    pid = int(pid_file.read_text())
+    for _ in range(50):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.1)
+    else:
+        pytest.fail("the program the reader started was left running")
 
 
 def test_without_the_sandbox_nothing_is_read_and_the_document_waits(

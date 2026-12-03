@@ -50,6 +50,11 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-038](#def-038) | 12/02/2026 | [TC-AS-21](TEST_CASES.md#tc-as-21) | Medium | The Assistant showed the raw text @missing_po_number as its answer to 'Why is 8100 flagged?' | Fixed and retested |
 | [DEF-043](#def-043) | 12/03/2026 | [TC-MATCH-08](TEST_CASES.md#tc-match-08) | Medium | A vendor's 'Sales Order 4570001' was taken as our PO 4570001 when the digits equal another PO of the same vendor | Fixed and retested |
 | [DEF-044](#def-044) | 12/03/2026 | [TC-ACC-14](TEST_CASES.md#tc-acc-14) | High | A second part of a shipment under the same tracking number would be filed as a copy and lost | Fixed and retested |
+| [DEF-045](#def-045) | 12/03/2026 | [TC-MAIL-29](TEST_CASES.md#tc-mail-29) | High | A reader taken over by a hostile file could reach system services, so it could ask Launch Services to open a web address in a browser and get around the network block | Fixed and retested |
+| [DEF-046](#def-046) | 12/03/2026 | [TC-MAIL-29](TEST_CASES.md#tc-mail-29) | High | A reader taken over by a hostile file could read the database beside the originals and any file in the home folder, and hand it back as the document's text | Fixed and retested |
+| [DEF-047](#def-047) | 12/03/2026 | [TC-MAIL-29](TEST_CASES.md#tc-mail-29) | Medium | The app read a reader's whole answer into memory before checking its size | Fixed and retested |
+| [DEF-048](#def-048) | 12/03/2026 | [TC-MAIL-29](TEST_CASES.md#tc-mail-29) | Low | A program a reader started was left running when the reader ended normally | Fixed and retested |
+| [DEF-049](#def-049) | 12/03/2026 | [TC-MAIL-29](TEST_CASES.md#tc-mail-29) | Medium | A sandbox that is there but does not work would have marked every document failed instead of leaving it waiting | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -1100,3 +1105,109 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** Lines and quantities must also agree (DEC-102 (3)), and a notice with no lines is left for a person (accept.py). Not committed yet.
 
 **Retest:** 12/03/2026: TC-ACC-14 tests pass on made-up data; TC-ACC-12 (a true copy is still filed) passes.
+
+
+<a id="def-045"></a>
+
+## DEF-045: A reader taken over by a hostile file could reach system services, so it could ask Launch Services to open a web address in a browser and get around the network block
+
+**Found:** 12/03/2026 by Claude, the security review of the document reader (GL-3, on Opus) · **Case:** TC-MAIL-29 · **Browser:** None: found by a probe run through the real macOS sandbox and by reading the code · **Severity:** High · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Run a script through the reader's sandbox rules that looks up com.apple.coreservices.launchservicesd, Apple Events and the pasteboard.
+
+**Expected:** Refused: the reader needs no system service.
+
+**Actual:** All three were reachable.
+
+**Cause:** The rules start from 'allow everything' and denied only network, writes and other programs; system services (mach-lookup) and Apple Events stayed allowed.
+
+**Fix:** The rules now deny mach-lookup and appleevent-send. The reader no longer works out the home folder when it starts (that asked a system service), so nothing it needs is lost. Not committed yet.
+
+**Retest:** 12/03/2026: the probe shows all three refused; TC-MAIL-29 passes; every reader test (165) passes with Tesseract inside the sandbox.
+
+
+<a id="def-046"></a>
+
+## DEF-046: A reader taken over by a hostile file could read the database beside the originals and any file in the home folder, and hand it back as the document's text
+
+**Found:** 12/03/2026 by Claude, the security review of the document reader (GL-3, on Opus) · **Case:** TC-MAIL-29 · **Browser:** None: found by a probe run through the real macOS sandbox and by reading the code · **Severity:** High · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Hide only the originals folder, as the app did.
+2. From inside the sandbox read the data folder's po-dashboard.db and a file elsewhere in the home folder.
+
+**Expected:** Both refused.
+
+**Actual:** Both were read.
+
+**Cause:** Only the originals folder and the Keychain files were hidden; everything else the user can read was readable.
+
+**Fix:** The whole data folder is hidden (database, backups, logs, originals), and nothing in the home folder can be read or listed except the Python the reader runs on and the app's own code folder. Not committed yet.
+
+**Retest:** 12/03/2026: the probe shows both refused; TC-MAIL-29 passes.
+
+
+<a id="def-047"></a>
+
+## DEF-047: The app read a reader's whole answer into memory before checking its size
+
+**Found:** 12/03/2026 by Claude, the security review of the document reader (GL-3, on Opus) · **Case:** TC-MAIL-29 · **Browser:** None: found by a probe run through the real macOS sandbox and by reading the code · **Severity:** Medium · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Make a reader print without end.
+
+**Expected:** The reader is stopped once its answer passes the limit.
+
+**Actual:** The app kept reading until the 10-minute limit, holding everything in memory.
+
+**Cause:** subprocess.communicate collects the whole output; the size check came after it.
+
+**Fix:** The answer is read as it comes and the reader is stopped once it passes the limit (worker._run). Not committed yet.
+
+**Retest:** 12/03/2026: an endless answer is cut off in under 15 seconds; TC-MAIL-29 passes.
+
+
+<a id="def-048"></a>
+
+## DEF-048: A program a reader started was left running when the reader ended normally
+
+**Found:** 12/03/2026 by Claude, the security review of the document reader (GL-3, on Opus) · **Case:** TC-MAIL-29 · **Browser:** None: found by a probe run through the real macOS sandbox and by reading the code · **Severity:** Low · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. A reader starts a helper program and then answers properly.
+
+**Expected:** The helper is stopped with the reader.
+
+**Actual:** It was stopped only when the reader ran out of time.
+
+**Cause:** The process group was stopped only on a time-out.
+
+**Fix:** The reader's process group is stopped after every document. Not committed yet.
+
+**Retest:** 12/03/2026: TC-MAIL-29 passes.
+
+
+<a id="def-049"></a>
+
+## DEF-049: A sandbox that is there but does not work would have marked every document failed instead of leaving it waiting
+
+**Found:** 12/03/2026 by Claude, the security review of the document reader (GL-3, on Opus) · **Case:** TC-MAIL-29 · **Browser:** None: found by a probe run through the real macOS sandbox and by reading the code · **Severity:** Medium · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. sandbox-exec exists but refuses to apply its rules (for example inside another sandbox).
+
+**Expected:** Nothing is read and documents wait, with the banner saying so.
+
+**Actual:** Each reading would stop with an error and the document would be marked failed.
+
+**Cause:** Fail-closed checked only that the file /usr/bin/sandbox-exec exists.
+
+**Fix:** A probe is run through the same rules first and must show each fence holding (network, writes, hidden folder, home folder, system services); a failure is tried again after five minutes. Not committed yet.
+
+**Retest:** 12/03/2026: TC-MAIL-29 passes; the probe passes on this Mac.

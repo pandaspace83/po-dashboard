@@ -541,8 +541,12 @@ accessibility test (NFR-12).
 - Limits so a hostile message cannot exhaust the machine (DEC-51, DEC-53): 50 MB per message, 20 MB per attachment,
   25 attachments read per message, 50 pages per PDF, 2,000 MIME parts per message, an allowed list of file types and
   image formats. Attachments are never executed. Each one is read in a separate process in the macOS sandbox (no
-  network, no writes, no program but Tesseract, the other originals hidden), stopped after 10 minutes or 1.5 GB. On
-  Linux the reader container does the same, and with no sandbox nothing is read (DEC-101, §18.2).
+  network, no writes, no program but Tesseract, no system services, nothing in the home folder but Python and the app's
+  code, the whole data folder hidden), stopped after 10 minutes or 1.5 GB. A probe proves the sandbox before any
+  document is read, and the answer is capped while it is read (security review, 2026-12-03). On Linux the reader
+  container does the same, and with no working sandbox nothing is read (DEC-101, §18.2). Accepted on the Mac only:
+  the memory watchdog is a thread inside the reader, so a C parser that holds Python's lock can delay it; the
+  10-minute limit still stops the reader, and Linux enforces memory in the kernel.
   Headers are parsed from their raw bytes, never by the structured parser. A malware scan is **Open** (ClamAV is what
   LegalLens used).
 - The audit trail covers every change (NFR-03).
@@ -1315,6 +1319,12 @@ gets a container of its own.
 - **Self-check.** When the app starts and at every health check, the reader proves its fence: a socket cannot be
   opened, `/data` does not exist, the root is read-only, and it runs as the second user. Anything else counts as no
   reader.
+- **Carried over from the macOS review (2026-12-03, DEF-045 to DEF-049).** The supervisor reads at most the answer
+  limit and stops the worker past it; it stops the worker's whole process group after every document, not only on a
+  time-out; it reads one document at a time; the worker gets a cleared environment and needs no home folder; if
+  Tesseract needs a scratch folder, each document gets its own empty one, removed afterwards, so nothing carries over
+  to the next document. The app's self-check is a probe that tries each fence (network, data, writes), never the mere
+  presence of a file.
 - **Tested on Linux.** CI builds the image and runs the hostile-file tests (DEC-53's bombs) against the reader
   container, plus tests of the self-check and of the fail-closed path. The macOS tests stay on a macOS job.
 

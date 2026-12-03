@@ -4,9 +4,9 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**249 cases:** 60 Critical, 164 High, 25 Medium; 4 terminal, 162 automated, 79 browser, 4 owner only.
+**250 cases:** 60 Critical, 165 High, 25 Medium; 4 terminal, 163 automated, 79 browser, 4 owner only.
 
-Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 60b3b88 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
+Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
 **To run them by hand:**
 
@@ -141,6 +141,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-MAIL-21](#tc-mail-21) | A picture is opened only as one of five formats, and a picture bomb is refused before it is decoded | High | Automated | Automated tests | — |
 | [TC-MAIL-22](#tc-mail-22) | A spreadsheet's formulas are never run or fetched, a macro is ignored, and a Word file with nested entities is refused | High | Automated | Automated tests | — |
 | [TC-MAIL-23](#tc-mail-23) | Each document is read in its own sandboxed process, and a hang, blow-up or crash costs that document only | High | Automated | Automated tests | — |
+| [TC-MAIL-29](#tc-mail-29) | The reader's sandbox keeps a hijacked reader away from the data folder, the home folder and system services, and proves itself before any document is read | High | Automated | Automated tests | — |
 | [TC-MAIL-24](#tc-mail-24) | A hostile message cannot exhaust the app while it is stored, and a silent connection cannot hold up the Gmail sign-in | High | Automated | Automated tests | — |
 | [TC-MAIL-25](#tc-mail-25) | An admin connects, reconnects and disconnects the one mailbox on the Mailboxes screen, and the return from Google is checked | High | Automated | Automated tests | — |
 | [TC-MAIL-26](#tc-mail-26) | From another computer or with HTTPS on, the screen explains how to connect instead of failing | Medium | Automated | Automated tests | — |
@@ -2774,6 +2775,23 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** A reader that hangs is stopped at the time limit together with the program it started. One past the memory limit stops and the file is not read. One that crashes, prints nonsense, floods its output or answers in the wrong shape marks the file failed with fixed words. Inside the sandbox the reader cannot reach the network, write a file, start a program or read the stored originals, but can read other files, and Tesseract still works. The app always reads through the sandbox with the originals and the Keychain files hidden; without sandbox-exec nothing is read: the document stays stored, waiting, and the log says so once (DEC-101 (1)). A hostile file name never reaches the command.
 
 **Automated tests:** `test_hostile.py::test_a_reader_that_hangs_is_stopped_with_everything_it_started`, `test_hostile.py::test_a_reader_that_uses_too_much_memory_stops_and_the_file_is_not_read`, `test_hostile.py::test_a_reader_that_crashes_or_answers_wrongly_marks_the_file_failed`, `test_hostile.py::test_the_reader_cannot_use_the_network_write_files_start_programs_or_read_the_originals`, `test_hostile.py::test_the_app_reads_every_document_inside_the_sandbox_with_the_originals_hidden`, `test_hostile.py::test_tesseract_still_works_inside_the_sandbox`, `test_hostile.py::test_without_the_sandbox_nothing_is_read_and_the_document_waits`, `test_hostile.py::test_a_hostile_file_name_or_kind_never_reaches_the_reading_process_command`, `test_hostile.py::test_a_python_that_restarts_itself_still_runs_in_the_sandbox`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-mail-29"></a>
+
+### TC-MAIL-29: The reader's sandbox keeps a hijacked reader away from the data folder, the home folder and system services, and proves itself before any document is read
+
+**Priority:** High · **How:** Automated · **Refs:** GL-3, DEC-101, DEC-53, security review 2026-12-03
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** Inside the sandbox the reader cannot read the database beside the originals, a file in the home folder outside Python and the app's code, or the home folder's listing, and cannot reach Launch Services. A probe run through the sandbox proves each fence before anything is read; a sandbox that is there but fails the probe leaves documents waiting (not failed) and is tried again after five minutes. An endless answer is cut off at the limit within seconds. What a reader started is stopped even when it ends normally.
+
+**Automated tests:** `test_hostile.py::test_the_reader_cannot_read_the_data_folder_or_the_home_folder_or_ask_system_services`, `test_hostile.py::test_the_sandbox_proves_itself_before_any_document_is_read`, `test_hostile.py::test_a_sandbox_that_is_there_but_does_not_hold_leaves_documents_waiting`, `test_hostile.py::test_a_reader_that_floods_its_answer_is_stopped_at_the_limit`, `test_hostile.py::test_what_a_reader_started_is_stopped_even_when_it_ends_normally`
 
 **Latest:** Owner: not recorded.
 

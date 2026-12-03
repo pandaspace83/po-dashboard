@@ -1511,6 +1511,17 @@ expected = "A reader that hangs is stopped at the time limit together with the p
 tests = ["test_hostile.py::test_a_reader_that_hangs_is_stopped_with_everything_it_started", "test_hostile.py::test_a_reader_that_uses_too_much_memory_stops_and_the_file_is_not_read", "test_hostile.py::test_a_reader_that_crashes_or_answers_wrongly_marks_the_file_failed", "test_hostile.py::test_the_reader_cannot_use_the_network_write_files_start_programs_or_read_the_originals", "test_hostile.py::test_the_app_reads_every_document_inside_the_sandbox_with_the_originals_hidden", "test_hostile.py::test_tesseract_still_works_inside_the_sandbox", "test_hostile.py::test_without_the_sandbox_nothing_is_read_and_the_document_waits", "test_hostile.py::test_a_hostile_file_name_or_kind_never_reaches_the_reading_process_command", "test_hostile.py::test_a_python_that_restarts_itself_still_runs_in_the_sandbox"]
 
 [[case]]
+id = "TC-MAIL-29"
+area = "Hostile mail"
+title = "The reader's sandbox keeps a hijacked reader away from the data folder, the home folder and system services, and proves itself before any document is read"
+priority = "High"
+kind = "automated"
+refs = ["GL-3", "DEC-101", "DEC-53", "security review 2026-12-03"]
+steps = ["Covered by the tests named."]
+expected = "Inside the sandbox the reader cannot read the database beside the originals, a file in the home folder outside Python and the app's code, or the home folder's listing, and cannot reach Launch Services. A probe run through the sandbox proves each fence before anything is read; a sandbox that is there but fails the probe leaves documents waiting (not failed) and is tried again after five minutes. An endless answer is cut off at the limit within seconds. What a reader started is stopped even when it ends normally."
+tests = ["test_hostile.py::test_the_reader_cannot_read_the_data_folder_or_the_home_folder_or_ask_system_services", "test_hostile.py::test_the_sandbox_proves_itself_before_any_document_is_read", "test_hostile.py::test_a_sandbox_that_is_there_but_does_not_hold_leaves_documents_waiting", "test_hostile.py::test_a_reader_that_floods_its_answer_is_stopped_at_the_limit", "test_hostile.py::test_what_a_reader_started_is_stopped_even_when_it_ends_normally"]
+
+[[case]]
 id = "TC-MAIL-24"
 area = "Hostile mail"
 title = "A hostile message cannot exhaust the app while it is stored, and a silent connection cannot hold up the Gmail sign-in"
@@ -3947,4 +3958,84 @@ actual = "It was filed as rejected, 'Same shipment as ...'."
 cause = "DEC-87 compared only the tracking number."
 fix = "Lines and quantities must also agree (DEC-102 (3)), and a notice with no lines is left for a person (accept.py)."
 retest = "12/03/2026: TC-ACC-14 tests pass on made-up data; TC-ACC-12 (a true copy is still filed) passes."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-045"
+found = "12/03/2026"
+found_by = "Claude, the security review of the document reader (GL-3, on Opus)"
+case = "TC-MAIL-29"
+browser = "None: found by a probe run through the real macOS sandbox and by reading the code"
+severity = "High"
+title = "A reader taken over by a hostile file could reach system services, so it could ask Launch Services to open a web address in a browser and get around the network block"
+steps = ["Run a script through the reader's sandbox rules that looks up com.apple.coreservices.launchservicesd, Apple Events and the pasteboard."]
+expected = "Refused: the reader needs no system service."
+actual = "All three were reachable."
+cause = "The rules start from 'allow everything' and denied only network, writes and other programs; system services (mach-lookup) and Apple Events stayed allowed."
+fix = "The rules now deny mach-lookup and appleevent-send. The reader no longer works out the home folder when it starts (that asked a system service), so nothing it needs is lost."
+retest = "12/03/2026: the probe shows all three refused; TC-MAIL-29 passes; every reader test (165) passes with Tesseract inside the sandbox."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-046"
+found = "12/03/2026"
+found_by = "Claude, the security review of the document reader (GL-3, on Opus)"
+case = "TC-MAIL-29"
+browser = "None: found by a probe run through the real macOS sandbox and by reading the code"
+severity = "High"
+title = "A reader taken over by a hostile file could read the database beside the originals and any file in the home folder, and hand it back as the document's text"
+steps = ["Hide only the originals folder, as the app did.", "From inside the sandbox read the data folder's po-dashboard.db and a file elsewhere in the home folder."]
+expected = "Both refused."
+actual = "Both were read."
+cause = "Only the originals folder and the Keychain files were hidden; everything else the user can read was readable."
+fix = "The whole data folder is hidden (database, backups, logs, originals), and nothing in the home folder can be read or listed except the Python the reader runs on and the app's own code folder."
+retest = "12/03/2026: the probe shows both refused; TC-MAIL-29 passes."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-047"
+found = "12/03/2026"
+found_by = "Claude, the security review of the document reader (GL-3, on Opus)"
+case = "TC-MAIL-29"
+browser = "None: found by a probe run through the real macOS sandbox and by reading the code"
+severity = "Medium"
+title = "The app read a reader's whole answer into memory before checking its size"
+steps = ["Make a reader print without end."]
+expected = "The reader is stopped once its answer passes the limit."
+actual = "The app kept reading until the 10-minute limit, holding everything in memory."
+cause = "subprocess.communicate collects the whole output; the size check came after it."
+fix = "The answer is read as it comes and the reader is stopped once it passes the limit (worker._run)."
+retest = "12/03/2026: an endless answer is cut off in under 15 seconds; TC-MAIL-29 passes."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-048"
+found = "12/03/2026"
+found_by = "Claude, the security review of the document reader (GL-3, on Opus)"
+case = "TC-MAIL-29"
+browser = "None: found by a probe run through the real macOS sandbox and by reading the code"
+severity = "Low"
+title = "A program a reader started was left running when the reader ended normally"
+steps = ["A reader starts a helper program and then answers properly."]
+expected = "The helper is stopped with the reader."
+actual = "It was stopped only when the reader ran out of time."
+cause = "The process group was stopped only on a time-out."
+fix = "The reader's process group is stopped after every document."
+retest = "12/03/2026: TC-MAIL-29 passes."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-049"
+found = "12/03/2026"
+found_by = "Claude, the security review of the document reader (GL-3, on Opus)"
+case = "TC-MAIL-29"
+browser = "None: found by a probe run through the real macOS sandbox and by reading the code"
+severity = "Medium"
+title = "A sandbox that is there but does not work would have marked every document failed instead of leaving it waiting"
+steps = ["sandbox-exec exists but refuses to apply its rules (for example inside another sandbox)."]
+expected = "Nothing is read and documents wait, with the banner saying so."
+actual = "Each reading would stop with an error and the document would be marked failed."
+cause = "Fail-closed checked only that the file /usr/bin/sandbox-exec exists."
+fix = "A probe is run through the same rules first and must show each fence holding (network, writes, hidden folder, home folder, system services); a failure is tried again after five minutes."
+retest = "12/03/2026: TC-MAIL-29 passes; the probe passes on this Mac."
 status = "Fixed and retested"
