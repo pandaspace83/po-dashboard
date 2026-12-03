@@ -360,9 +360,17 @@ class ModelCall(_Contract):
     step: Step
     prompt_version: str = Field(min_length=1)  # "intent_classification v1"
     seconds: float = Field(ge=0)
-    prompt_tokens: int | None = Field(default=None, ge=0)  # Ollama's own counts
+    prompt_tokens: int | None = Field(default=None, ge=0)  # the provider's own counts
     reply_tokens: int | None = Field(default=None, ge=0)
     outcome: Literal["ok", "bad_answer", "unavailable", "busy"]
+    # the rest of the call's record (DEC-98 (4), ARCHITECTURE §18.6)
+    provider: str = "ollama"
+    model: str | None = None
+    cache_read_tokens: int | None = Field(default=None, ge=0)
+    cache_write_tokens: int | None = Field(default=None, ge=0)
+    retries: int = Field(default=0, ge=0)
+    request_id: str | None = Field(default=None, max_length=100)
+    stop_reason: str | None = Field(default=None, max_length=30)
 
 
 class StepRun(_Contract):

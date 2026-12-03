@@ -14,8 +14,9 @@ from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from po_dashboard.db.base import utcnow
-from po_dashboard.db.mail import Mailbox, ScanState, SourceDocument
+from po_dashboard.db.mail import Extraction, Mailbox, ScanState, SourceDocument
 from po_dashboard.intake import worker
+from po_dashboard.models import llm
 
 STALE_AFTER = timedelta(minutes=30)  # NFR-05
 _CACHE_SECONDS = 20.0
@@ -62,6 +63,11 @@ def problems(db: Session, now: datetime | None = None) -> list[str]:
         waiting = db.scalar(select(func.count()).select_from(SourceDocument).where(SourceDocument.state == "stored"))
         if waiting:
             out.append(f"{waiting} document{'s' if waiting != 1 else ''} waiting: the safe reader is not available.")
+    reason = llm.waiting_reason()  # §18.6: the AI provider is not reading (after its retries, or the day's ceiling)
+    if reason:
+        queued = db.scalar(select(func.count()).select_from(Extraction).where(Extraction.state == "queued"))
+        if queued:
+            out.append(f"{queued} document{'s' if queued != 1 else ''} waiting: {reason}.")
     return out
 
 

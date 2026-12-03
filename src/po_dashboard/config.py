@@ -23,10 +23,10 @@ DEFAULT_MODEL = "qwen2.5:14b-instruct"  # DEC-05
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 DEFAULT_PORT = 8000
 PROFILES = ("local", "pilot", "production")
-# Providers the gateway can call today. "anthropic" joins when its adapter is built (GL-4); until then a setting that
-# names it is refused instead of quietly calling the local model.
-KNOWN_PROVIDERS = frozenset({"ollama"})
+# Providers the gateway can call (§18.6). Anthropic only outside the local profile, once the client approves it.
+KNOWN_PROVIDERS = frozenset({"ollama", "anthropic"})
 _PLAIN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]{0,99}")  # a tenant GUID or domain, an app GUID: safe in an address
+EFFORTS = ("low", "medium", "high", "xhigh", "max")  # Claude's effort levels; the bake-off picks one (GL-2)
 
 
 class ConfigError(ValueError):
@@ -62,6 +62,8 @@ class Settings:
     provider: str = "ollama"  # the AI provider in use (DEC-98)
     approved_providers: tuple[str, ...] = ("ollama",)  # approved in writing by the client; set outside local
     secrets_dir: Path | None = None  # a folder of read-only secret files; none means the macOS Keychain (§18.4)
+    effort: str | None = None  # Anthropic only: the effort level the bake-off picked
+    daily_token_limit: int | None = None  # Anthropic only: past it, documents wait for the next day (§18.6)
     graph_tenant_id: str | None = None  # Microsoft 365 (§18.4, §18.5): plain settings; the certificate key is a secret
     graph_client_id: str | None = None
 
@@ -108,6 +110,21 @@ class Settings:
             raise ConfigError(f"AI provider {self.provider!r} is not built yet (known: {known})")
         if self.provider not in self.approved_providers:
             raise ConfigError(f"AI provider {self.provider!r} is not on the client's approved list (DEC-98)")
+        if self.provider == "ollama":
+            if self.model.startswith("claude-"):
+                raise ConfigError(f"model {self.model!r} is not served by Ollama")
+            return
+        if self.profile == "local":
+            raise ConfigError(
+                "the local profile uses Ollama only; Anthropic is for the pilot and production (§18.6), and the "
+                "bake-off script calls it with the made-up golden set"
+            )
+        if not self.model.startswith("claude-"):
+            raise ConfigError(f"model {self.model!r} is not a Claude model: set PO_DASHBOARD_MODEL")
+        if self.effort not in EFFORTS:
+            raise ConfigError(f"set PO_DASHBOARD_EFFORT to one of {', '.join(EFFORTS)} (the bake-off's pick)")
+        if self.daily_token_limit is None or self.daily_token_limit <= 0:
+            raise ConfigError("set PO_DASHBOARD_DAILY_TOKEN_LIMIT: a daily token ceiling is required with Anthropic")
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -130,7 +147,17 @@ class Settings:
             approved_providers=tuple(
                 p.strip() for p in env.get("PO_DASHBOARD_APPROVED_PROVIDERS", "ollama").split(",") if p.strip()
             ),
+            effort=env.get("PO_DASHBOARD_EFFORT") or None,
+            daily_token_limit=_whole(env.get("PO_DASHBOARD_DAILY_TOKEN_LIMIT")),
             graph_tenant_id=env.get("PO_DASHBOARD_GRAPH_TENANT_ID") or None,
             graph_client_id=env.get("PO_DASHBOARD_GRAPH_CLIENT_ID") or None,
         )
 
+
+def _whole(value: str | None) -> int | None:
+    if not value:
+        return None
+    try:
+        return int(value.replace("_", "").replace(",", ""))
+    except ValueError:
+        raise ConfigError("PO_DASHBOARD_DAILY_TOKEN_LIMIT must be a whole number") from None

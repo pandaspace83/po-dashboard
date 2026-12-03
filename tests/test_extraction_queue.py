@@ -535,3 +535,16 @@ def test_the_loop_recovers_first_reads_on_without_a_pause_and_rests_when_idle_or
 def test_the_extractor_needs_its_model_call_passed_in_so_no_test_reaches_a_real_model(env, store: FileStore) -> None:  # noqa: ANN001, F811
     with pytest.raises(TypeError):
         Extractor(env[1], store, env[2])  # type: ignore[call-arg]
+
+
+def test_each_reading_keeps_the_whole_call_record_without_text(env, db: Session, store: FileStore) -> None:  # noqa: ANN001, F811
+    """DEC-98 (4), §18.6: provider, cache tokens, retries, the provider's request id and why the reply stopped."""
+    queued(db, store, 1)
+    record = llm.CallRecord("anthropic", "claude-sonnet-5-5", 120, 80, 2000, 0, 2, "req_011CTEST", "end_turn")
+    raw = '{"doc_type": "order_acknowledgement", "po_number": "4521"}'
+    stub = Stub(llm.Extraction(answer={**GOOD}, seconds=3.0, raw=raw, prompt_tokens=120, reply_tokens=80, call=record))
+    assert extractor(env, store, stub).run_once().kind == "done"
+    (row,) = rows(db)
+    assert (row.provider, row.prompt_tokens, row.reply_tokens, row.cache_read_tokens, row.cache_write_tokens,
+            row.retries, row.request_id, row.stop_reason) == (
+        "anthropic", 120, 80, 2000, 0, 2, "req_011CTEST", "end_turn")  # fmt: skip

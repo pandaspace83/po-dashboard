@@ -361,8 +361,8 @@ def _ask_model(sentence: str, hint: Intent | None, context: tuple[SourceRef, ...
         parts = _from_model(sentence, ModelClassification.model_validate(got.answer), hint, context, names)
     except (ValidationError, ValueError):
         parts, outcome = [_could_not_tell(sentence)], "bad_answer"
-    call = ModelCall(step=Step.CLASSIFY, prompt_version=PROMPT_NAME, seconds=got.seconds,
-                     prompt_tokens=got.prompt_tokens, reply_tokens=got.reply_tokens, outcome=outcome)  # fmt: skip
+    call = ModelCall(step=Step.CLASSIFY, prompt_version=PROMPT_NAME, seconds=got.seconds, outcome=outcome,
+                     **got.record())  # fmt: skip
     return parts, call
 
 

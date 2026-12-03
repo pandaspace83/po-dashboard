@@ -124,3 +124,34 @@ def test_documents_waiting_for_a_missing_sandbox_show_in_the_banner(env, monkeyp
         assert any("1 document waiting" in line for line in health.problems(db))
         monkeypatch.setattr(worker, "sandbox_present", lambda: True)
         assert not any("waiting" in line for line in health.problems(db))
+
+
+def test_documents_waiting_on_the_ai_provider_show_in_the_banner(env, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ANN001
+    """§18.6: after its retries, a refused key or the day's token ceiling, the provider's reason is on every page."""
+    from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
+    from po_dashboard.models import llm
+
+    with Session(env[1]) as db:
+        box = Mailbox(address="orders@example.com", provider="folder", state="connected")
+        db.add(box)
+        db.flush()
+        message = SourceMessage(
+            mailbox_id=box.id, folder="Inbox", content_hash="h", provider_id="m", subject="s", sender="a@b.test",
+            raw_path="x", size=1, received_at=utcnow(),
+        )  # fmt: skip
+        db.add(message)
+        db.flush()
+        document = SourceDocument(
+            message_id=message.id, kind="body", filename="b", stored_path="x", content_hash="d", size=1, state="read",
+        )  # fmt: skip
+        db.add(document)
+        db.flush()
+        db.add(Extraction(document_id=document.id, model="claude-sonnet-5-5", prompt_version=1, schema_version=1,
+                          state="queued"))  # fmt: skip
+        db.commit()
+        monkeypatch.setattr(llm, "_waiting", None)
+        assert not any("waiting:" in line and "AI provider" in line for line in health.problems(db))
+        monkeypatch.setattr(llm, "_waiting", "the AI provider's daily token limit is reached; reading resumes tomorrow")
+        assert "1 document waiting: the AI provider's daily token limit is reached; reading resumes tomorrow." in (
+            health.problems(db)
+        )

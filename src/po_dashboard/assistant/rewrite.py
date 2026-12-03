@@ -189,8 +189,8 @@ def _by_model(question: str, context: tuple[SourceRef, ...], settings: Settings,
             result = Rewrite(original=question, question=said, how=RewriteHow.MODEL)
     except ValidationError:
         outcome = "bad_answer"
-    call = ModelCall(step=Step.REWRITE, prompt_version=PROMPT_NAME, seconds=got.seconds,
-                     prompt_tokens=got.prompt_tokens, reply_tokens=got.reply_tokens, outcome=outcome)  # fmt: skip
+    call = ModelCall(step=Step.REWRITE, prompt_version=PROMPT_NAME, seconds=got.seconds, outcome=outcome,
+                     **got.record())  # fmt: skip
     return result, call
 
 

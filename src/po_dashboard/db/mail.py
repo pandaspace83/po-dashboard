@@ -150,6 +150,11 @@ class Extraction(Base):
     prompt_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
     reply_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
     provider: Mapped[str] = mapped_column(String(30), default="ollama", server_default="ollama")  # DEC-98 (4)
+    cache_read_tokens: Mapped[int | None] = mapped_column(Integer, default=None)  # §18.6: the rest of the call's record
+    cache_write_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
+    retries: Mapped[int | None] = mapped_column(Integer, default=None)
+    request_id: Mapped[str | None] = mapped_column(String(100), default=None)  # the provider's, for a support question
+    stop_reason: Mapped[str | None] = mapped_column(String(30), default=None)
     # what was read: the model's reply exactly as it came, so numbers stay exact; when the app cleared line numbers
     # the document does not print (DEC-80 (5)), `answer` is the cleared copy and `model_answer` the reply as it came
     answer: Mapped[str | None] = mapped_column(Text, default=None)

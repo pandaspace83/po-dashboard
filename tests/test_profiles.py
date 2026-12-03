@@ -45,7 +45,7 @@ def test_a_provider_that_is_not_approved_or_not_built_is_refused() -> None:
     with pytest.raises(ConfigError, match="approved"):
         Settings(provider="ollama", approved_providers=())
     with pytest.raises(ConfigError, match="not built"):
-        Settings(provider="anthropic", approved_providers=("anthropic",))
+        Settings(provider="other-cloud", approved_providers=("other-cloud",))
 
 
 def test_outside_local_provider_settings_must_be_explicit(monkeypatch: pytest.MonkeyPatch) -> None:

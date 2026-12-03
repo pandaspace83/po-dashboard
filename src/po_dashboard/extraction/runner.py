@@ -107,7 +107,10 @@ class Extractor:
             doc_type=doc_type if doc_type in schema.DOC_TYPES else None,
             po_number=str(po_number)[:100] if isinstance(po_number, str) and po_number.strip() else None,
             seconds=result.seconds, prompt_tokens=result.prompt_tokens, reply_tokens=result.reply_tokens,
-            provider=self.settings.provider, finished_at=self.now(), next_attempt_at=None,
+            provider=result.call.provider, cache_read_tokens=result.call.cache_read_tokens,
+            cache_write_tokens=result.call.cache_write_tokens, retries=result.call.retries,
+            request_id=result.call.request_id, stop_reason=(result.call.stop_reason or "")[:30] or None,
+            finished_at=self.now(), next_attempt_at=None,
             last_error=None, flags=decision.flags_json(), review_state=decision.review_state,
             po_id=decision.po_id, vendor_id=decision.vendor_id,
         )  # fmt: skip

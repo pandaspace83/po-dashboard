@@ -1361,7 +1361,7 @@ database.
 
 The pilot's secrets: the Graph app's certificate key, the Anthropic API key and the backup password. The tenant id, the
 app id and the mailbox address are plain settings. Graph access tokens are held in memory and fetched again each hour.
-**Built (GL-4, 2026-12-03):** `secrets_store.py`; the secret files are `graph-certificate-pem` and
+**Built (GL-4, 2026-12-03):** `secrets_store.py`; the secret files are `anthropic-api-key`, `graph-certificate-pem` and
 `graph-certificate-thumbprint` (the thumbprint is not secret, but it is kept beside its key so a renewed certificate
 replaces both at once). The scanner takes its secrets from the store the profile calls for.
 
@@ -1418,6 +1418,18 @@ Anthropic.
   guard against a bug that re-reads in a loop). The client also sets a monthly limit in their own Anthropic account.
 - **The assistant** (§17) uses the same door and provider. Its questions carry record data, so the client's approval
   covers them too.
+- **Built (GL-4, 2026-12-03; TC-OPS-12), with these choices made during the build:**
+  - The model is the existing `PO_DASHBOARD_MODEL`, which must be a Claude model id when the provider is Anthropic and
+    must not be one for Ollama; `PO_DASHBOARD_EFFORT` and `PO_DASHBOARD_DAILY_TOKEN_LIMIT` have no default. A reading
+    queued for one model is never sent to another.
+  - The reply limit is 16,000 tokens for documents and questions alike (only what is used is billed).
+  - The day's token count is a small file in the data folder, so a restart does not reset it.
+  - The SDK is the official `anthropic` package (1.x) with its own retries off, its OpenTelemetry spans off (no
+    telemetry), and the address fixed in code so `ANTHROPIC_BASE_URL` cannot redirect it. Anthropic's server-side
+    fallback to another model is not sent (DEC-98 (3), the owner 2026-12-02).
+  - The document text is still cut to the 14b's window (§6); whether Claude gets more is the bake-off's question (GL-2).
+  - The local profile refuses Anthropic, so the bake-off script (GL-2) will need its own way to call the adapter with
+    the golden set only.
 - **What the client approves (OPEN-47 (a)).** What leaves the PC: each document's text (or the PDF itself, if the
   bake-off picks that) and the assistant's questions with the records they need. Anthropic keeps API data for a limited
   period under its standard terms; zero retention is a separate arrangement, not offered for every model; processing in
