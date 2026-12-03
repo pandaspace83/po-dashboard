@@ -1,0 +1,28 @@
+# The pilot's containers (ARCHITECTURE 18.1). Step 1: the app. The reader container (18.2) comes next; until it exists the
+# app has no safe reader and fails closed, so documents wait and the banner says so (DEC-101 (1)).
+# Settings that differ per client (host name, provider, approved list, model, effort, token ceiling, Microsoft 365 ids)
+# live in the private deploy repository's env file, never here.
+services:
+  app:
+    image: po-dashboard:${PO_DASHBOARD_VERSION:-dev}
+    build: ..
+    network_mode: host # listens on 127.0.0.1:8000 only; Tailscale on the same machine fronts it
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    env_file: [${PO_DASHBOARD_ENV_FILE:-./app.env}]
+    environment:
+      PO_DASHBOARD_PROFILE: pilot
+      PO_DASHBOARD_HTTPS: "1"
+      PO_DASHBOARD_SECRETS_DIR: /run/secrets
+      PO_DASHBOARD_DATA: /data
+    volumes:
+      - data:/data
+      - ./secrets:/run/secrets:ro
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "5"}
+volumes:
+  data:

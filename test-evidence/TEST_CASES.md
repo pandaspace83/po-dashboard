@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**254 cases:** 61 Critical, 167 High, 26 Medium; 4 terminal, 167 automated, 79 browser, 4 owner only.
+**255 cases:** 61 Critical, 168 High, 26 Medium; 5 terminal, 167 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -231,6 +231,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-OPS-10](#tc-ops-10) | Outside the owner's Mac, secrets are read-only owner-only files that the app never writes | High | Automated | Automated tests | — |
 | [TC-OPS-11](#tc-ops-11) | The Microsoft 365 reader reads one mailbox with GET requests to Graph only, and the refusal test proves the scope | High | Automated | Automated tests | — |
 | [TC-OPS-12](#tc-ops-12) | The Anthropic provider sits behind the one gateway: approved, fixed host, closed schema, counted retries, a daily ceiling, every call recorded | Critical | Automated | Automated tests | — |
+| [TC-OPS-13](#tc-ops-13) | The app image runs as one non-root process on a read-only root, holds no real document, and refuses a bad configuration | High | Terminal | — | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
 | [TC-DRAFT-01](#tc-draft-01) | A flagged line gets a fixed-template draft for each reason, filled from the records | High | Automated | Automated tests | — |
@@ -4575,6 +4576,22 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** Anthropic runs only outside the local profile, only when approved, with a Claude model, an effort level and a daily token ceiling set. Each call goes to api.anthropic.com whatever the environment says, with the key from the secrets store, the fixed instructions cached, the document fenced, the schema closed, and no temperature or fallback model. 429, 529 and 5xx are retried at most three times, honouring retry-after, and the count is kept; after that, or with a refused or missing key, documents wait and the banner says why. Other refusals are not retried and their words hold no document text or key. A refusal or a cut-off reply goes to a person. A reading queued for the local model is never sent to Claude. Past the day's ceiling documents wait until the next day, and the count survives a restart. Each reading keeps provider, model, tokens, cache tokens, retries, request id and stop reason, never text.
 
 **Automated tests:** `test_llm_anthropic.py::test_a_document_is_read_with_the_fixed_host_the_key_the_cache_and_the_closed_schema`, `test_llm_anthropic.py::test_each_call_is_recorded_without_its_text`, `test_llm_anthropic.py::test_the_closed_schema_closes_every_object_and_leaves_the_original_alone`, `test_llm_anthropic.py::test_a_question_goes_through_the_same_door`, `test_llm_anthropic.py::test_busy_answers_are_retried_honouring_retry_after_and_the_count_is_kept`, `test_llm_anthropic.py::test_after_three_retries_the_document_waits_and_the_banner_has_a_reason`, `test_llm_anthropic.py::test_a_refused_request_is_not_retried_and_says_nothing_from_the_reply`, `test_llm_anthropic.py::test_a_refused_key_makes_documents_wait_rather_than_fail`, `test_llm_anthropic.py::test_no_key_means_no_call`, `test_llm_anthropic.py::test_a_refusal_goes_to_a_person_and_no_other_model_is_tried`, `test_llm_anthropic.py::test_a_reply_cut_off_at_the_limit_is_a_bad_answer`, `test_llm_anthropic.py::test_a_reading_queued_for_the_local_model_is_not_sent_to_claude`, `test_llm_anthropic.py::test_past_the_daily_ceiling_documents_wait_until_the_next_day`, `test_llm_anthropic.py::test_the_ceiling_survives_a_restart_and_a_damaged_count_reads_as_zero`, `test_llm_anthropic.py::test_reachable_means_a_key_and_room_under_the_ceiling_without_a_call`, `test_llm_anthropic.py::test_anthropic_is_refused_in_the_local_profile`, `test_llm_anthropic.py::test_anthropic_needs_a_claude_model_an_effort_and_a_ceiling`, `test_llm_anthropic.py::test_anthropic_must_be_on_the_approved_list`, `test_llm_anthropic.py::test_ollama_is_not_given_a_claude_model`, `test_llm_anthropic.py::test_the_settings_are_read_from_the_environment`, `test_health.py::test_documents_waiting_on_the_ai_provider_show_in_the_banner`, `test_extraction_queue.py::test_each_reading_keeps_the_whole_call_record_without_text`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-13"></a>
+
+### TC-OPS-13: The app image runs as one non-root process on a read-only root, holds no real document, and refuses a bad configuration
+
+**Priority:** High · **How:** Terminal · **Refs:** GL-4, DEC-13, DEC-101, ARCHITECTURE 18.1
+
+**Steps**
+
+1. Start Docker.
+2. Run scripts/container_check.sh.
+
+**Expected:** The image builds (about 611 MB) and the app becomes healthy with no capabilities, no-new-privileges and a read-only root. It runs as the app user, /data is writable, Tesseract is present, exactly one app process runs, and real-docs, tests and docs are not in the image. A pilot with no provider settings, and one naming a provider that is not approved, both refuse to start. The script ends with 'All container checks passed.'
 
 **Latest:** Owner: not recorded.
 

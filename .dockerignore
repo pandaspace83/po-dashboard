@@ -1,0 +1,21 @@
+# DEC-13: real documents, data, secrets and test evidence never go into an image
+real-docs/
+data/
+backups/
+test-evidence/
+evals/
+tests/
+docs/
+.git/
+.venv/
+.venv.nosync/
+.claude/
+**/__pycache__/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+*.pem
+*.key
+*.p12

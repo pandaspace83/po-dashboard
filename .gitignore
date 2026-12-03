@@ -68,3 +68,7 @@ LEARNING_JOURNAL.md
 
 # Claude Code settings for this Mac only (permission allowlist with local paths)
 .claude/
+
+# Per-client deployment files stay out of the public repo (the private deploy repository holds them, DEC-97)
+deploy/app.env
+deploy/secrets/
