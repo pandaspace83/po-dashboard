@@ -23,6 +23,7 @@ from po_dashboard.mail.gmail_connect import disconnect as disconnect_gmail
 from po_dashboard.mail.gmail_connect import save_client
 from po_dashboard.mail.graph import GraphError, GraphSource, check_one_mailbox
 from po_dashboard.mail.graph_auth import GraphTokens
+from po_dashboard.mail.graph_connect import connect_graph
 from po_dashboard.ops import backup, logs, offsite
 from po_dashboard.secrets_store import SecretsError, open_secrets
 from po_dashboard.web import create_app
@@ -113,6 +114,12 @@ def build_parser() -> argparse.ArgumentParser:
     check = boxes.add_parser("check", help="Microsoft 365: the app reads its own mailbox and is refused another one")
     check.add_argument("--mailbox", required=True, help="the purchasing mailbox the app is set up for")
     check.add_argument("--other", required=True, help="another mailbox in the company, which must be refused")
+    link = boxes.add_parser(
+        "connect-graph", help="Microsoft 365: run the one-mailbox check, then record the mailbox the app reads"
+    )
+    link.add_argument("--mailbox", required=True, help="the purchasing mailbox the app is set up for")
+    link.add_argument("--other", required=True, help="another mailbox in the company, which must be refused")
+    link.add_argument("--days", type=int, default=0, help="also read this many days of older mail (default 0)")
     boxes.add_parser("disconnect-gmail", help="forget the saved Gmail sign-in").add_argument("address")
     return parser
 
@@ -124,6 +131,12 @@ def run_mailbox_command(db: Session, args: argparse.Namespace) -> int:
     try:
         if args.mailbox_command == "check":
             return run_graph_check(Settings.from_env(), args.mailbox, args.other)
+        if args.mailbox_command == "connect-graph":
+            if run_graph_check(Settings.from_env(), args.mailbox, args.other) != 0:
+                return 1  # the refusal test did not pass: nothing is recorded (DEC-101 (4))
+            box = connect_graph(db, args.mailbox, days=args.days)
+            print(f"Recorded {box.address}. Mail from {day(box.read_since)} on will be read.")
+            return 0
         if args.mailbox_command == "gmail-client":
             save_client(keychain, getpass.getpass("Google client id: "), getpass.getpass("Google client secret: "))
             print("Saved in the Keychain.")
@@ -134,7 +147,7 @@ def run_mailbox_command(db: Session, args: argparse.Namespace) -> int:
         else:
             disconnect_gmail(db, keychain, args.address)
             print(f"Disconnected {args.address}. Mail already stored stays.")
-    except gmail_auth.GmailError as problem:
+    except (gmail_auth.GmailError, GraphError) as problem:
         print(problem, file=sys.stderr)
         return 1
     return 0

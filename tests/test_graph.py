@@ -287,3 +287,30 @@ def test_the_refusal_test_does_not_pass_when_the_app_cannot_read_its_own_mailbox
 
     ok, words = check_one_mailbox(*_two_mailboxes(set()))
     assert not ok and "proves nothing" in words
+
+
+def test_connect_graph_records_one_mailbox_and_refuses_a_second(tmp_path: Path) -> None:
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from po_dashboard.config import Settings
+    from po_dashboard.db.mail import Mailbox
+    from po_dashboard.db.migrate import upgrade
+    from po_dashboard.mail.graph import GraphError
+    from po_dashboard.mail.graph_connect import connect_graph
+
+    engine = upgrade(Settings(data_dir=tmp_path))
+    with Session(engine) as db:
+        box = connect_graph(db, " Purchasing@Client.example ", days=3)
+        assert (box.address, box.provider, box.state) == ("purchasing@client.example", "graph", "connected")
+        assert box.read_since is not None
+        again = connect_graph(db, "purchasing@client.example")  # the same address again is fine
+        assert again.id == box.id
+        with pytest.raises(GraphError, match="already connected"):
+            connect_graph(db, "someone.else@client.example")
+        with pytest.raises(GraphError, match="not valid"):
+            connect_graph(db, "not an address")
+        with pytest.raises(GraphError, match="between 0 and 365"):
+            connect_graph(db, "purchasing@client.example", days=366)
+        assert len(db.scalars(select(Mailbox)).all()) == 1
+    engine.dispose()
