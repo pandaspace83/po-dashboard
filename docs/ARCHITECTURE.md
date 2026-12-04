@@ -1514,9 +1514,14 @@ Anthropic.
   twins; Linux keeps a process's peak memory across `exec`, so the memory test caps address space instead; the golden
   set's pictures differ byte for byte between FreeType builds, so off the Mac only their names are compared; a tmpfs
   `/tmp` is `noexec` unless asked, which the tests need and the app does not. Actions are pinned by commit
-  (`actions/checkout` v4.4.0, `astral-sh/setup-uv` v6.8.0); to update one, look up the new tag's commit and change both
-  jobs. The tagged-image push to the registry is not built yet.
-- **The image:** each tagged commit's image goes to GitHub's container registry. The code is public anyway, and the
+  (`actions/checkout` v7.0.1, `astral-sh/setup-uv` v10.4.0); Dependabot proposes the update with the new commit, and a
+  change is merged once both jobs are green.
+- **The image:** each tagged commit's image goes to GitHub's container registry.
+  **Built (GL-4, 2026-12-04; TC-OPS-17):** `.github/workflows/release.yml` runs on a `vN.N.N` tag only. It refuses a commit
+  that is not on main or whose `macos` and `linux` jobs have not both passed, signs in with the job's own token (no
+  stored secret) and runs `scripts/release_image.sh`: build, check that nothing that must stay out is in the image, start
+  it, push under the version and the commit id, print the digest. It has run only against a local registry; the first
+  tag is its first real run (GL-5). The code is public anyway, and the
   image holds no secret and no data. The private deploy repository pins the image by digest and holds the compose file,
   the WSL settings and the install and backup scripts, with no secrets.
 - **Update:** back up, pull the new digest, restart; the app migrates at start after its own safety copy (§11).

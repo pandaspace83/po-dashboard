@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**258 cases:** 64 Critical, 168 High, 26 Medium; 7 terminal, 168 automated, 79 browser, 4 owner only.
+**259 cases:** 64 Critical, 169 High, 26 Medium; 8 terminal, 168 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -235,6 +235,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-OPS-14](#tc-ops-14) | On Linux every document is read in the reader container, as its own user, with no network, data or writes, and a reader that is set up wrongly reads nothing | Critical | Terminal | — | — |
 | [TC-OPS-15](#tc-ops-15) | Each night the app makes an encrypted restic backup of the database and every original, keeps 35, says when it fails, and restores it | Critical | Automated | Automated tests | — |
 | [TC-OPS-16](#tc-ops-16) | The whole test suite passes on Linux with every document read through the reader container, in CI on every push | Critical | Terminal | — | — |
+| [TC-OPS-17](#tc-ops-17) | A version tag on a commit that passed CI pushes the runtime image to GitHub's registry, and an image with anything that must stay out is refused | High | Terminal | — | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
 | [TC-DRAFT-01](#tc-draft-01) | A flagged line gets a fixed-template draft for each reason, filled from the records | High | Automated | Automated tests | — |
@@ -4649,6 +4650,24 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** The image's test stage runs pytest as the app user with the app pointed at the reader container's socket, so every document the tests read, the hostile ones included (DEC-53's bombs and loops), goes through the container's fence. The tests that stand in for the macOS reading path skip themselves there; their Linux twins stop a reading at its time limit and keep a hostile file name or kind from ever reaching the reader. Nothing of any reading is left in the reader afterwards. The script ends with 'All Linux tests passed.' GitHub's Linux job also runs ruff, mypy, the real-documents guard, the test record check and scripts/container_check.sh.
 
 **Automated tests:** `test_hostile.py::test_a_reading_past_its_time_limit_is_stopped_in_the_reader_container_and_the_next_one_works`, `test_hostile.py::test_a_hostile_file_name_or_kind_is_cleaned_before_it_is_sent_to_the_reader`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-17"></a>
+
+### TC-OPS-17: A version tag on a commit that passed CI pushes the runtime image to GitHub's registry, and an image with anything that must stay out is refused
+
+**Priority:** High · **How:** Terminal · **Refs:** GL-4, DEC-13, ARCHITECTURE 18.9
+
+**Steps**
+
+1. Start Docker and a local registry (docker run -d -p 127.0.0.1:5055:5000 registry:2).
+2. In a clean committed copy, run scripts/release_image.sh localhost:5055/test/po-dashboard v0.0.1.
+3. Run it again with the tag 'main', and with an upper-case registry name.
+4. Read the registry's tag list (curl localhost:5055/v2/test/po-dashboard/tags/list).
+
+**Expected:** The script builds the image, finds no real-docs, tests, data, .git, deploy folder, key, env file or database in it, starts it, pushes it under the version tag and the commit's short id, and prints its digest. A tag that is not vN.N.N and a name with capitals are refused before anything is built. The release workflow (.github/workflows/release.yml) runs only on a tag, and only releases a commit that is on main and whose macos and linux jobs both passed.
 
 **Latest:** Owner: not recorded.
 

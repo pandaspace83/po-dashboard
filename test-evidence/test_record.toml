@@ -2610,6 +2610,18 @@ expected = "The image's test stage runs pytest as the app user with the app poin
 tests = ["test_hostile.py::test_a_reading_past_its_time_limit_is_stopped_in_the_reader_container_and_the_next_one_works", "test_hostile.py::test_a_hostile_file_name_or_kind_is_cleaned_before_it_is_sent_to_the_reader"]
 
 [[case]]
+id = "TC-OPS-17"
+area = "Operations"
+title = "A version tag on a commit that passed CI pushes the runtime image to GitHub's registry, and an image with anything that must stay out is refused"
+priority = "High"
+kind = "terminal"
+refs = ["GL-4", "DEC-13", "ARCHITECTURE 18.9"]
+steps = ["Start Docker and a local registry (docker run -d -p 127.0.0.1:5055:5000 registry:2).", "In a clean committed copy, run scripts/release_image.sh localhost:5055/test/po-dashboard v0.0.1.", "Run it again with the tag 'main', and with an upper-case registry name.", "Read the registry's tag list (curl localhost:5055/v2/test/po-dashboard/tags/list)."]
+expected = "The script builds the image, finds no real-docs, tests, data, .git, deploy folder, key, env file or database in it, starts it, pushes it under the version tag and the commit's short id, and prints its digest. A tag that is not vN.N.N and a name with capitals are refused before anything is built. The release workflow (.github/workflows/release.yml) runs only on a tag, and only releases a commit that is on main and whose macos and linux jobs both passed."
+tests = []
+result = "04/12/2026, Claude: the script ran against a local registry: v0.0.1 and the commit id were pushed, the two bad names were refused. The first run caught its own mistake (the system's certificate files under /etc/ssl were counted as leftovers), so the check now looks only in the app's own folders. The workflow itself has not run: it needs the first tag, which only the owner pushes (GL-5)."
+
+[[case]]
 id = "TC-GMAIL-01"
 area = "Gmail end to end"
 title = "18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should"

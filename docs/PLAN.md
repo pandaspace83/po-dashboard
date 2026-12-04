@@ -556,7 +556,7 @@ the build steps suit Sonnet.
   (DEC-101 (2)); the gap shown on a closed line billed beyond shipped (DEC-99); model, provider and token logging
   (DEC-98 (4)); the branch `fewer-touches` with DEC-87 narrowed and its extra tests (DEC-102 (3), PD-10.2). Opus review
   of the sandbox.
-- [ ] GL-4 Portability: the container (one app process); secrets off the Keychain; the Microsoft Graph connector on
+- [x] GL-4 Portability: the container (one app process); secrets off the Keychain; the Microsoft Graph connector on
   `MailSource`, limited to one mailbox, with the refusal test (DEC-101 (4); was PD-6.1, 6.2, 6.8); the provider adapter
   in the gateway with the approved-provider list; automated encrypted backups (PD-6.5); Linux CI.
   **Progress 2026-12-03:** secrets as read-only files (TC-OPS-10) done; the Graph connector `GraphSource`, its MSAL
@@ -568,9 +568,14 @@ the build steps suit Sonnet.
   `scripts/container_check.sh` (TC-OPS-13). The reader container (§18.2) is built and passes the same script (TC-OPS-14);
   running it found and fixed DEF-050 to DEF-052. Nightly encrypted backups with restic (PD-6.5) are built and pass
   the real restic in the real image (TC-OPS-15). Linux CI (a `linux` job beside the macOS one) runs the whole suite
-  in the image's test stage against the reader container, with Actions pinned by commit (TC-OPS-16); it has run locally
-  in Docker and is yet to run on GitHub. **GL-4 is done once the first Linux run on GitHub is green.** Still to do from
-  GL-4's side: the reader's security review on Opus (with the GL-5 review), and pushing a tagged image to the registry.
+  in the image's test stage against the reader container, with Actions pinned by commit (TC-OPS-16). **Done
+  2026-12-04:** the first Linux run on GitHub is green (both jobs, commit 9b10dd1, run 47231195813), and stays green
+  after the 2026-12-04 dependency clean-up (Pillow 13.0.0, reportlab 5.1.2, xlsxwriter 3.3.5, fastapi 0.165.1, ruff
+  0.17.6; the 30 golden-set PDFs regenerated, identical in text, positions and pixels; Actions at checkout v7.0.1 and
+  setup-uv v10.4.0). The tagged-image push is built (`.github/workflows/release.yml`, `scripts/release_image.sh`,
+  TC-OPS-17): it runs on a `vN.N.N` tag only, on a commit that is on main with both CI jobs green, and has been tried
+  against a local registry; its first real run is the first tag (GL-5). The reader's security review on Opus moves to
+  GL-5, with that step's review.
 - [ ] GL-5 **Pilot go-live** on the client's PC. **First (owner, 2026-12-02): a pre-deployment checklist written in
   OPERATIONS and walked through item by item with the owner; nothing is installed until every item is checked.** The
   must-haves: the client's written OK (including Claude reading documents), the reader refusing to run without its
