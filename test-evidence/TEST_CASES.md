@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**259 cases:** 64 Critical, 169 High, 26 Medium; 8 terminal, 168 automated, 79 browser, 4 owner only.
+**261 cases:** 66 Critical, 169 High, 26 Medium; 10 terminal, 168 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -236,6 +236,8 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-OPS-15](#tc-ops-15) | Each night the app makes an encrypted restic backup of the database and every original, keeps 35, says when it fails, and restores it | Critical | Automated | Automated tests | — |
 | [TC-OPS-16](#tc-ops-16) | The whole test suite passes on Linux with every document read through the reader container, in CI on every push | Critical | Terminal | — | — |
 | [TC-OPS-17](#tc-ops-17) | A version tag on a commit that passed CI pushes the runtime image to GitHub's registry, and an image with anything that must stay out is refused | High | Terminal | — | — |
+| [TC-OPS-18](#tc-ops-18) | The install script refuses a wrong setting before it changes anything, saves secrets read-only, never prints or replaces one, and can be run again | Critical | Terminal | — | — |
+| [TC-OPS-19](#tc-ops-19) | Pilot dry run on the Mac: the installed settings start the real two containers, the fences hold, and the nightly backup restores | Critical | Terminal | — | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
 | [TC-DRAFT-01](#tc-draft-01) | A flagged line gets a fixed-template draft for each reason, filled from the records | High | Automated | Automated tests | — |
@@ -4562,7 +4564,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 
 **Expected:** GraphSource passes the shared mail contract. Every request is a GET to graph.microsoft.com under the one mailbox's path; an address that could change the path is refused; a saved position or next link pointing elsewhere is never followed. Pages are followed, removed items skipped, a forgotten delta link re-reads the window, 429 and 503 wait for Retry-After, a refusal is in fixed words. The sign-in asks only for the default scope and never repeats Microsoft's error text; the tenant and app ids are plain settings that cannot change the sign-in address, and the scanner takes secrets from the store the profile calls for. mailbox check passes only if the own mailbox reads and the other is refused.
 
-**Automated tests:** `test_graph.py::TestGraphSource::test_it_scans_the_inbox_and_sent_items`, `test_graph.py::TestGraphSource::test_an_empty_folder_gives_nothing_and_a_position`, `test_graph.py::TestGraphSource::test_each_message_comes_once`, `test_graph.py::TestGraphSource::test_a_message_that_arrives_later_is_returned_once`, `test_graph.py::TestGraphSource::test_the_bytes_are_handed_over_unchanged`, `test_graph.py::TestGraphSource::test_a_batch_limit_loses_nothing_and_repeats_nothing`, `test_graph.py::TestGraphSource::test_the_two_folders_are_separate`, `test_graph.py::TestGraphSource::test_a_position_it_does_not_understand_means_start_again`, `test_graph.py::TestGraphSource::test_an_unknown_folder_is_refused`, `test_graph.py::TestGraphSource::test_health_is_ok_and_then_says_what_is_wrong_without_raising`, `test_graph.py::TestGraphSource::test_reading_changes_nothing`, `test_graph.py::TestGraphSource::test_it_has_no_way_to_change_a_mailbox`, `test_graph.py::test_every_request_is_a_get_to_graph_under_the_one_mailbox`, `test_graph.py::test_a_mailbox_address_that_could_change_the_path_is_refused`, `test_graph.py::test_a_position_pointing_elsewhere_is_not_followed`, `test_graph.py::test_a_next_link_to_another_address_is_refused`, `test_graph.py::test_a_delta_link_graph_forgets_means_read_the_window_again`, `test_graph.py::test_throttling_waits_for_retry_after_then_succeeds`, `test_graph.py::test_a_refusal_of_the_mailbox_says_so_in_fixed_words`, `test_graph.py::test_the_sign_in_asks_for_the_default_scope_and_never_repeats_microsofts_error_text`, `test_graph.py::test_the_refusal_test_passes_only_when_the_other_mailbox_is_refused`, `test_graph.py::test_the_refusal_test_does_not_pass_when_the_app_cannot_read_its_own_mailbox`, `test_graph.py::test_missing_secrets_are_reported_without_naming_values`, `test_graph.py::test_the_tenant_and_app_ids_are_plain_settings_that_cannot_change_the_sign_in_address`, `test_graph.py::test_the_scanner_reads_secrets_from_the_store_the_profile_calls_for`, `test_mail_readonly.py::test_the_mail_package_calls_nothing_that_changes_a_mailbox_or_a_file`, `test_mail_readonly.py::test_the_mail_package_names_no_write_address_or_scope`
+**Automated tests:** `test_graph.py::test_connect_graph_records_one_mailbox_and_refuses_a_second`, `test_graph.py::TestGraphSource::test_it_scans_the_inbox_and_sent_items`, `test_graph.py::TestGraphSource::test_an_empty_folder_gives_nothing_and_a_position`, `test_graph.py::TestGraphSource::test_each_message_comes_once`, `test_graph.py::TestGraphSource::test_a_message_that_arrives_later_is_returned_once`, `test_graph.py::TestGraphSource::test_the_bytes_are_handed_over_unchanged`, `test_graph.py::TestGraphSource::test_a_batch_limit_loses_nothing_and_repeats_nothing`, `test_graph.py::TestGraphSource::test_the_two_folders_are_separate`, `test_graph.py::TestGraphSource::test_a_position_it_does_not_understand_means_start_again`, `test_graph.py::TestGraphSource::test_an_unknown_folder_is_refused`, `test_graph.py::TestGraphSource::test_health_is_ok_and_then_says_what_is_wrong_without_raising`, `test_graph.py::TestGraphSource::test_reading_changes_nothing`, `test_graph.py::TestGraphSource::test_it_has_no_way_to_change_a_mailbox`, `test_graph.py::test_every_request_is_a_get_to_graph_under_the_one_mailbox`, `test_graph.py::test_a_mailbox_address_that_could_change_the_path_is_refused`, `test_graph.py::test_a_position_pointing_elsewhere_is_not_followed`, `test_graph.py::test_a_next_link_to_another_address_is_refused`, `test_graph.py::test_a_delta_link_graph_forgets_means_read_the_window_again`, `test_graph.py::test_throttling_waits_for_retry_after_then_succeeds`, `test_graph.py::test_a_refusal_of_the_mailbox_says_so_in_fixed_words`, `test_graph.py::test_the_sign_in_asks_for_the_default_scope_and_never_repeats_microsofts_error_text`, `test_graph.py::test_the_refusal_test_passes_only_when_the_other_mailbox_is_refused`, `test_graph.py::test_the_refusal_test_does_not_pass_when_the_app_cannot_read_its_own_mailbox`, `test_graph.py::test_missing_secrets_are_reported_without_naming_values`, `test_graph.py::test_the_tenant_and_app_ids_are_plain_settings_that_cannot_change_the_sign_in_address`, `test_graph.py::test_the_scanner_reads_secrets_from_the_store_the_profile_calls_for`, `test_mail_readonly.py::test_the_mail_package_calls_nothing_that_changes_a_mailbox_or_a_file`, `test_mail_readonly.py::test_the_mail_package_names_no_write_address_or_scope`
 
 **Latest:** Owner: not recorded.
 
@@ -4668,6 +4670,40 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 4. Read the registry's tag list (curl localhost:5055/v2/test/po-dashboard/tags/list).
 
 **Expected:** The script builds the image, finds no real-docs, tests, data, .git, deploy folder, key, env file or database in it, starts it, pushes it under the version tag and the commit's short id, and prints its digest. A tag that is not vN.N.N and a name with capitals are refused before anything is built. The release workflow (.github/workflows/release.yml) runs only on a tag, and only releases a commit that is on main and whose macos and linux jobs both passed.
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-18"></a>
+
+### TC-OPS-18: The install script refuses a wrong setting before it changes anything, saves secrets read-only, never prints or replaces one, and can be run again
+
+**Priority:** Critical · **How:** Terminal · **Refs:** GL-5, ARCHITECTURE 18.4, OPERATIONS 17
+
+**Steps**
+
+1. Start Docker.
+2. Run scripts/install_check.sh (it runs deploy/install.sh in a throwaway Ubuntu container with made-up secrets).
+
+**Expected:** Ten wrong settings (an image not pinned by digest, a bad tenant id, a bad mailbox, the same mailbox twice, a host with no dot, a non-Claude model, an unknown effort, a zero token ceiling, 999 days, a Linux path for the backup folder) are each refused with STOP before anything is written. A good run saves the four secrets as owner-only files (0400, owner 10001, folder 0500), cleans the thumbprint, writes the settings with the host, the one approved provider and the image digest, turns off the C: drive and Windows programs in wsl.conf, and puts the one backup folder in fstab with its spaces escaped. No secret is in a settings file or printed (the backup password is shown once, by design). A second run keeps every secret, so the backup password is never replaced, and does not repeat the fstab line. A missing secret stops a non-interactive run. The script ends with 'All install checks passed.'
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-19"></a>
+
+### TC-OPS-19: Pilot dry run on the Mac: the installed settings start the real two containers, the fences hold, and the nightly backup restores
+
+**Priority:** Critical · **How:** Terminal · **Refs:** GL-5, OPERATIONS 17 D1 to D5, E1 to E3, ARCHITECTURE 18.1, 18.3, 18.7
+
+**Steps**
+
+1. Start Docker.
+2. Run scripts/pilot_dry_run.sh (about 4 minutes). It runs deploy/install.sh, starts deploy/compose.yaml as the pilot profile with made-up secrets, and checks each item.
+
+**Expected:** The app is healthy as the pilot profile. A missing host name, no HTTPS and a provider off the approved list are each refused, naming the setting. The app answers its own host name and refuses another. With the reader stopped the app sees no sandbox, and with it back reading resumes. No secret shows in compose config, docker inspect, the image history or the settings files; the app sees its four secrets read-only and cannot write there. The first admin can be created and listed. The nightly backup runs with the real restic and the installed password, the banner is quiet, one snapshot is in the repository, a restore into an empty folder opens with the same account, and a wrong password does not open the backup. The script ends with 'All pilot dry-run checks passed.' D6 (mail is never sent, moved or deleted) is tests/test_mail_readonly.py.
+
+**Automated tests:** `test_mail_readonly.py::test_no_module_in_the_app_can_send_mail`, `test_mail_readonly.py::test_the_mail_package_calls_nothing_that_changes_a_mailbox_or_a_file`, `test_mail_readonly.py::test_the_mail_package_names_no_write_address_or_scope`
 
 **Latest:** Owner: not recorded.
 

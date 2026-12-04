@@ -269,6 +269,8 @@ the list with Claude, item by item.** Must-haves only; the extras in part F are 
 gets its own list on top of this one. Tick a line only when the "How we know" column has been done, not when it is
 believed. Write the date and who checked beside each tick; this list is the record.
 
+**Rehearsed 2026-12-04 on the owner's Mac in Docker:** parts D and E pass there (`scripts/pilot_dry_run.sh`, TC-OPS-19) and the install script's checks pass (`scripts/install_check.sh`, TC-OPS-18). They are still to be ticked on the client's PC, because WSL, Tailscale and the real OneDrive folder are involved.
+
 Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticked the same day on the owner's word that the client's approvals are in hand; the written copies belong in `real-docs/` (laptop-only), and A4's spending limit is still seen on the client's screen at the PC.**
 
 ### A. The client says yes, in writing (OPEN-47 (a) to (e))
@@ -328,10 +330,11 @@ in the first week; the client knows who to call and what "documents are waiting"
 
 These are found by writing the list; each needs a task and, when built, a test case:
 
-1. **The install script** in the private deploy repository: writes `/etc/wsl.conf`, creates the secrets folder and asks
-   for each secret without echoing it, writes `app.env`, starts the compose file. (Today only `deploy/compose.yaml` is here.)
+1. **The install script**: written (`deploy/install.sh`, with `po-dashboard mailbox connect-graph` for the mailbox) and
+   tested in Ubuntu (TC-OPS-18). Still to try on the PC itself: the WSL restart, the drive mount and Docker.
 2. **The Windows scheduled task** that starts WSL at boot with nobody signed in (C5), and a check that it did.
 3. **The Tailscale set-up note** (serve, not Funnel, with the client's Microsoft sign-in) in the private repository.
+   The administrator's written steps are done: `docs/ADMIN_STEPS.md`.
 4. **The first real tag** (`v0.1.0`), which is also the first run of the release workflow (TC-OPS-17); the install
    notes pin its digest.
 5. **The soak test:** 24 hours with a restart, on the PC, with made-up documents first (was PD-6.6).

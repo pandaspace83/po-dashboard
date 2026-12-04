@@ -1,8 +1,9 @@
-# The pilot's two containers (ARCHITECTURE 18.1, 18.2). Settings that differ per client (host name, provider, approved
+# On a client's PC the image is pinned by digest in PO_DASHBOARD_IMAGE (install.sh sets it); with it unset, a developer's
+# `docker compose build` makes po-dashboard:dev. The pilot's two containers (ARCHITECTURE 18.1, 18.2). Settings that differ per client (host name, provider, approved
 # list, model, effort, token ceiling, Microsoft 365 ids) live in the private deploy repository's env file, never here.
 services:
   app:
-    image: po-dashboard:${PO_DASHBOARD_VERSION:-dev}
+    image: ${PO_DASHBOARD_IMAGE:-po-dashboard:${PO_DASHBOARD_VERSION:-dev}}
     build: ..
     network_mode: host # listens on 127.0.0.1:8000 only; Tailscale on the same machine fronts it
     restart: unless-stopped
@@ -32,7 +33,7 @@ services:
   # no secrets, nothing writable but its socket. Root inside, with only the two capabilities that start a process as
   # another user; its group is the app's, so the socket it makes is the app's to use and no one else's.
   reader:
-    image: po-dashboard:${PO_DASHBOARD_VERSION:-dev}
+    image: ${PO_DASHBOARD_IMAGE:-po-dashboard:${PO_DASHBOARD_VERSION:-dev}}
     command: [reader]
     init: true # an init in front reaps a stopped reader's orphaned children (DEF-052)
     user: "0:10001"
