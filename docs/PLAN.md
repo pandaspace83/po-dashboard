@@ -576,7 +576,8 @@ the build steps suit Sonnet.
   TC-OPS-17): it runs on a `vN.N.N` tag only, on a commit that is on main with both CI jobs green, and has been tried
   against a local registry; its first real run is the first tag (GL-5). The reader's security review on Opus moves to
   GL-5, with that step's review.
-- [ ] GL-5 **Pilot go-live** on the client's PC. **First (owner, 2026-12-02): a pre-deployment checklist written in
+- [ ] GL-5 **Pilot go-live** on the client's PC. **Started 2026-12-04: the checklist is written (OPERATIONS §17, parts A to
+  G; A1 to A5, the client's approvals, ticked on the owner's word).** **First (owner, 2026-12-02): a pre-deployment checklist written in
   OPERATIONS and walked through item by item with the owner; nothing is installed until every item is checked.** The
   must-haves: the client's written OK (including Claude reading documents), the reader refusing to run without its
   sandbox, mail access limited to one mailbox, no public access, WSL unable to see the C: drive, backups with one

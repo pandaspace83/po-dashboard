@@ -261,3 +261,80 @@ use a different account, disconnect the first.
 for that mailbox, Home's last-scan tile ages, and the mailbox is marked *needs reconnect*. Run `connect-gmail` again; no
 mail is lost, because the saved position is kept. `uv run po-dashboard mailbox disconnect-gmail ADDRESS` forgets the saved
 sign-in (the mail already stored stays).
+
+## 17. Pre-deployment checklist: the pilot on the client's PC (GL-5, owner 2026-12-02)
+
+**Nothing is installed on the client's PC until every item in parts A to E is ticked, and the owner has walked through
+the list with Claude, item by item.** Must-haves only; the extras in part F are advice, not gates. Production (GL-7)
+gets its own list on top of this one. Tick a line only when the "How we know" column has been done, not when it is
+believed. Write the date and who checked beside each tick; this list is the record.
+
+Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticked the same day on the owner's word that the client's approvals are in hand; the written copies belong in `real-docs/` (laptop-only), and A4's spending limit is still seen on the client's screen at the PC.**
+
+### A. The client says yes, in writing (OPEN-47 (a) to (e))
+
+| # | Check | How we know | Who | Status |
+|---|---|---|---|---|
+| A1 | The client approves the pilot on their PC. | A written message (email is enough) naming the PC and the pilot. | Client | [x] 2026-12-04, owner |
+| A2 | The client approves Claude (Anthropic) as the AI provider, knowing documents are sent to it (DEC-98 (2)). | Written, and the approved-provider list in the app's settings names only that provider. Until then only made-up documents go to any provider. | Client | [x] 2026-12-04, owner |
+| A3 | The client's IT allows WSL2, Docker Engine and Tailscale on the PC (OPEN-35 (a), OPEN-47 (b)). | Written answer. | Client | [x] 2026-12-04, owner |
+| A4 | The Anthropic account is opened and paid by the client, with a monthly spending limit set in the console (DEC-100). | The client's administrator shows the limit screen; the key is created by them and typed in by them. | Client | [x] 2026-12-04, owner |
+| A5 | The forwarding rule exists (OPEN-44) and the client has named their buyers. | One test forward arrives in the purchasing mailbox. The app's approved-buyers list (DEC-101 (3)) is built with Phase 10 (PD-10.4), after the pilot starts: until then a person accepts every document. | Client + owner | [x] 2026-12-04, owner |
+
+### B. Microsoft 365: one mailbox only (DEC-101 (4), ARCHITECTURE 18.5)
+
+| # | Check | How we know | Who | Status |
+|---|---|---|---|---|
+| B1 | The app is registered by the client's administrator with `Mail.Read` (application) only, a certificate and no other permission. | The administrator's screen of the registration; the permission list has one line. | Client's admin | [ ] |
+| B2 | An Exchange access policy limits that registration to the purchasing mailbox. | `po-dashboard mailbox check --mailbox <purchasing> --other <another mailbox>` exits 0: the own mailbox reads and the other is refused. **Run on the PC; keep the output.** | Owner + admin | [ ] |
+| B3 | The certificate's private key is in the secrets folder only, and the client holds a copy of the key and its renewal date. | `ls -l /run/secrets` shows mode 0400 owned by the app; the renewal date is in the client's calendar. | Client's admin | [ ] |
+
+### C. The PC and WSL (ARCHITECTURE 18.1, 18.8). About an hour at the PC; the pilot's biggest unknown
+
+| # | Check | How we know | Who | Status |
+|---|---|---|---|---|
+| C1 | The PC is Windows 11, on all the time, with 32 GB or the memory the app needs, disk encrypted (BitLocker or the Windows equivalent) and Windows Update on. | System info; the encryption screen. | Owner | [ ] |
+| C2 | WSL2 with Ubuntu and systemd on; `/etc/wsl.conf` has `automount` off (Linux cannot see C: and QuickBooks), `interop` off and `mountFsTab` on. | In WSL: `ls /mnt/c` is empty or missing; `cmd.exe` does not run. | Owner | [ ] |
+| C3 | Docker Engine (not Docker Desktop) runs in WSL; the app and reader containers start from the pinned image. | `docker ps` shows both healthy; the image digest is the one written in the install notes. | Owner | [ ] |
+| C4 | The app is reached only over Tailscale, signed in with the client's Microsoft accounts. **Never Funnel**, no router port forwarded. | From a laptop on the tailnet the page opens; from a phone off the tailnet it does not; `tailscale funnel status` shows off; the app listens on 127.0.0.1 only. | Owner | [ ] |
+| C5 | After a Windows restart, with nobody signed in, everything comes back by itself, including after an update restart. | Restart the PC, wait 10 minutes, open the page from a laptop. Do it twice. | Owner | [ ] |
+
+### D. The app's own fences
+
+| # | Check | How we know | Who | Status |
+|---|---|---|---|---|
+| D1 | The profile is `pilot` and the app refuses a wrong setting. | The app starts; a deliberately wrong setting (for instance a missing allowed host) is refused by name (see TC-OPS-07). | Owner | [ ] |
+| D2 | The reader refuses to run without its sandbox. | Stop the reader container: a document waits and an alert shows; nothing is read in the app's own process (TC-OPS-08, TC-OPS-14). | Owner | [ ] |
+| D3 | No secret is in a file in the repo, an environment variable, a log or the image. | `docker inspect` shows none; the release script's check passes; `scripts/check_no_real_docs.py` passes. | Owner | [ ] |
+| D4 | The first admin and every person's account exist; nobody uses a shared password (§10). | `po-dashboard user list`. | Owner | [ ] |
+| D5 | The model call goes only to the approved provider, with the daily token ceiling set. | One test document (made-up) reads; the call record shows the provider, model, tokens; a call to a provider not on the list is refused (TC-OPS-12). | Owner | [ ] |
+| D6 | Mail is never sent, moved or deleted by the app. | The test that enforces it passes in the release's CI (DEC-07). | Owner | [ ] |
+
+### E. Backups and getting back (ARCHITECTURE 18.7, §6 above)
+
+| # | Check | How we know | Who | Status |
+|---|---|---|---|---|
+| E1 | The nightly encrypted backup runs and the banner stays quiet. | A backup shows in `restic snapshots` the next morning; the app shows no "no backup for 36 hours" banner. | Owner | [ ] |
+| E2 | **One restore test**, on a different folder, from the backup and the key the client holds. | `po-dashboard restore --from-restic ... --into <empty folder>` finishes; the restored database opens and lists the same POs. Write down how long it took. | Owner + client | [ ] |
+| E3 | The backup password is held by the client (not only on the PC). | The client's administrator confirms where it is kept. | Client | [ ] |
+
+### F. Cheap extras (advice; the owner decides each)
+
+Windows Firewall and Defender on; a spending alert at the AI provider; the PC does not sleep; the app's logs are checked
+in the first week; the client knows who to call and what "documents are waiting" means; a plan for switching the app off
+(stop both containers, revoke the Microsoft 365 registration, revoke the AI key).
+
+### G. Still to build before the walk-through (GL-5 work, not yet written)
+
+These are found by writing the list; each needs a task and, when built, a test case:
+
+1. **The install script** in the private deploy repository: writes `/etc/wsl.conf`, creates the secrets folder and asks
+   for each secret without echoing it, writes `app.env`, starts the compose file. (Today only `deploy/compose.yaml` is here.)
+2. **The Windows scheduled task** that starts WSL at boot with nobody signed in (C5), and a check that it did.
+3. **The Tailscale set-up note** (serve, not Funnel, with the client's Microsoft sign-in) in the private repository.
+4. **The first real tag** (`v0.1.0`), which is also the first run of the release workflow (TC-OPS-17); the install
+   notes pin its digest.
+5. **The soak test:** 24 hours with a restart, on the PC, with made-up documents first (was PD-6.6).
+6. **The engineering review** (`docs/ENGINEERING_REVIEW.md`) refreshed and sent to the owner before go-live, as the
+   owner's standing rule asks.
+7. **The Opus security review** of the reader and the pilot's set-up (deferred from GL-4).
