@@ -49,6 +49,25 @@ It never turns on **Funnel**, Tailscale's way of opening an app to the whole int
 and the PC is given the tag with `tailscale up --advertise-tags=tag:po-dashboard` by the administrator (tags need the
 administrator's approval). Everything not allowed is refused, including the PC reaching anyone else.
 
+## Support from home (optional; OPERATIONS 18 and the client's written OK, A6)
+
+For the first weeks the owner may look after the pilot from home. The administrator turns it on and off, and it ends on
+a date they set. Two parts, both off by default:
+
+1. On the PC: `install.sh ... --enable-support-access` (a user `po-support` who can run five fixed commands as root and
+   nothing else), then `tailscale-setup.sh --support-ssh on`.
+2. In the access controls, an SSH rule that lets only the owner in, only as that user, and asks for a fresh sign-in:
+
+```json
+"ssh": [
+  { "action": "check", "checkPeriod": "12h", "src": ["owner@example.com"], "dst": ["tag:po-dashboard"], "users": ["po-support"] }
+]
+```
+
+(`owner@example.com` is the owner's own sign-in, invited to the tailnet as a guest or user.) **On the end date:** remove
+that rule, run `tailscale-setup.sh --support-ssh off` and `install.sh ... --disable-support-access`; any one of the three
+ends it. Put the end date in the company calendar when the support is agreed.
+
 ## Checks (OPERATIONS 17 C4)
 
 1. From a laptop on the tailnet: `https://<the name>/` opens the app's sign-in page.

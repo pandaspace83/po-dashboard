@@ -282,6 +282,7 @@ Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticke
 | A3 | The client's IT allows WSL2, Docker Engine and Tailscale on the PC (OPEN-35 (a), OPEN-47 (b)). | Written answer. | Client | [x] 2026-12-04, owner |
 | A4 | The Anthropic account is opened and paid by the client, with a monthly spending limit set in the console (DEC-100). | The client's administrator shows the limit screen; the key is created by them and typed in by them. | Client | [x] 2026-12-04, owner |
 | A5 | The forwarding rule exists (OPEN-44) and the client has named their buyers. | One test forward arrives in the purchasing mailbox. The app's approved-buyers list (DEC-101 (3)) is built with Phase 10 (PD-10.4), after the pilot starts: until then a person accepts every document. | Client + owner | [x] 2026-12-04, owner |
+| A6 | **Only if support from home is wanted:** the client approves it in writing: who (the owner), for how long (an end date), and that it is read-and-restart only (§18). | A written message; the end date is in the client's calendar and the tailnet's access policy. | Client | [ ] |
 
 ### B. Microsoft 365: one mailbox only (DEC-101 (4), ARCHITECTURE 18.5)
 
@@ -345,3 +346,40 @@ These are found by writing the list; each needs a task and, when built, a test c
 6. **The engineering review** (`docs/ENGINEERING_REVIEW.md`) refreshed and sent to the owner before go-live, as the
    owner's standing rule asks.
 7. **The Opus security review** of the reader and the pilot's set-up (deferred from GL-4).
+
+## 18. Watching the pilot from home (GL-5, ARCHITECTURE 18.12)
+
+For the first weeks the owner can watch and support the pilot from home. It is **off until the client approves it in
+writing (A6)**, it lasts to an end date, and it can do five things only.
+
+**What the owner can do (as the user `po-support`, over the client's tailnet):** `status` (which containers run),
+`bundle` (counts, times and fixed words about how the app is doing, no document text), `logs` (the last 300 lines of
+the app's and the reader's logs, which hold ids and counts, never document text), `restart`, and `rollback` (back to the
+image that ran before the last install). Nothing else: no shell as root, no Docker, no files, no data. Each is one fixed
+line in `/etc/sudoers.d/po-dashboard-support`, run by `/opt/po-dashboard/support.sh`.
+
+**What it cannot do:** read the database, the stored documents or the secrets; change the mailbox or any Microsoft
+setting; send anything. (The user has a login on the Linux side and can look around as an ordinary user; the data and
+secrets are readable only by the app's user and root.)
+
+**Turning it on (the client's administrator, with the owner):**
+1. `sudo ./install.sh ... --enable-support-access` (adds the user and its five rules).
+2. `sudo /opt/po-dashboard/tailscale-setup.sh --support-ssh on`, and the tailnet's access policy gets the SSH rule in
+   `docs/TAILSCALE.md`, allowing only the owner, as `po-support`, to the PC.
+
+**Turning it off (on the end date, or any time earlier; the client's administrator needs no one's help):**
+`sudo ./install.sh ... --disable-support-access`, `sudo /opt/po-dashboard/tailscale-setup.sh --support-ssh off`, and
+the SSH rule is removed from the policy. Any one of the three ends it.
+
+**The watch (the owner's Mac):** `scripts/pilot_watch.sh <the app's name on the tailnet>` checks `/health`, runs `status` and
+`bundle`, and prints what needs a look: a mailbox not read for 30 minutes, the reader missing, no good backup for 36
+hours, the disk nearly full, today's token ceiling nearly used, failures piling up. It exits 0 if nothing is red, 1 if
+something is, 2 if the PC could not be reached. `PO_WATCH_NOTIFY=1` makes it tell the owner on the Mac. Run it by hand
+each morning, or from launchd every few hours.
+
+**Without shell access:** `po-dashboard support-bundle --to bundle.json` (inside the app container) makes the same
+bundle; the client's person emails the file, and `po-dashboard support-judge < bundle.json` reads it.
+
+**What to do with a red line:** a mailbox not read: check the Microsoft side (§17 B) and `logs`; the reader missing:
+`restart`; no backup: `logs`, then ask the client's person whether the OneDrive folder is mounted (`status` of the PC);
+a bad update: `rollback`. Write each real event in the test record as a defect only if it was the app's fault.

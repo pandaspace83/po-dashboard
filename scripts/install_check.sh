@@ -6,10 +6,11 @@ cd "$(dirname "$0")/.."
 docker info >/dev/null 2>&1 || { echo "Start Docker first."; exit 1; }
 docker run --rm -v "$PWD/deploy:/deploy:ro" ubuntu:24.04 bash -c '
 set -uo pipefail
+apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq sudo >/dev/null 2>&1 || echo "(sudo could not be installed: the sudoers check will be skipped)"
 fail() { echo "FAIL: $1"; exit 1; }
 ok() { echo "ok: $1"; }
 export PO_INSTALL_ROOT=/t PO_INSTALL_SKIP=wsl,docker
-SRC=/src; mkdir -p $SRC; cp /deploy/install.sh /deploy/compose.yaml /deploy/tailscale-setup.sh $SRC/
+SRC=/src; mkdir -p $SRC; cp /deploy/install.sh /deploy/compose.yaml /deploy/tailscale-setup.sh /deploy/support.sh $SRC/
 FROM=/fixtures; mkdir -p $FROM
 echo "sk-ant-api03-$(printf "x%.0s" $(seq 40))" > $FROM/anthropic-api-key
 printf -- "-----BEGIN PRIVATE KEY-----\nMIIEvQ\n-----END PRIVATE KEY-----\n" > $FROM/graph-certificate-pem
@@ -60,6 +61,41 @@ out2=$(run "${GOOD[@]}") || fail "the second run stopped: $out2"
 [ "$(grep -c "po-dashboard backup folder" /t/etc/fstab)" = 1 ] || fail "fstab line repeated"
 case "$out2" in *"kept: secret backup-password"*) ;; *) fail "second run did not keep the password" ;; esac
 ok "a second run keeps every secret (the backup password is not replaced) and does not repeat the fstab line"
+
+# support access: off unless asked for, five exact commands when on, gone when switched off
+[ ! -e /t/etc/sudoers.d/po-dashboard-support ] || fail "support access was on without being asked for"
+out4=$(run "${GOOD[@]}" --enable-support-access) || fail "enabling support access stopped: $out4"
+SU=/t/etc/sudoers.d/po-dashboard-support
+[ "$(wc -l < $SU)" = 5 ] || fail "the support rules are not exactly five lines"
+grep -q "[*]" $SU && fail "a wildcard in the support rules"
+[ "$(stat -c %a $SU)" = 440 ] || fail "support rules mode"
+if command -v visudo >/dev/null; then visudo -cf $SU >/dev/null || fail "visudo refuses the support rules"; fi
+[ "$(stat -c %a $A/support.sh)" = 755 ] || fail "support.sh mode"
+ok "support access is off unless asked for; when on it is five exact commands (no wildcard), valid for sudo"
+
+# support.sh with a pretend docker: five actions, nothing else
+mkdir -p /fake; printf "#!/bin/sh\necho \"docker \$*\" >> /fake/calls\n" > /fake/docker; chmod +x /fake/docker
+sup() { PATH=/fake:$PATH PO_SUPPORT_DIR=$A bash $A/support.sh "$@"; }
+sup status >/dev/null && grep -q "docker compose ps" /fake/calls || fail "status"
+sup bundle >/dev/null && grep -q "compose exec -T app po-dashboard support-bundle" /fake/calls || fail "bundle"
+sup logs >/dev/null; sup restart >/dev/null
+for bad in "shell" "bundle extra" "" "status; id" "../x"; do
+  sup $bad >/dev/null 2>&1 && fail "support.sh accepted: $bad"
+done
+sup 2>/dev/null && fail "support.sh with no action"
+sup rollback >/dev/null 2>&1 && fail "rollback with nothing to go back to"
+ok "support.sh runs status, bundle, logs and restart, and refuses anything else, extra words, and a rollback with no earlier install"
+
+DIGEST2=$(printf "b%.0s" $(seq 64))
+GOOD2=("${GOOD[@]}"); GOOD2[1]=ghcr.io/owner/po-dashboard@sha256:$DIGEST2
+run "${GOOD2[@]}" >/dev/null || fail "an update run stopped"
+grep -q "@sha256:$DIGEST2" $A/.env && [ -f $A/.env.previous ] && grep -q "@sha256:$DIGEST" $A/.env.previous || fail "the earlier image was not kept"
+sup rollback >/dev/null || fail "rollback"
+grep -q "@sha256:$DIGEST" $A/.env && tail -1 /fake/calls | grep -q "compose up -d --no-build" || fail "rollback did not restore the earlier image"
+ok "an update keeps the earlier image, and rollback puts it back and restarts"
+run "${GOOD[@]}" --disable-support-access >/dev/null || fail "disable stopped"
+[ ! -e $SU ] || fail "support rules still there after disable"
+ok "support access can be switched off again"
 
 rm -rf /t; mkdir -p /fixtures2; cp $FROM/graph-certificate-pem /fixtures2/; cp $FROM/graph-certificate-thumbprint /fixtures2/
 out3=$(run "${GOOD[@]/$FROM//fixtures2}" || true)

@@ -1538,3 +1538,25 @@ and raises no alert.
 Entra sign-in, Caddy, rate limits at the proxy, monitoring and separate-account backups (GL-7); Phase 10's designs
 (PD-10.0); the malware scan (still Open, §10); Litestream, only if the client wants a smaller recovery window than a
 night.
+
+### 18.12 Watching and supporting the pilot (GL-5; the owner's wish: look after it from home for a few weeks)
+
+Nothing watches the app from outside unless the client says so in writing (no telemetry, DEC-98 (4); accounts and data in
+the client's name, DEC-100). Three pieces, none of which gives the owner their documents:
+
+- **The support bundle** (`po-dashboard support-bundle`, `ops/support.py`): one JSON object of counts, times and fixed
+  words: mailbox state and minutes since the last good scan, documents and extractions by state, failures in 24 hours,
+  alerts by state, the last seven days of model calls (count, seconds, tokens, retries), the banner lines, whether the
+  reader's sandbox is there, backup age, disk and database size, and the last 200 log lines. No document text, subject,
+  file name, mailbox address, person's name or secret: addresses are masked even in the log lines. The test plants a
+  marker in every such field and checks none reaches the bundle (TC-OPS-20). `po-dashboard support-judge` reads a bundle
+  and says what needs a look, by plain code, never by a model.
+- **A support user with five commands** (`deploy/support.sh`, `install.sh --enable-support-access`): `po-support` has no
+  password, no Docker access and no root; `sudo` lets it run `support.sh status|bundle|logs|restart|rollback` and
+  nothing else, one exact rule each. `rollback` returns to the image the install kept as `.env.previous`. Off by default;
+  three switches turn it off (install flag, Tailscale's SSH door, the tailnet policy).
+- **The watch** (`scripts/pilot_watch.sh`, on the owner's Mac): `/health`, `status` and `bundle` over the tailnet, judged
+  locally, exit 0, 1 or 2, with an optional macOS notification. The app itself sends nothing (DEC-07).
+
+What this does not give: an alert to the owner's phone from the app (it has no way out but its providers), or any view of
+the data. If the owner needs data to find a fault, a person at the client shares the screen.

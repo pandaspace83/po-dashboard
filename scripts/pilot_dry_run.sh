@@ -106,6 +106,16 @@ with Session(engine) as db:
 PY
 out=$(app po-dashboard user list); case "$out" in *"admin@company.example"*admin*ok*) ok "D4 the first admin exists" ;; *) fail "user list: $out" ;; esac
 
+# D7 the support bundle (OPERATIONS 18): counts and fixed words, nothing from a document, and the verdict reads it
+bundle=$(app po-dashboard support-bundle)
+echo "$bundle" | python3 -c 'import json,sys; b=json.load(sys.stdin); assert b["profile"]=="pilot" and b["reader_sandbox"] is True, b' \
+  && ok "D7 the support bundle is made inside the pilot container and says pilot, with the reader present" || fail "D7 bundle"
+case "$bundle" in *"admin@company.example"*|*"sk-ant"*|*"$PASSWORD"*) fail "D7 the bundle holds an address or a secret" ;; esac
+ok "D7 the bundle holds no account address and no secret"
+verdict=$(echo "$bundle" | uv run --quiet po-dashboard support-judge || true)
+case "$verdict" in *"RED"*"backup"*|*"RED"*"no mailbox"*) ;; esac
+echo "$verdict" | grep -q "pilot\|OK\|AMBER\|RED" && ok "D7 the verdict reads the bundle: $(echo "$verdict" | head -1)" || fail "D7 verdict: $verdict"
+
 # D5 the provider is only the approved one
 out=$(docker run --rm --env-file "$APP/app.env" -e PO_DASHBOARD_PROFILE=pilot -e PO_DASHBOARD_HTTPS=1 -e PO_DASHBOARD_SECRETS_DIR=/run/secrets \
   -e PO_DASHBOARD_PROVIDER=ollama "$IMAGE" serve 2>&1 || true)

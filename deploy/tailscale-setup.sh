@@ -4,11 +4,22 @@
 # Run as root in WSL, after install.sh. Never uses Funnel: the app is not on the public internet.
 #   ./tailscale-setup.sh            installs (if needed), signs in, publishes, checks
 #   ./tailscale-setup.sh --check    only checks (changes nothing)
+#   ./tailscale-setup.sh --support-ssh on|off   opens or closes Tailscale's SSH door for the owner's support (OPERATIONS 18);
+#                                    who may use it, as which user and until when is the tailnet's access policy
 set -euo pipefail
 say() { echo "$*"; }
 die() { echo "STOP: $*" >&2; exit 1; }
 MODE=${1:-setup}
-[ "$MODE" = setup ] || [ "$MODE" = --check ] || die "usage: tailscale-setup.sh [--check]"
+[ "$MODE" = setup ] || [ "$MODE" = --check ] || [ "$MODE" = --support-ssh ] || die "usage: tailscale-setup.sh [--check | --support-ssh on|off]"
+if [ "$MODE" = --support-ssh ]; then
+  [ "$(id -u)" = 0 ] || die "run as root (sudo)"
+  case "${2:-}" in
+    on) tailscale set --ssh=true; say "Tailscale SSH is on. Only what the tailnet's access policy allows can use it: check the policy's ssh rule (docs/TAILSCALE.md)." ;;
+    off) tailscale set --ssh=false; say "Tailscale SSH is off." ;;
+    *) die "usage: tailscale-setup.sh --support-ssh on|off" ;;
+  esac
+  exit 0
+fi
 [ "$(id -u)" = 0 ] || die "run as root (sudo)"
 APP_ENV=/opt/po-dashboard/app.env
 [ -f "$APP_ENV" ] || die "run install.sh first ($APP_ENV is missing)"

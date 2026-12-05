@@ -11,6 +11,9 @@
 # Secrets (ARCHITECTURE 18.4) are asked for without echo, or read from files in --secrets-from DIR named
 # anthropic-api-key, graph-certificate-pem and graph-certificate-thumbprint. They are never arguments, never in app.env,
 # never printed. The backup password is made here, shown once, and typed back to prove it was written down.
+# Support access (OPERATIONS 18) is OFF unless asked for: --enable-support-access makes the user po-support, who can run
+# only deploy/support.sh's five actions as root; --disable-support-access removes the user. Tailscale's SSH door for that
+# user is opened and closed by tailscale-setup.sh --support-ssh on|off.
 # For tests: PO_INSTALL_ROOT puts every file under a folder; PO_INSTALL_SKIP is a comma list of wsl, docker, start.
 set -euo pipefail
 
@@ -22,7 +25,7 @@ say() { echo "$*"; }
 die() { echo "STOP: $*" >&2; exit 1; }
 skipping() { case "$SKIP" in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 
-IMAGE= TENANT= CLIENT= MAILBOX= OTHER= HOST= MODEL= EFFORT= LIMIT= BACKUP_WIN= BACKUP_DIR=/mnt/backup FROM= DAYS=0 QUIET=0
+IMAGE= TENANT= CLIENT= MAILBOX= OTHER= HOST= MODEL= EFFORT= LIMIT= BACKUP_WIN= BACKUP_DIR=/mnt/backup FROM= DAYS=0 QUIET=0 SUPPORT=
 while [ $# -gt 0 ]; do
   case "$1" in
     --image) IMAGE=${2:-}; shift 2 ;; --tenant-id) TENANT=${2:-}; shift 2 ;; --client-id) CLIENT=${2:-}; shift 2 ;;
@@ -30,6 +33,7 @@ while [ $# -gt 0 ]; do
     --model) MODEL=${2:-}; shift 2 ;; --effort) EFFORT=${2:-}; shift 2 ;; --daily-token-limit) LIMIT=${2:-}; shift 2 ;;
     --backup-windows-path) BACKUP_WIN=${2:-}; shift 2 ;; --backup-dir) BACKUP_DIR=${2:-}; shift 2 ;;
     --secrets-from) FROM=${2:-}; shift 2 ;; --days) DAYS=${2:-}; shift 2 ;; --non-interactive) QUIET=1; shift ;;
+    --enable-support-access) SUPPORT=on; shift ;; --disable-support-access) SUPPORT=off; shift ;;
     *) die "unknown option $1" ;;
   esac
 done
@@ -137,6 +141,7 @@ PO_DASHBOARD_GRAPH_TENANT_ID=$TENANT
 PO_DASHBOARD_GRAPH_CLIENT_ID=$CLIENT
 ${tz:+TZ=$tz}
 ENV
+if [ -f "$APP/.env" ] && ! grep -qx "PO_DASHBOARD_IMAGE=$IMAGE" "$APP/.env"; then cp "$APP/.env" "$APP/.env.previous"; say "kept: the earlier image setting, for a roll back"; fi
 cat > "$APP/.env" <<ENV
 PO_DASHBOARD_IMAGE=$IMAGE
 PO_DASHBOARD_ENV_FILE=./app.env
@@ -144,7 +149,23 @@ PO_DASHBOARD_BACKUP_DIR=$BACKUP_DIR
 ENV
 cp "$(dirname "$0")/compose.yaml" "$APP/compose.yaml"
 cp "$(dirname "$0")/tailscale-setup.sh" "$APP/tailscale-setup.sh"; chmod 0755 "$APP/tailscale-setup.sh"
-say "written: $APP/app.env, .env, compose.yaml and tailscale-setup.sh"
+cp "$(dirname "$0")/support.sh" "$APP/support.sh"; chmod 0755 "$APP/support.sh"; chown root:root "$APP/support.sh" 2>/dev/null || [ -n "$ROOT" ]
+say "written: $APP/app.env, .env, compose.yaml, tailscale-setup.sh and support.sh"
+SUDOERS="$ROOT/etc/sudoers.d/po-dashboard-support"
+if [ "$SUPPORT" = on ]; then
+  mkdir -p "$ROOT/etc/sudoers.d"
+  { for a in status bundle logs restart rollback; do echo "po-support ALL=(root) NOPASSWD: /opt/po-dashboard/support.sh $a"; done; } > "$SUDOERS.new"
+  chmod 0440 "$SUDOERS.new"
+  if command -v visudo >/dev/null; then visudo -cf "$SUDOERS.new" >/dev/null || { rm -f "$SUDOERS.new"; die "the support rules did not pass visudo"; }; fi
+  mv "$SUDOERS.new" "$SUDOERS"
+  if [ -z "$ROOT" ]; then id po-support >/dev/null 2>&1 || useradd --create-home --shell /bin/bash --comment "PO Dashboard support" po-support; passwd -l po-support >/dev/null; fi
+  say "support access: the user po-support may run support.sh status, bundle, logs, restart and rollback, and nothing else"
+  say "next: tailscale-setup.sh --support-ssh on, and the end date goes in the tailnet's access policy (docs/TAILSCALE.md)"
+elif [ "$SUPPORT" = off ]; then
+  rm -f "$SUDOERS"
+  if [ -z "$ROOT" ] && id po-support >/dev/null 2>&1; then userdel -r po-support 2>/dev/null || true; fi
+  say "support access: removed (the user po-support and its rules). Now run tailscale-setup.sh --support-ssh off"
+fi
 
 # ---- 6. start, then prove the mailbox scope and record the mailbox
 if skipping docker || skipping start; then say "not started (test run)"; else

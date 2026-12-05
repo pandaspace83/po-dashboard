@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**261 cases:** 66 Critical, 169 High, 26 Medium; 10 terminal, 168 automated, 79 browser, 4 owner only.
+**262 cases:** 66 Critical, 170 High, 26 Medium; 11 terminal, 168 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -238,6 +238,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-OPS-17](#tc-ops-17) | A version tag on a commit that passed CI pushes the runtime image to GitHub's registry, and an image with anything that must stay out is refused | High | Terminal | — | — |
 | [TC-OPS-18](#tc-ops-18) | The install script refuses a wrong setting before it changes anything, saves secrets read-only, never prints or replaces one, and can be run again | Critical | Terminal | — | — |
 | [TC-OPS-19](#tc-ops-19) | Pilot dry run on the Mac: the installed settings start the real two containers, the fences hold, and the nightly backup restores | Critical | Terminal | — | — |
+| [TC-OPS-20](#tc-ops-20) | The support bundle holds counts and fixed words only, the verdict names each trouble in words, and the watch exits 0, 1 or 2 | High | Terminal | — | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
 | [TC-DRAFT-01](#tc-draft-01) | A flagged line gets a fixed-template draft for each reason, filled from the records | High | Automated | Automated tests | — |
@@ -4685,7 +4686,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 1. Start Docker.
 2. Run scripts/install_check.sh (it runs deploy/install.sh in a throwaway Ubuntu container with made-up secrets).
 
-**Expected:** Ten wrong settings (an image not pinned by digest, a bad tenant id, a bad mailbox, the same mailbox twice, a host with no dot, a non-Claude model, an unknown effort, a zero token ceiling, 999 days, a Linux path for the backup folder) are each refused with STOP before anything is written. A good run saves the four secrets as owner-only files (0400, owner 10001, folder 0500), cleans the thumbprint, writes the settings with the host, the one approved provider and the image digest, turns off the C: drive and Windows programs in wsl.conf, and puts the one backup folder in fstab with its spaces escaped. No secret is in a settings file or printed (the backup password is shown once, by design). A second run keeps every secret, so the backup password is never replaced, and does not repeat the fstab line. A missing secret stops a non-interactive run. The script ends with 'All install checks passed.'
+**Expected:** Ten wrong settings (an image not pinned by digest, a bad tenant id, a bad mailbox, the same mailbox twice, a host with no dot, a non-Claude model, an unknown effort, a zero token ceiling, 999 days, a Linux path for the backup folder) are each refused with STOP before anything is written. A good run saves the four secrets as owner-only files (0400, owner 10001, folder 0500), cleans the thumbprint, writes the settings with the host, the one approved provider and the image digest, turns off the C: drive and Windows programs in wsl.conf, and puts the one backup folder in fstab with its spaces escaped. No secret is in a settings file or printed (the backup password is shown once, by design). A second run keeps every secret, so the backup password is never replaced, and does not repeat the fstab line. A missing secret stops a non-interactive run. Support access is off unless asked for; with --enable-support-access it is exactly five sudo rules (no wildcard, valid for visudo) and support.sh runs status, bundle, logs and restart and refuses anything else, extra words, and a rollback with nothing to go back to; an update keeps the earlier image and rollback restores it; --disable-support-access removes the rules. The script ends with 'All install checks passed.'
 
 **Latest:** Owner: not recorded.
 
@@ -4704,6 +4705,24 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** The app is healthy as the pilot profile. A missing host name, no HTTPS and a provider off the approved list are each refused, naming the setting. The app answers its own host name and refuses another. With the reader stopped the app sees no sandbox, and with it back reading resumes. No secret shows in compose config, docker inspect, the image history or the settings files; the app sees its four secrets read-only and cannot write there. The first admin can be created and listed. The nightly backup runs with the real restic and the installed password, the banner is quiet, one snapshot is in the repository, a restore into an empty folder opens with the same account, and a wrong password does not open the backup. The script ends with 'All pilot dry-run checks passed.' D6 (mail is never sent, moved or deleted) is tests/test_mail_readonly.py.
 
 **Automated tests:** `test_mail_readonly.py::test_no_module_in_the_app_can_send_mail`, `test_mail_readonly.py::test_the_mail_package_calls_nothing_that_changes_a_mailbox_or_a_file`, `test_mail_readonly.py::test_the_mail_package_names_no_write_address_or_scope`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-20"></a>
+
+### TC-OPS-20: The support bundle holds counts and fixed words only, the verdict names each trouble in words, and the watch exits 0, 1 or 2
+
+**Priority:** High · **How:** Terminal · **Refs:** GL-5, DEC-13, DEC-98 (4), ARCHITECTURE 18.12, OPERATIONS 18
+
+**Steps**
+
+1. uv run pytest tests/test_support.py
+2. scripts/watch_check.sh (a pretend ssh and curl and canned bundles; no network).
+
+**Expected:** A bundle made from a database holding a marker in a subject, a sender, a file name, a model answer, a mailbox address and a secret file contains none of them; an address in a log line is masked, not dropped. It carries the counts of documents, extractions, alerts and model calls, the banner, backup age, disk and token use. The verdict says, at the right level and in words: a mailbox not read for 45 minutes, a mailbox needing reconnection, no safe reader, a backup 40 hours old or never made or not set up, a disk at 8 or 15 percent, the token ceiling at 85 and 100 percent, nine failed documents, and any banner line; a healthy pilot has only ok lines. The verdict exits 1 only when something is red. The watch exits 0 when healthy, 1 on a red finding or a failing /health, 2 when the PC cannot be reached, and refuses a host name with shell characters.
+
+**Automated tests:** `test_support.py::test_the_bundle_has_counts_and_no_text_from_any_document_address_or_secret`, `test_support.py::test_a_healthy_pilot_has_nothing_red_or_amber`, `test_support.py::test_each_trouble_is_named_in_words_at_the_right_level`, `test_support.py::test_the_verdict_exits_1_only_when_something_is_red`, `test_support.py::test_the_command_writes_the_bundle_to_a_file`
 
 **Latest:** Owner: not recorded.
 
