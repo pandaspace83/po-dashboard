@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**263 cases:** 66 Critical, 171 High, 26 Medium; 11 terminal, 169 automated, 79 browser, 4 owner only.
+**266 cases:** 67 Critical, 173 High, 26 Medium; 14 terminal, 169 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -240,6 +240,9 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-OPS-19](#tc-ops-19) | Pilot dry run on the Mac: the installed settings start the real two containers, the fences hold, and the nightly backup restores | Critical | Terminal | — | — |
 | [TC-OPS-20](#tc-ops-20) | The support bundle holds counts and fixed words only, the verdict names each trouble in words, and the watch exits 0, 1 or 2 | High | Terminal | — | — |
 | [TC-AUD-03](#tc-aud-03) | Every route that changes something is on one list with the audit action it writes, and a new route fails until it is added | High | Automated | Automated tests | — |
+| [TC-SEC-07](#tc-sec-07) | The GitHub workflows pass zizmor's audit, on every push and weekly | High | Terminal | — | — |
+| [TC-SEC-08](#tc-sec-08) | No known vulnerability in the Python packages; the runtime image's vulnerabilities are reported by severity and by whether a fix is published | High | Terminal | — | — |
+| [TC-SEC-09](#tc-sec-09) | No secret anywhere in the Git history, on GitHub or only on this Mac | Critical | Terminal | — | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
 | [TC-DRAFT-01](#tc-draft-01) | A flagged line gets a fixed-template draft for each reason, filled from the records | High | Automated | Automated tests | — |
@@ -4743,6 +4746,54 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** All 57 changing routes in the app (53 audited and 4 previews; sign-in and out, people, settings, assistant, customer orders, customers, failed documents, entries, follow-ups, mailboxes, purchase orders, QuickBooks load, review, sales invoices, vendors) are on the list in the test with the audit action each writes, or are marked as changing nothing (a preview). A route added anywhere without being listed fails the test; so does a listed action that no code writes.
 
 **Automated tests:** `test_audit_coverage.py::test_every_changing_route_in_the_app_is_listed_with_what_it_audits`, `test_audit_coverage.py::test_every_action_on_the_list_is_really_written_by_the_code`
+
+**Latest:** Owner: not recorded.
+
+
+## Security and data safety
+
+<a id="tc-sec-07"></a>
+
+### TC-SEC-07: The GitHub workflows pass zizmor's audit, on every push and weekly
+
+**Priority:** High · **How:** Terminal · **Refs:** ARCHITECTURE 18.9, DEF-053
+
+**Steps**
+
+1. uvx zizmor==1.32.0 --offline .github/workflows (or the 'workflows' job of .github/workflows/security.yml, which also checks with GitHub's API that each pinned commit really belongs to its action).
+
+**Expected:** Every workflow parses, and zizmor reports no finding, also with --persona auditor: actions pinned by commit, checkouts that do not leave the token on disk, permissions that are read-only unless a job needs more (each explained), no workflow text built from untrusted input, one release at a time.
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-sec-08"></a>
+
+### TC-SEC-08: No known vulnerability in the Python packages; the runtime image's vulnerabilities are reported by severity and by whether a fix is published
+
+**Priority:** High · **How:** Terminal · **Refs:** ARCHITECTURE 18.9, NFR-08
+
+**Steps**
+
+1. scripts/osv_scan.sh --image (needs Docker), or the 'dependencies' job of .github/workflows/security.yml, which runs on every push and every Monday.
+
+**Expected:** OSV-Scanner, an exact release checked against its pinned checksum, reads the 93 packages of uv.lock and finds no known vulnerability (any one fails the job). It then builds the runtime image and lists its known vulnerabilities by severity, and which of them have a published fix; that part is a report until the owner decides how strict it is.
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-sec-09"></a>
+
+### TC-SEC-09: No secret anywhere in the Git history, on GitHub or only on this Mac
+
+**Priority:** Critical · **How:** Terminal · **Refs:** DEC-13, NFR-08
+
+**Steps**
+
+1. gitleaks git . --log-opts=--all --redact (Gitleaks 8.30.1, its checksum checked), over every commit in every ref, local ones included.
+2. For each finding, is its commit reachable from a ref on GitHub (git ls-remote origin)?
+
+**Expected:** No secret. A finding a person has checked and found harmless is listed in .gitleaksignore with the reason.
 
 **Latest:** Owner: not recorded.
 

@@ -2670,6 +2670,42 @@ tests = ["test_audit_coverage.py::test_every_changing_route_in_the_app_is_listed
 result = "05/12/2026, Claude: passes. Found while writing it: the new `mailbox connect-graph` command wrote no audit row; it now writes `mailbox.connect` with no person attached (test_graph.py). Actions taken at the terminal outside the app (backup, restore, support access, install) are not in the app's audit trail: they are the operating system's and Tailscale's records."
 
 [[case]]
+id = "TC-SEC-07"
+area = "Security and data safety"
+title = "The GitHub workflows pass zizmor's audit, on every push and weekly"
+priority = "High"
+kind = "terminal"
+refs = ["ARCHITECTURE 18.9", "DEF-053"]
+steps = ["uvx zizmor==1.32.0 --offline .github/workflows (or the 'workflows' job of .github/workflows/security.yml, which also checks with GitHub's API that each pinned commit really belongs to its action)."]
+expected = "Every workflow parses, and zizmor reports no finding, also with --persona auditor: actions pinned by commit, checkouts that do not leave the token on disk, permissions that are read-only unless a job needs more (each explained), no workflow text built from untrusted input, one release at a time."
+tests = []
+result = "05/12/2026, Claude: the first run could not parse release.yml (DEF-053) and found two checkouts leaving the token on disk; both fixed, and the auditor persona's four notes (names, comments on permissions, the release's concurrency) addressed. Now no findings."
+
+[[case]]
+id = "TC-SEC-08"
+area = "Security and data safety"
+title = "No known vulnerability in the Python packages; the runtime image's vulnerabilities are reported by severity and by whether a fix is published"
+priority = "High"
+kind = "terminal"
+refs = ["ARCHITECTURE 18.9", "NFR-08"]
+steps = ["scripts/osv_scan.sh --image (needs Docker), or the 'dependencies' job of .github/workflows/security.yml, which runs on every push and every Monday."]
+expected = "OSV-Scanner, an exact release checked against its pinned checksum, reads the 93 packages of uv.lock and finds no known vulnerability (any one fails the job). It then builds the runtime image and lists its known vulnerabilities by severity, and which of them have a published fix; that part is a report until the owner decides how strict it is."
+tests = []
+result = "05/12/2026, Claude: uv.lock: none. The image: 20 critical, 187 high, 289 medium, 40 low and 135 unscored, almost all in Debian 12 packages with no fix in Debian 12. A fix is published for five: libzstd, pam, tiff and zlib (newer Debian 12 updates, so upgrading the packages when the image is built would close them) and restic (Debian 12's restic is built with Go 1.19, whose 95 known issues are fixed in newer Go). Left for the owner's decision."
+
+[[case]]
+id = "TC-SEC-09"
+area = "Security and data safety"
+title = "No secret anywhere in the Git history, on GitHub or only on this Mac"
+priority = "Critical"
+kind = "terminal"
+refs = ["DEC-13", "NFR-08"]
+steps = ["gitleaks git . --log-opts=--all --redact (Gitleaks 8.30.1, its checksum checked), over every commit in every ref, local ones included.", "For each finding, is its commit reachable from a ref on GitHub (git ls-remote origin)?"]
+expected = "No secret. A finding a person has checked and found harmless is listed in .gitleaksignore with the reason."
+tests = []
+result = "05/12/2026, Claude: 149 commits in every ref (120 of them on GitHub, 30 only on this Mac, including the refs kept from before the real codes were swapped out). One finding, on GitHub: src/po_dashboard/auth/passwords.py line 20, the list of common weak passwords the app refuses; not a key, now in .gitleaksignore. Nothing in the commits that are only on this Mac. GitHub's secret scanning and push protection are on for new pushes."
+
+[[case]]
 id = "TC-GMAIL-01"
 area = "Gmail end to end"
 title = "18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should"
@@ -4236,3 +4272,19 @@ fix = "The reader runs with an init in front (init: true), and the supervisor re
 retest = "12/03/2026: TC-OPS-14 passes; three stopped scans leave nothing behind, and a reader with no init serves nothing."
 status = "Fixed and retested"
 
+
+[[defect]]
+id = "DEF-053"
+found = "12/05/2026"
+found_by = "Claude, running zizmor over the workflows (housekeeping, on Opus)"
+case = "TC-SEC-07"
+browser = "None: found by parsing .github/workflows/release.yml"
+severity = "Medium"
+title = "The release workflow was not valid YAML, so GitHub marked it failed on every push and no tag could ever have been released"
+steps = ["Push to main.", "Look at the Actions tab, or parse release.yml."]
+expected = "release.yml loads, runs only on a version tag, and does nothing on an ordinary push."
+actual = "'mapping values are not allowed in this context' at line 26: a one-line run: command held ': ' inside 'Not on main: no release.'. GitHub showed a failed release.yml run on every push from 12/04 on, beside the green CI; Claude reported only the CI workflow's result and did not notice."
+cause = "The step was written as a plain YAML value, and TC-OPS-17 tested the release script, not the workflow file around it."
+fix = "The command is a block (run: |). zizmor now checks every workflow on each push and weekly (security.yml), so a workflow that does not parse fails at once."
+retest = "12/05/2026: release.yml parses (PyYAML and zizmor); zizmor reports no findings."
+status = "Fixed and retested"

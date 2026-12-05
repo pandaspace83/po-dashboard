@@ -58,6 +58,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-050](#def-050) | 12/03/2026 | [TC-OPS-14](TEST_CASES.md#tc-ops-14) | High | With the reader container unreachable, checking the reader hung for ever | Fixed and retested |
 | [DEF-051](#def-051) | 12/03/2026 | [TC-OPS-14](TEST_CASES.md#tc-ops-14) | High | The reader container could not stop a reading at its time limit | Fixed and retested |
 | [DEF-052](#def-052) | 12/03/2026 | [TC-OPS-14](TEST_CASES.md#tc-ops-14) | Medium | Every stopped scan left a zombie Tesseract in the reader container | Fixed and retested |
+| [DEF-053](#def-053) | 12/05/2026 | [TC-SEC-07](TEST_CASES.md#tc-sec-07) | Medium | The release workflow was not valid YAML, so GitHub marked it failed on every push and no tag could ever have been released | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -1279,3 +1280,25 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** The reader runs with an init in front (init: true), and the supervisor refuses to serve as process 1. Not committed yet.
 
 **Retest:** 12/03/2026: TC-OPS-14 passes; three stopped scans leave nothing behind, and a reader with no init serves nothing.
+
+
+<a id="def-053"></a>
+
+## DEF-053: The release workflow was not valid YAML, so GitHub marked it failed on every push and no tag could ever have been released
+
+**Found:** 12/05/2026 by Claude, running zizmor over the workflows (housekeeping, on Opus) · **Case:** TC-SEC-07 · **Browser:** None: found by parsing .github/workflows/release.yml · **Severity:** Medium · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Push to main.
+2. Look at the Actions tab, or parse release.yml.
+
+**Expected:** release.yml loads, runs only on a version tag, and does nothing on an ordinary push.
+
+**Actual:** 'mapping values are not allowed in this context' at line 26: a one-line run: command held ': ' inside 'Not on main: no release.'. GitHub showed a failed release.yml run on every push from 12/04 on, beside the green CI; Claude reported only the CI workflow's result and did not notice.
+
+**Cause:** The step was written as a plain YAML value, and TC-OPS-17 tested the release script, not the workflow file around it.
+
+**Fix:** The command is a block (run: |). zizmor now checks every workflow on each push and weekly (security.yml), so a workflow that does not parse fails at once. Not committed yet.
+
+**Retest:** 12/05/2026: release.yml parses (PyYAML and zizmor); zizmor reports no findings.

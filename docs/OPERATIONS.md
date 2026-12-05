@@ -384,3 +384,14 @@ bundle; the client's person emails the file, and `po-dashboard support-judge < b
 **What to do with a red line:** a mailbox not read: check the Microsoft side (§17 B) and `logs`; the reader missing:
 `restart`; no backup: `logs`, then ask the client's person whether the OneDrive folder is mounted (`status` of the PC);
 a bad update: `rollback`. Write each real event in the test record as a defect only if it was the app's fault.
+
+## 19. When a security scan fails
+
+GitHub emails the owner when the Monday run of **Security scans** fails (ARCHITECTURE 18.9).
+- **dependencies (OSV-Scanner), uv.lock:** a Python package has a known vulnerability. Read the advisory it names; update
+  the package (`uv lock -P <name>`, then the full checks); if no fix exists yet or it cannot be reached, record why in
+  `osv-scanner.toml` with an end date, never silently.
+- **dependencies, the image:** reported, not failing, until the owner decides (TC-SEC-08). The list says which have a
+  published fix.
+- **workflows (zizmor):** a workflow change is unsafe or does not parse; fix the workflow (DEF-053 is the example).
+- Run the same locally: `scripts/osv_scan.sh --image` and `uvx zizmor==1.32.0 --offline .github/workflows`.

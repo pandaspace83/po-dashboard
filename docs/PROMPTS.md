@@ -36,6 +36,7 @@ the owner is writing them); the Claude bake-off (GL-2) re-uses the extraction pr
 | **Engineering standards** | the owner's 111-topic checklist `~/.claude/engineering-checklist.md` (laptop only), and this project's answer to it in [ENGINEERING_REVIEW.md](ENGINEERING_REVIEW.md) | the review itself, refreshed before go-live (OPERATIONS §17 G) |
 | **Test standards** | every case in [test-evidence/test_record.toml](../test-evidence/test_record.toml) (IDs never renumbered; a failure is a `DEF-nnn` the moment it is found), built into [TEST_CASES.md](../test-evidence/TEST_CASES.md) | `scripts/test_record.py` in CI (a case that names a test that does not exist fails the build) |
 | **Documentation standards** | the documentation pass before each phase (DEC-25): requirements, decisions, architecture, plan, audit, runbook | the owner's go-ahead on [PLAN.md](PLAN.md); [AUDIT.md](AUDIT.md) refreshed at each phase end |
+| **Security scans** | `.github/workflows/security.yml`, `scripts/osv_scan.sh`, `.gitleaksignore`; ARCHITECTURE §18.9 | zizmor and OSV-Scanner on each push and every Monday; Gitleaks over the whole history (TC-SEC-07 to 09) |
 | **Security standards** | [ARCHITECTURE.md](ARCHITECTURE.md) §10 (security and privacy: sign-in, CSRF, headers, hostile files, DEC-53), §18.2 (the reader container), §18.4 (secrets) | the security tests (`tests/test_hostile.py`, `test_customer_security.py`, `test_reader_service.py`, `test_mail_readonly.py`, `test_support.py`), the real-documents guard, CI |
 
 ## 3. Reviews done

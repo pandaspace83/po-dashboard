@@ -1517,6 +1517,16 @@ Anthropic.
   `/tmp` is `noexec` unless asked, which the tests need and the app does not. Actions are pinned by commit
   (`actions/checkout` v7.0.1, `astral-sh/setup-uv` v10.4.0); Dependabot proposes the update with the new commit, and a
   change is merged once both jobs are green.
+- **Security scans (2026-12-05; TC-SEC-07 to 09):** `.github/workflows/security.yml` runs on every push and every Monday,
+  because new vulnerabilities are published against packages that have not changed. **zizmor** (an exact version) audits
+  the workflows, including, through GitHub's API, that each pinned commit belongs to its action. **OSV-Scanner** (an
+  exact release, checked against a checksum written in `scripts/osv_scan.sh`) fails on any known vulnerability in
+  `uv.lock`, and reports the runtime image's by severity and by whether a fix is published; how strict to be about the
+  image is the owner's decision. What leaves: package names and versions to osv.dev. **Gitleaks** was run once over every
+  commit in every ref, local ones included (TC-SEC-09); GitHub's secret scanning and push protection guard new pushes.
+  Trivy and Semgrep were considered and not added, on Claude's advice, which the owner took (2026-12-05): OSV-Scanner covers the image, Trivy's own
+  Actions were hijacked in March 2026, and ruff's security rules plus the reviews cover the code. The Cloudflare
+  security-audit skill is planned for the GL-5 review.
 - **The image:** each tagged commit's image goes to GitHub's container registry.
   **Built (GL-4, 2026-12-04; TC-OPS-17):** `.github/workflows/release.yml` runs on a `vN.N.N` tag only. It refuses a commit
   that is not on main or whose `macos` and `linux` jobs have not both passed, signs in with the job's own token (no
