@@ -18,10 +18,13 @@ concurrency:
 
 jobs:
   macos:
+    name: macos # release.yml looks for a check of this name
     runs-on: macos-latest   # the app is macOS-only (Keychain, launchd); the tests should run where it runs
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # nothing here pushes to Git; the token is not left on disk
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
@@ -44,10 +47,13 @@ jobs:
         run: uv run python scripts/test_record.py --check
 
   linux:
+    name: linux # release.yml looks for a check of this name
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # nothing here pushes to Git; the token is not left on disk
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true

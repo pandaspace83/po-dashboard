@@ -10,20 +10,27 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false # a release that has started finishes; a second push of the same tag waits
+
 jobs:
   image:
+    name: image
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
-      contents: read
-      packages: write
-      checks: read
+      contents: read # check out the tagged commit
+      packages: write # push the image to this repository's package in GitHub's registry
+      checks: read # see whether CI passed on the tagged commit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false # nothing here pushes to Git; the token is not left on disk
       - name: The tagged commit is on main
-        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "Not on main: no release."; exit 1; }
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "Not on main: no release."; exit 1; }
       - name: CI passed on that commit
         env:
           GH_TOKEN: ${{ github.token }}

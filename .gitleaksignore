@@ -1,0 +1,3 @@
+# Gitleaks findings checked by a person and found harmless (TC-SEC-09). One line each: commit:file:rule:line.
+# A list of the most common weak passwords, which the app refuses (auth/passwords.py, COMMON); not a key.
+9d1c04a08e3d6ea57b94825bd7cd4a7a350734cf:src/po_dashboard/auth/passwords.py:generic-api-key:20
