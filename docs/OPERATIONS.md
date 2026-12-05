@@ -298,8 +298,8 @@ Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticke
 | C1 | The PC is Windows 11, on all the time, with 32 GB or the memory the app needs, disk encrypted (BitLocker or the Windows equivalent) and Windows Update on. | System info; the encryption screen. | Owner | [ ] |
 | C2 | WSL2 with Ubuntu and systemd on; `/etc/wsl.conf` has `automount` off (Linux cannot see C: and QuickBooks), `interop` off and `mountFsTab` on. | In WSL: `ls /mnt/c` is empty or missing; `cmd.exe` does not run. | Owner | [ ] |
 | C3 | Docker Engine (not Docker Desktop) runs in WSL; the app and reader containers start from the pinned image. | `docker ps` shows both healthy; the image digest is the one written in the install notes. | Owner | [ ] |
-| C4 | The app is reached only over Tailscale, signed in with the client's Microsoft accounts. **Never Funnel**, no router port forwarded. | From a laptop on the tailnet the page opens; from a phone off the tailnet it does not; `tailscale funnel status` shows off; the app listens on 127.0.0.1 only. | Owner | [ ] |
-| C5 | After a Windows restart, with nobody signed in, everything comes back by itself, including after an update restart. | Restart the PC, wait 10 minutes, open the page from a laptop. Do it twice. | Owner | [ ] |
+| C4 | The app is reached only over Tailscale, signed in with the client's Microsoft accounts. **Never Funnel**, no router port forwarded. Set up with `deploy/tailscale-setup.sh`; the administrator's part is in `docs/TAILSCALE.md`. | From a laptop on the tailnet the page opens; from a phone off the tailnet it does not; `tailscale funnel status` shows off; the app listens on 127.0.0.1 only. | Owner | [ ] |
+| C5 | After a Windows restart, with nobody signed in, everything comes back by itself, including after an update restart. The scheduled task is made once by `deploy/windows/register-keep-wsl-task.ps1`; `deploy/windows/check-after-restart.ps1` is the check. | Restart the PC, wait 10 minutes, open the page from a laptop. Do it twice. | Owner | [ ] |
 
 ### D. The app's own fences
 
@@ -332,9 +332,13 @@ These are found by writing the list; each needs a task and, when built, a test c
 
 1. **The install script**: written (`deploy/install.sh`, with `po-dashboard mailbox connect-graph` for the mailbox) and
    tested in Ubuntu (TC-OPS-18). Still to try on the PC itself: the WSL restart, the drive mount and Docker.
-2. **The Windows scheduled task** that starts WSL at boot with nobody signed in (C5), and a check that it did.
-3. **The Tailscale set-up note** (serve, not Funnel, with the client's Microsoft sign-in) in the private repository.
-   The administrator's written steps are done: `docs/ADMIN_STEPS.md`.
+2. **The Windows scheduled task** that starts WSL at boot with nobody signed in (C5): written
+   (`deploy/windows/register-keep-wsl-task.ps1`, `keep-wsl-running.ps1`, `check-after-restart.ps1`). Not run at all:
+   there is no PowerShell here (a test container for it would not run on this Mac), so its first run, syntax included, is
+   the hour at the PC.
+3. **The Tailscale set-up**: written (`deploy/tailscale-setup.sh`, and `docs/TAILSCALE.md` for the client's
+   administrator, with a starting access policy); tried against no real tailnet yet. The administrator's Microsoft steps
+   are in `docs/ADMIN_STEPS.md`.
 4. **The first real tag** (`v0.1.0`), which is also the first run of the release workflow (TC-OPS-17); the install
    notes pin its digest.
 5. **The soak test:** 24 hours with a restart, on the PC, with made-up documents first (was PD-6.6).

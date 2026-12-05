@@ -143,7 +143,8 @@ PO_DASHBOARD_ENV_FILE=./app.env
 PO_DASHBOARD_BACKUP_DIR=$BACKUP_DIR
 ENV
 cp "$(dirname "$0")/compose.yaml" "$APP/compose.yaml"
-say "written: $APP/app.env, .env and compose.yaml"
+cp "$(dirname "$0")/tailscale-setup.sh" "$APP/tailscale-setup.sh"; chmod 0755 "$APP/tailscale-setup.sh"
+say "written: $APP/app.env, .env, compose.yaml and tailscale-setup.sh"
 
 # ---- 6. start, then prove the mailbox scope and record the mailbox
 if skipping docker || skipping start; then say "not started (test run)"; else

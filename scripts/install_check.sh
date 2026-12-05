@@ -9,7 +9,7 @@ set -uo pipefail
 fail() { echo "FAIL: $1"; exit 1; }
 ok() { echo "ok: $1"; }
 export PO_INSTALL_ROOT=/t PO_INSTALL_SKIP=wsl,docker
-SRC=/src; mkdir -p $SRC; cp /deploy/install.sh /deploy/compose.yaml $SRC/
+SRC=/src; mkdir -p $SRC; cp /deploy/install.sh /deploy/compose.yaml /deploy/tailscale-setup.sh $SRC/
 FROM=/fixtures; mkdir -p $FROM
 echo "sk-ant-api03-$(printf "x%.0s" $(seq 40))" > $FROM/anthropic-api-key
 printf -- "-----BEGIN PRIVATE KEY-----\nMIIEvQ\n-----END PRIVATE KEY-----\n" > $FROM/graph-certificate-pem
@@ -44,6 +44,7 @@ if grep -rqE "sk-ant|PRIVATE KEY|$(cat $A/secrets/backup-password)" $A/app.env $
 case "$out" in *"sk-ant"*|*"PRIVATE KEY"*) fail "a secret was printed" ;; esac
 ok "no secret in app.env, .env or compose.yaml, and the key and certificate were never printed"
 
+[ -x $A/tailscale-setup.sh ] || fail "the Tailscale script is not installed beside the settings"
 grep -qx "PO_DASHBOARD_ALLOWED_HOSTS=pc-one.tail1234.ts.net" $A/app.env || fail "host"
 grep -qx "PO_DASHBOARD_APPROVED_PROVIDERS=anthropic" $A/app.env || fail "approved list"
 grep -q "@sha256:$DIGEST" $A/.env || fail "image digest"
