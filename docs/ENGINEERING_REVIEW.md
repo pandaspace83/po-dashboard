@@ -108,3 +108,26 @@ strip. Not applicable: API versioning (internal; the extraction prompt and schem
 - ~~A `version` column for optimistic locking~~ **Done 2026-11-11 (DEC-52, TC-OPS-06):** on `vendor` and `po_line`; migration 0007.
 - **Pruning old backups:** removing files needs the owner's yes (global rule).
 - **Pinning CI actions to commit SHAs:** needs network access to read the SHAs; do it at the first push.
+
+## Refresh, 2026-12-05 (housekeeping review; the full 111-topic report is still due before go-live, OPERATIONS §17 G)
+
+What has changed since 2026-11-11, by theme, and what the repository's settings on GitHub show today.
+
+| Theme | Since the first review | Still open |
+|---|---|---|
+| Reliability and recovery | Nightly encrypted restic backups with a self-check, a banner after 36 hours without one, restore from a restic copy; both containers restart themselves; the reader fails closed (documents wait) | The restore drill and the 24-hour soak on the client's PC; the second copy on an external drive |
+| Security | The reader runs in its own container with no network and a fixed set of limits; secrets are read-only files, never environment variables; one-mailbox Microsoft 365 access with a refusal test; an approved-provider list; the daily token ceiling; five reviews fixed (DEF-045 to DEF-049); every changing route is on one audit list (TC-AUD-03) | The reader's Linux review on Opus and the sender-trust rule (PLAN); the approved-buyers list (PD-10.4) |
+| Supply chain and release | Actions pinned by commit and updated by Dependabot; the lock file checked in CI; images pinned by digest; a release workflow that needs a green CI on the commit; secret scanning and push protection are **on** | **Dependabot security updates are off** and the main branch has **no protection** (no required checks): the owner's call, see below |
+| Observability | One log with ids and counts only, a request id on every response, the health banner, the support bundle and the watch (§18) | An alert from the app to a phone (the app sends nothing, DEC-07) |
+| CI/CD | A macOS job and a Linux job (the whole suite through the reader container) on every push | A tagged image (first tag waits for the client visit) |
+| Rate limiting, caching, queues | Unchanged: not needed for a few people on one machine; the model queue is one call at a time | Rate limits at the proxy for production (GL-7) |
+
+**Two settings for the owner to decide** (neither is changed without a yes): (1) turn on *Dependabot security updates* for
+the repository, so GitHub opens a pull request when a dependency has a published vulnerability (the weekly version
+updates are on; security alerts are separate and off); (2) protect `main` so that a push needs the CI checks to pass.
+With one person committing, (2) makes every change go through a pull request; the gain is that a broken commit cannot
+reach `main`, the cost is a step on each change.
+
+**Formatting.** `ruff format` is not part of the standard (CI runs `ruff check`, which includes import order and the
+security rules, and strict `mypy`); 16 files differ from ruff's own layout because the code keeps some short
+lists on one line. Nothing to fix; it is written down here so nobody reformats the tree by accident.

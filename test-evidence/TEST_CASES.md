@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**262 cases:** 66 Critical, 170 High, 26 Medium; 11 terminal, 168 automated, 79 browser, 4 owner only.
+**263 cases:** 66 Critical, 171 High, 26 Medium; 11 terminal, 169 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -239,6 +239,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-OPS-18](#tc-ops-18) | The install script refuses a wrong setting before it changes anything, saves secrets read-only, never prints or replaces one, and can be run again | Critical | Terminal | — | — |
 | [TC-OPS-19](#tc-ops-19) | Pilot dry run on the Mac: the installed settings start the real two containers, the fences hold, and the nightly backup restores | Critical | Terminal | — | — |
 | [TC-OPS-20](#tc-ops-20) | The support bundle holds counts and fixed words only, the verdict names each trouble in words, and the watch exits 0, 1 or 2 | High | Terminal | — | — |
+| [TC-AUD-03](#tc-aud-03) | Every route that changes something is on one list with the audit action it writes, and a new route fails until it is added | High | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
 | [TC-DRAFT-01](#tc-draft-01) | A flagged line gets a fixed-template draft for each reason, filled from the records | High | Automated | Automated tests | — |
@@ -3102,7 +3103,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 
 ### TC-VAL-01: Every flag is named as in the golden set and raised by its own case, at its level
 
-**Priority:** High · **How:** Automated · **Refs:** PD-4.2, DEC-54, DEC-38, DEC-36, DEC-48
+**Priority:** High · **How:** Automated · **Refs:** PD-4.2, DEC-54, DEC-38, DEC-36, DEC-48, REQ-INV-06
 
 **Steps**
 
@@ -4727,6 +4728,25 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Latest:** Owner: not recorded.
 
 
+## Audit
+
+<a id="tc-aud-03"></a>
+
+### TC-AUD-03: Every route that changes something is on one list with the audit action it writes, and a new route fails until it is added
+
+**Priority:** High · **How:** Automated · **Refs:** NFR-03, REQ-CO-13, DEC-25
+
+**Steps**
+
+1. uv run pytest tests/test_audit_coverage.py
+
+**Expected:** All 57 changing routes in the app (53 audited and 4 previews; sign-in and out, people, settings, assistant, customer orders, customers, failed documents, entries, follow-ups, mailboxes, purchase orders, QuickBooks load, review, sales invoices, vendors) are on the list in the test with the audit action each writes, or are marked as changing nothing (a preview). A route added anywhere without being listed fails the test; so does a listed action that no code writes.
+
+**Automated tests:** `test_audit_coverage.py::test_every_changing_route_in_the_app_is_listed_with_what_it_audits`, `test_audit_coverage.py::test_every_action_on_the_list_is_really_written_by_the_code`
+
+**Latest:** Owner: not recorded.
+
+
 ## Gmail end to end
 
 <a id="tc-gmail-01"></a>
@@ -5203,7 +5223,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 
 ### TC-AS-04: The assistant's model call goes through the gateway, one call at a time, questions first
 
-**Priority:** High · **How:** Automated · **Refs:** PD-9.2, DEC-68, DEC-01, NFR-10, ARCHITECTURE §17.5
+**Priority:** High · **How:** Automated · **Refs:** PD-9.2, DEC-68, DEC-01, NFR-10, ARCHITECTURE §17.5, REQ-AS-07
 
 **Steps**
 
@@ -5237,7 +5257,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 
 ### TC-AS-06: A question that leans on the conversation is rewritten by code from the records earlier answers cited, and the model's rewrite is checked
 
-**Priority:** High · **How:** Automated · **Refs:** PD-9.4, DEC-67, DEC-09, ARCHITECTURE §17.2
+**Priority:** High · **How:** Automated · **Refs:** PD-9.4, DEC-67, DEC-09, ARCHITECTURE §17.2, REQ-AS-05
 
 **Steps**
 
@@ -5254,7 +5274,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 
 ### TC-AS-07: The graph reads the records, checks the evidence and answers with sources, or says it has none
 
-**Priority:** High · **How:** Automated · **Refs:** PD-9.5, DEC-64, DEC-66, DEC-67, DEC-68, DEC-69, OPEN-30, ARCHITECTURE §17.2
+**Priority:** High · **How:** Automated · **Refs:** PD-9.5, DEC-64, DEC-66, DEC-67, DEC-68, DEC-69, OPEN-30, ARCHITECTURE §17.2, REQ-AS-06
 
 **Steps**
 

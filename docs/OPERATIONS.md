@@ -27,8 +27,9 @@ cover.
 
 To check a change: `uv run ruff check . && uv run mypy && uv run pytest`.
 
-**Still to come:** `uv run po-dashboard user create-admin` before first sign-in (PD-1.9b); `scripts/demo.sh` to load the
-synthetic sample mailbox (PD-7.1); install the service, §3; let laptops in, §11.
+**First sign-in:** `uv run po-dashboard user create-admin` (§10). The made-up sample documents are built by `evals/golden/generate.py`
+(there is no demo script). On the owner's Mac the app runs as a service (§3) and laptops are let in as in §11; on the client's PC it is the
+container install in §17 and §18.
 
 ## 3. Run as a service (PD-6.4)
 

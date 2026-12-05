@@ -1,18 +1,20 @@
 # PO Dashboard
 
-A local-first purchasing dashboard. It watches a company's purchasing mailbox for vendor replies to purchase orders
-(acknowledgements, shipment notices, invoices), reads them with a model that runs on the same Mac, lets a person accept
-each one, and tracks every PO line from sent to closed. It raises in-app alerts for lines that need a follow-up with the
-vendor. It runs on one always-on Mac in the office and is used from a browser on people's own laptops; the only traffic
-that leaves the office is the connection to the mailbox.
+A purchasing dashboard that keeps the data on the client's own machine. It watches a company's purchasing mailbox for
+vendor replies to purchase orders (acknowledgements, shipment notices, invoices), reads them with a model, lets a person
+accept each one, and tracks every PO line from sent to closed. It raises in-app alerts for lines that need a follow-up
+with the vendor. It never sends, moves or deletes mail. It is used from a browser; it is not on the public internet.
 
-Python (FastAPI, SQLite), server-rendered pages with HTMX, and Ollama with `qwen2.5:14b-instruct`. Built on macOS; the
-pilot and production run it as a Linux container (DEC-97).
+Python (FastAPI, SQLite), server-rendered pages with HTMX. The model is Ollama with `qwen2.5:14b-instruct` on the owner's
+Mac, and Claude through the same gateway once the client approves it in writing (DEC-98). Built on macOS; the pilot (the
+client's own PC) and production (a server in the client's account) run it as a Linux container (DEC-97).
 
-> **Status: Phases 0 to 5, Phase 8 (customer orders) and Phase 9 (the assistant) are built; the model met its targets
-> (PD-4.7, 2026-11-27) and the client demo ran on real mail (2026-12-02). Next: the go-live plan (DEC-97 to DEC-102) and
-> Phase 10.** The table below is
-> updated at the end of every phase, and the detail is in [docs/PLAN.md](docs/PLAN.md).
+> **Status, 2026-12-05: Phases 0 to 5, Phase 8 (customer orders) and Phase 9 (the assistant) are built; the model met its
+> targets (PD-4.7, 2026-11-27) and the client demo ran on real mail (2026-12-02). The go-live plan's portability work
+> (GL-4: container, Microsoft 365 connector, Claude adapter, encrypted backups, Linux CI) is done, and the pilot's install,
+> checklist and support from home are built (GL-5); what needs the client's PC waits for the client visit. Still ahead:
+> the bake-off (GL-2), Phase 10 on the pilot (GL-6), the cloud server (GL-7) and automatic acceptance (GL-8).** The table
+> below is updated at the end of every phase, and the detail is in [docs/PLAN.md](docs/PLAN.md).
 
 ## What it is for
 
@@ -67,8 +69,11 @@ connects to QuickBooks: everything it knows comes from the mailbox, and uploads 
 | 3 | Mail sources, storing and reading documents, the scanner, Gmail, the Mailboxes screen | Built; the Gmail check with the real account is the owner's last step |
 | 4 | Reading documents with the model, matching, validation, the review queue | Built and tested, including a stub model that obeys planted instructions (PD-4.6, DEC-73). The 14b model met every target on the golden set (PD-4.7, prompt v3, 2026-11-27) and ran on real mail in the client demo (2026-12-02) |
 | 5 | Alerts and follow-up | Built (PD-5.0 to PD-5.5): the rules engine is built (PD-5.1: six vendor rules kept as stored alerts, one late test shared with Open items, run after each accept or entry and hourly) and drafted messages (PD-5.3). The thresholds page is built (PD-5.1b, admin Settings). The Follow-ups screen is built (PD-5.2). The dashboard strip, health banner and accessibility tests are built (PD-5.4, PD-5.5). Phase 5 is complete |
-| 6 | The company's mail system, the office Mac, running for real | Replaced by the go-live plan (DEC-97): a pilot on the client's PC, then a server in the client's account. Not started |
-| 7 | A second machine, the final audit, release | Not started |
+| 6 | The company's mail system, the office Mac, running for real | Replaced by the go-live plan (DEC-97): a pilot on the client's PC, then a server in the client's account. Its parts are in GL-4 and GL-5 below |
+| 7 | A second machine, the final audit, release | The audit was refreshed 2026-12-05; the release is the first tag (GL-5, after the client visit) |
+| GL-1 to 4 | Go-live plan: decisions, security fixes before any pilot, portability (container, reader container, Microsoft 365 connector, Claude adapter, nightly encrypted backups, Linux CI, tagged-image release) | Done (GL-2, the bake-off, waits for the client's account) |
+| GL-5 | Pilot go-live on the client's PC | Built and rehearsed on the Mac: checklist, install script, support from home. The visit itself is next |
+| GL-6 to 8 | Phase 10 on the pilot, the cloud server, automatic acceptance | Not started |
 | 8 | Customer orders: customer POs reconciled against QuickBooks sales invoices (asked for 2026-11-12, built before Phase 4 resumes) | Built on synthetic records (PD-8.0 to 8.7): customers, customer POs, the QuickBooks sales import, the matching engine, the screens and exception queue. Not yet tried on a real export (OPEN-22); customer POs by email wait for Phase 4 (PD-8.8) |
 | 9 | The assistant: questions about the records, with sources (asked for 2026-11-12) | Stage 1 built and reviewed by the owner (PD-9.0 to PD-9.7): try it with `po-dashboard assistant ask "<question>" --synthetic`. Stage 2 built (PD-9.8 to PD-9.12, DEC-77): the Assistant page in the top bar answers from the live records, read only, with each source and email linked; vendor performance on each vendor's page; security review done and the 14b timed run passed 106 of 107 (PD-9.13). Searching email text is PO Dashboard 2.0 |
 | 10 | Email only: each email read completely, vendors and customers learned from email, one order file per PO kept right by a loop (splits, copies, gaps), learned rules from corrections, a local resolver agent, then decisions the app takes by itself after a measured gate (owner, 2026-12-02) | Planned: decisions written (DEC-88 to DEC-96); design and scoring next (PD-10.0) |
@@ -83,7 +88,10 @@ connects to QuickBooks: everything it knows comes from the mailbox, and uploads 
 | [docs/PLAN.md](docs/PLAN.md) | The build order and its status, task by task |
 | [docs/SCORING.md](docs/SCORING.md) | How the model is scored |
 | [docs/AUDIT.md](docs/AUDIT.md) | Each requirement against what was built |
-| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Running it day to day, and when it breaks |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Running it day to day, and when it breaks; the pre-deployment checklist (§17) and support from home (§18) |
+| [docs/ADMIN_STEPS.md](docs/ADMIN_STEPS.md) | What the client's administrator sets up (Microsoft 365, the AI account) |
+| [docs/TAILSCALE.md](docs/TAILSCALE.md) | The pilot's private access, and optional support access |
+| [docs/PROMPTS.md](docs/PROMPTS.md) | Every prompt the app sends to a model, and the standards and reviews that govern the work |
 | [docs/ENGINEERING_REVIEW.md](docs/ENGINEERING_REVIEW.md) | The review against an engineering checklist |
 | [docs/BUILD_HISTORY.md](docs/BUILD_HISTORY.md) | How it was built, with dates |
 | [test-evidence/](test-evidence/) | The test record: cases, defects, sign-off |
