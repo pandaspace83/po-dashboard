@@ -24,7 +24,7 @@ from po_dashboard.mail.gmail_connect import save_client
 from po_dashboard.mail.graph import GraphError, GraphSource, check_one_mailbox
 from po_dashboard.mail.graph_auth import GraphTokens
 from po_dashboard.mail.graph_connect import connect_graph
-from po_dashboard.ops import backup, logs, offsite
+from po_dashboard.ops import backup, logs, offsite, support
 from po_dashboard.secrets_store import SecretsError, open_secrets
 from po_dashboard.web import create_app
 
@@ -105,6 +105,11 @@ def build_parser() -> argparse.ArgumentParser:
     source.add_argument("--synthetic", action="store_true", help="answer from the made-up records in tests/data")
     source.add_argument("--live", action="store_true", help="answer from this app's database, read only (Stage 2)")
     ask.add_argument("--role", choices=("admin", "buyer"), default="buyer")
+    bundle_cmd = commands.add_parser(
+        "support-bundle", help="counts, times and fixed words about how the app is doing; no document text"
+    )
+    bundle_cmd.add_argument("--to", type=Path, help="write to this file instead of the screen")
+    commands.add_parser("support-judge", help="read a support bundle on standard input and say what needs a look")
     commands.add_parser("reader", help="the reader container's supervisor (Linux only, ARCHITECTURE 18.2)")
     box = commands.add_parser("mailbox", help="connect the Gmail test mailbox, at this Mac")
     boxes = box.add_subparsers(dest="mailbox_command", required=True)
@@ -229,7 +234,16 @@ def main(argv: list[str] | None = None) -> None:
 
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
         sys.exit(reader_service.serve())
+    if args.command == "support-judge":  # reads a bundle from standard input; touches no data
+        sys.exit(support.judge_main(sys.stdin.read()))
     settings = Settings.from_env()
+    if args.command == "support-bundle":
+        engine = upgrade(settings)
+        try:
+            support.write(settings, engine, args.to)
+        finally:
+            engine.dispose()
+        return
     if args.command == "assistant":
         sys.exit(run_assistant_command(settings, args))
     if args.command in ("backup", "restore"):
