@@ -9,6 +9,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from po_dashboard.auth import service
 from po_dashboard.db.base import utcnow
 from po_dashboard.db.mail import Mailbox
 from po_dashboard.mail.graph import ADDRESS, GraphError
@@ -36,5 +37,7 @@ def connect_graph(db: Session, address: str, *, days: int = 0) -> Mailbox:
         mailbox = Mailbox(address=address, provider="graph", read_since=now - timedelta(days=days))
         db.add(mailbox)
     mailbox.state, mailbox.connected_at = "connected", now
+    # done at the terminal, so no person is attached, as for the `user` commands (DEC-34, NFR-03)
+    service.audit(db, "mailbox.connect", None, mailbox.address, after={"provider": "graph", "days": days})
     db.commit()
     return mailbox

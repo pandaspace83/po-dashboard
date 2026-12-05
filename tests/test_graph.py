@@ -306,6 +306,11 @@ def test_connect_graph_records_one_mailbox_and_refuses_a_second(tmp_path: Path) 
         assert box.read_since is not None
         again = connect_graph(db, "purchasing@client.example")  # the same address again is fine
         assert again.id == box.id
+        from po_dashboard.db.models import AuditLog
+
+        rows = db.scalars(select(AuditLog).where(AuditLog.action == "mailbox.connect")).all()
+        assert [r.object for r in rows] == ["purchasing@client.example"] * 2  # each connect is audited
+        assert all(r.user_id is None and '"graph"' in (r.after or "") for r in rows)
         with pytest.raises(GraphError, match="already connected"):
             connect_graph(db, "someone.else@client.example")
         with pytest.raises(GraphError, match="not valid"):
