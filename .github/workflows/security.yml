@@ -41,5 +41,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: uv.lock (fails on any known vulnerability) and the runtime image (reported)
-        run: scripts/osv_scan.sh --image
+      - name: uv.lock and the runtime image (fails on any known vulnerability with a published fix, unless accepted in osv-scanner.toml)
+        run: scripts/osv_scan.sh --image-strict

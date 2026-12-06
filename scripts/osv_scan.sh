@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Known vulnerabilities in what the app ships (TC-SEC-08, ARCHITECTURE 18.9), with Google's OSV-Scanner:
 #   1. the Python packages in uv.lock: any known vulnerability FAILS (exit 1);
-#   2. with --image: the runtime image's Debian packages and binaries, REPORTED by severity and by whether a fix is
-#      published; it fails only with --image-strict (not yet: the owner decides how to treat the image, 2026-12-05).
+#   2. with --image: the runtime image's Debian packages and binaries, reported by severity and by whether a fix is
+#      published; with --image-strict (what CI uses, owner 2026-12-05) any issue with a published fix FAILS (exit 1).
+# Accepted issues, each with a reason and an end date, are in osv-scanner.toml.
 # What leaves this machine: package names and versions (public in uv.lock and in Debian) go to osv.dev; no code, no data.
 # The scanner is an exact release, checked against the checksum written below before it runs.
 #   scripts/osv_scan.sh [--image] [--image-strict]
@@ -28,14 +29,14 @@ got=$( (sha256sum "$OSV" 2>/dev/null || shasum -a 256 "$OSV") | cut -d' ' -f1)
 chmod +x "$OSV"
 
 echo "== The Python packages in uv.lock"
-"$OSV" scan source --lockfile uv.lock --format table --verbosity warn && echo "ok: no known vulnerability in uv.lock" \
+"$OSV" scan source --config osv-scanner.toml --lockfile uv.lock --format table --verbosity warn && echo "ok: no known vulnerability in uv.lock" \
   || { echo "FAIL: uv.lock has a package with a known vulnerability (above). Update it, or record why not in osv-scanner.toml."; exit 1; }
 
 [ "$IMAGE_SCAN" = 1 ] || exit 0
 echo "== The runtime image"
 docker build -q -t po-dashboard:osv-scan . >/dev/null
 docker save po-dashboard:osv-scan -o "$T/image.tar"
-"$OSV" scan image --archive "$T/image.tar" --format json --output-file "$T/image.json" --verbosity error || true
+"$OSV" scan image --config osv-scanner.toml --archive "$T/image.tar" --format json --output-file "$T/image.json" --verbosity error || true
 python3 - "$T/image.json" "$STRICT" <<'PY'
 import collections, json, os, sys
 found, strict = json.load(open(sys.argv[1])), sys.argv[2] == "1"

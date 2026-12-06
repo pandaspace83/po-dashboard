@@ -14,16 +14,37 @@ RUN uv sync --frozen --no-dev
 FROM build AS build-dev
 RUN uv sync --frozen
 
+# restic from its own release, not Debian 12's, which is built with Go 1.19 and carries 95 known Go issues (TC-SEC-08).
+# An exact release, checked against the checksum written here before it is used.
+FROM python:3.13-slim-bookworm AS restic
+ARG TARGETARCH
+ARG RESTIC_VERSION=0.20.0
+ARG RESTIC_SHA256_amd64=0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7
+ARG RESTIC_SHA256_arm64=1188daded239bccb5952a01d2ad33e77a0d3dc34f9d9fc1e7fdda618d44938ef
+RUN set -eu; \
+    case "$TARGETARCH" in amd64) sum="$RESTIC_SHA256_amd64" ;; arm64) sum="$RESTIC_SHA256_arm64" ;; \
+      *) echo "no pinned restic for $TARGETARCH"; exit 1 ;; esac; \
+    python -c "import bz2, hashlib, sys, urllib.request; v, a, s = sys.argv[1:4]; \
+url = f'https://github.com/restic/restic/releases/download/v{v}/restic_{v}_linux_{a}.bz2'; \
+data = urllib.request.urlopen(url, timeout=120).read(); \
+sys.exit('restic: checksum mismatch') if hashlib.sha256(data).hexdigest() != s else None; \
+open('/restic', 'wb').write(bz2.decompress(data))" "$RESTIC_VERSION" "$TARGETARCH" "$sum"; \
+    chmod 0755 /restic; /restic version
+
 FROM python:3.13-slim-bookworm AS base
-# Tesseract for scanned pages (English only) and restic for the nightly encrypted backups (ARCHITECTURE 18.7).
+# Tesseract for scanned pages (English only); every Debian package brought up to its latest security update when the
+# image is built, so a fix published for Debian 12 is in the next build (TC-SEC-08). restic comes from its own stage.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng restic tzdata \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tzdata \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 app && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
     && groupadd --gid 10003 worker \
     && useradd --uid 10003 --gid worker --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin worker \
     && mkdir /data && chown app:app /data \
     && mkdir -p /run/reader && chown root:app /run/reader && chmod 0750 /run/reader
+# /usr/bin, because the backup code runs restic with PATH=/usr/bin:/bin only (ops/offsite.py): nothing elsewhere is run
+COPY --from=restic /restic /usr/bin/restic
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PO_DASHBOARD_DATA=/data
 WORKDIR /app
 

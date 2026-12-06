@@ -132,7 +132,7 @@ assert st.last_success is not None, "the backup did not succeed"
 assert offsite.problems(s, datetime.now().astimezone()) == [], "the banner is not quiet"
 PY
 ok "E1 the nightly backup ran and the banner is quiet"
-snaps=$(app sh -c 'restic -r /mnt/backup/po-dashboard --password-file /run/secrets/backup-password snapshots --json' | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')
+snaps=$(app sh -c 'restic --no-cache -r /mnt/backup/po-dashboard --password-file /run/secrets/backup-password snapshots --json' | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')
 [ "$snaps" = 1 ] && ok "E1 one snapshot is in the repository" || fail "E1 snapshots: $snaps"
 app sh -c 'ls -R /mnt/backup/po-dashboard | grep -q "admin@company" && exit 1; true' || fail "E1 plain text in the repository"
 # E2 restore into an empty folder from the backup and the password, then open it
@@ -147,6 +147,9 @@ PY
 case "$out" in *"admin@company.example"*) ok "E2 the restored database opens and holds the same account ($(( $(date +%s) - start )) s)" ;; *) fail "restore: $out" ;; esac
 # E3 no password, no backup
 echo "wrong password" > "$WORK/wrong"
-docker run --rm --entrypoint restic -v "$PROJECT-backup:/b:ro" -v "$WORK/wrong:/w:ro" "$IMAGE" -r /b/po-dashboard --password-file /w snapshots >/dev/null 2>&1 \
-  && fail "E3 a wrong password opened the backup" || ok "E3 a wrong password does not open the backup"
+# --no-cache: restic 0.20 stops when it cannot make its cache, and the image's root is read-only; without it this check
+# would pass for the wrong reason
+out=$(docker run --rm --read-only --entrypoint restic -v "$PROJECT-backup:/b:ro" -v "$WORK/wrong:/w:ro" "$IMAGE" \
+  --no-cache -r /b/po-dashboard --password-file /w snapshots 2>&1 || true)
+case "$out" in *"wrong password"*) ok "E3 a wrong password does not open the backup (restic: wrong password)" ;; *) fail "E3: $out" ;; esac
 echo "All pilot dry-run checks passed."

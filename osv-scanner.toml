@@ -1,0 +1,9 @@
+# Known vulnerabilities accepted for a stated reason, each with a date to look again (TC-SEC-08, OPERATIONS 19).
+# Read by scripts/osv_scan.sh for both uv.lock and the runtime image. An entry ends on its date and the scan fails again.
+
+[[IgnoredVulns]]
+id = "GO-2026-5932"
+ignoreUntil = 2027-03-01T00:00:00Z
+reason = """golang.org/x/crypto/openpgp inside restic 0.20.0 (/usr/bin/restic), the latest release (2026-12-05). restic uses OpenPGP only to
+check the signature in `restic self-update`, which the app never runs and cannot (read-only image). Look again when restic
+publishes a newer release: update RESTIC_VERSION and its checksums in the Dockerfile, then remove this entry."""
