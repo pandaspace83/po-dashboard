@@ -318,7 +318,7 @@ Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticke
 
 | # | Check | How we know | Who | Status |
 |---|---|---|---|---|
-| E1 | The nightly encrypted backup runs and the banner stays quiet. | A backup shows in `restic snapshots` the next morning; the app shows no "no backup for 36 hours" banner. | Owner | [ ] |
+| E1 | The nightly encrypted backup runs and the banner stays quiet. | A backup shows in `restic --no-cache snapshots` the next morning; the app shows no "no backup for 36 hours" banner. | Owner | [ ] |
 | E2 | **One restore test**, on a different folder, from the backup and the key the client holds. | `po-dashboard restore --from-restic ... --into <empty folder>` finishes; the restored database opens and lists the same POs. Write down how long it took. | Owner + client | [ ] |
 | E3 | The backup password is held by the client (not only on the PC). | The client's administrator confirms where it is kept. | Client | [ ] |
 
@@ -391,7 +391,8 @@ GitHub emails the owner when the Monday run of **Security scans** fails (ARCHITE
 - **dependencies (OSV-Scanner), uv.lock:** a Python package has a known vulnerability. Read the advisory it names; update
   the package (`uv lock -P <name>`, then the full checks); if no fix exists yet or it cannot be reached, record why in
   `osv-scanner.toml` with an end date, never silently.
-- **dependencies, the image:** reported, not failing, until the owner decides (TC-SEC-08). The list says which have a
-  published fix.
+- **dependencies, the image:** an issue with a published fix. A Debian package: a new build picks up the fix, so push
+  any commit (or run the workflow by hand) and release a new image. restic, Python or another binary: update its pinned
+  version and checksum in the Dockerfile. If no fix can be taken yet, record why in `osv-scanner.toml` with an end date.
 - **workflows (zizmor):** a workflow change is unsafe or does not parse; fix the workflow (DEF-053 is the example).
 - Run the same locally: `scripts/osv_scan.sh --image` and `uvx zizmor==1.32.0 --offline .github/workflows`.

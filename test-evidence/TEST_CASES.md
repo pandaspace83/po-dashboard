@@ -241,7 +241,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-OPS-20](#tc-ops-20) | The support bundle holds counts and fixed words only, the verdict names each trouble in words, and the watch exits 0, 1 or 2 | High | Terminal | — | — |
 | [TC-AUD-03](#tc-aud-03) | Every route that changes something is on one list with the audit action it writes, and a new route fails until it is added | High | Automated | Automated tests | — |
 | [TC-SEC-07](#tc-sec-07) | The GitHub workflows pass zizmor's audit, on every push and weekly | High | Terminal | — | — |
-| [TC-SEC-08](#tc-sec-08) | No known vulnerability in the Python packages; the runtime image's vulnerabilities are reported by severity and by whether a fix is published | High | Terminal | — | — |
+| [TC-SEC-08](#tc-sec-08) | No known vulnerability in the Python packages, and none with a published fix in the runtime image | High | Terminal | — | — |
 | [TC-SEC-09](#tc-sec-09) | No secret anywhere in the Git history, on GitHub or only on this Mac | Critical | Terminal | — | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
@@ -4769,7 +4769,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 
 <a id="tc-sec-08"></a>
 
-### TC-SEC-08: No known vulnerability in the Python packages; the runtime image's vulnerabilities are reported by severity and by whether a fix is published
+### TC-SEC-08: No known vulnerability in the Python packages, and none with a published fix in the runtime image
 
 **Priority:** High · **How:** Terminal · **Refs:** ARCHITECTURE 18.9, NFR-08
 
@@ -4777,7 +4777,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 
 1. scripts/osv_scan.sh --image (needs Docker), or the 'dependencies' job of .github/workflows/security.yml, which runs on every push and every Monday.
 
-**Expected:** OSV-Scanner, an exact release checked against its pinned checksum, reads the 93 packages of uv.lock and finds no known vulnerability (any one fails the job). It then builds the runtime image and lists its known vulnerabilities by severity, and which of them have a published fix; that part is a report until the owner decides how strict it is.
+**Expected:** OSV-Scanner, an exact release checked against its pinned checksum, reads the 93 packages of uv.lock and finds no known vulnerability, and builds the runtime image and finds no issue with a published fix (--image-strict, as CI runs it). Debian 12 issues with no fix in Debian 12 are listed by severity, not failed. An issue accepted for a reason is in osv-scanner.toml with an end date, after which the scan fails again.
 
 **Latest:** Owner: not recorded.
 

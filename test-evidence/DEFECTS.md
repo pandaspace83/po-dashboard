@@ -59,6 +59,8 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-051](#def-051) | 12/03/2026 | [TC-OPS-14](TEST_CASES.md#tc-ops-14) | High | The reader container could not stop a reading at its time limit | Fixed and retested |
 | [DEF-052](#def-052) | 12/03/2026 | [TC-OPS-14](TEST_CASES.md#tc-ops-14) | Medium | Every stopped scan left a zombie Tesseract in the reader container | Fixed and retested |
 | [DEF-053](#def-053) | 12/05/2026 | [TC-SEC-07](TEST_CASES.md#tc-sec-07) | Medium | The release workflow was not valid YAML, so GitHub marked it failed on every push and no tag could ever have been released | Fixed and retested |
+| [DEF-054](#def-054) | 12/05/2026 | [TC-OPS-15](TEST_CASES.md#tc-ops-15) | High | With restic taken from its own release, the nightly backup could not find it | Fixed and retested |
+| [DEF-055](#def-055) | 12/05/2026 | [TC-OPS-19](TEST_CASES.md#tc-ops-19) | Medium | restic 0.20 stops when it cannot make its cache, so the dry run's direct restic calls failed, and the wrong-password check would have passed for the wrong reason | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -1302,3 +1304,46 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** The command is a block (run: |). zizmor now checks every workflow on each push and weekly (security.yml), so a workflow that does not parse fails at once. Not committed yet.
 
 **Retest:** 12/05/2026: release.yml parses (PyYAML and zizmor); zizmor reports no findings.
+
+
+<a id="def-054"></a>
+
+## DEF-054: With restic taken from its own release, the nightly backup could not find it
+
+**Found:** 12/05/2026 by Claude, running scripts/container_check.sh after moving restic to its own release (on Opus) · **Case:** TC-OPS-15 · **Browser:** None: found by the container checks · **Severity:** High · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Build the image with restic copied to /usr/local/bin.
+2. Run scripts/container_check.sh.
+
+**Expected:** The first night's backup works.
+
+**Actual:** 'the first night works (restic is not installed)': the backup failed.
+
+**Cause:** The backup code runs restic with PATH=/usr/bin:/bin only, on purpose, so that nothing planted elsewhere is run; the new binary was in /usr/local/bin.
+
+**Fix:** The image puts restic at /usr/bin/restic, with a comment saying why. Found before the change was committed. Not committed yet.
+
+**Retest:** 12/05/2026: scripts/container_check.sh passes, every backup check included; the pilot dry run passes.
+
+
+<a id="def-055"></a>
+
+## DEF-055: restic 0.20 stops when it cannot make its cache, so the dry run's direct restic calls failed, and the wrong-password check would have passed for the wrong reason
+
+**Found:** 12/05/2026 by Claude, running scripts/pilot_dry_run.sh after moving restic to 0.20.0 (on Opus) · **Case:** TC-OPS-19 · **Browser:** None: found by the pilot dry run · **Severity:** Medium · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Run scripts/pilot_dry_run.sh with restic 0.20.0 in the image.
+
+**Expected:** E1 counts one snapshot; E3 fails to open the backup because the password is wrong.
+
+**Actual:** E1's count could not be read (restic: 'mkdir /home/app: read-only file system'), and E3 would have 'passed' on that same error.
+
+**Cause:** restic 0.14 only warned when it had no cache; 0.20 stops. The app's own calls give restic a cache folder and were not affected; the dry run's direct calls did not, and E3 checked only that restic failed, not why.
+
+**Fix:** The dry run's direct calls use --no-cache, and E3 checks that restic says 'wrong password'. OPERATIONS 17 E1 says restic --no-cache snapshots. Not committed yet.
+
+**Retest:** 12/05/2026: the pilot dry run passes, E3 with 'restic: wrong password'.

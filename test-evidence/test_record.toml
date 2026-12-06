@@ -2684,14 +2684,14 @@ result = "05/12/2026, Claude: the first run could not parse release.yml (DEF-053
 [[case]]
 id = "TC-SEC-08"
 area = "Security and data safety"
-title = "No known vulnerability in the Python packages; the runtime image's vulnerabilities are reported by severity and by whether a fix is published"
+title = "No known vulnerability in the Python packages, and none with a published fix in the runtime image"
 priority = "High"
 kind = "terminal"
 refs = ["ARCHITECTURE 18.9", "NFR-08"]
 steps = ["scripts/osv_scan.sh --image (needs Docker), or the 'dependencies' job of .github/workflows/security.yml, which runs on every push and every Monday."]
-expected = "OSV-Scanner, an exact release checked against its pinned checksum, reads the 93 packages of uv.lock and finds no known vulnerability (any one fails the job). It then builds the runtime image and lists its known vulnerabilities by severity, and which of them have a published fix; that part is a report until the owner decides how strict it is."
+expected = "OSV-Scanner, an exact release checked against its pinned checksum, reads the 93 packages of uv.lock and finds no known vulnerability, and builds the runtime image and finds no issue with a published fix (--image-strict, as CI runs it). Debian 12 issues with no fix in Debian 12 are listed by severity, not failed. An issue accepted for a reason is in osv-scanner.toml with an end date, after which the scan fails again."
 tests = []
-result = "05/12/2026, Claude: uv.lock: none. The image: 20 critical, 187 high, 289 medium, 40 low and 135 unscored, almost all in Debian 12 packages with no fix in Debian 12. A fix is published for five: libzstd, pam, tiff and zlib (newer Debian 12 updates, so upgrading the packages when the image is built would close them) and restic (Debian 12's restic is built with Go 1.19, whose 95 known issues are fixed in newer Go). Left for the owner's decision."
+result = "05/12/2026, Claude: first run: uv.lock none; the image had a fix published for libzstd, pam, tiff and zlib (newer Debian 12 updates) and for restic (Debian 12's, built with Go 1.19: 95 Go issues). Fixed the same day on the owner's go-ahead: the image upgrades every Debian package at build, and restic comes from its own pinned release (0.20.0, built with Go 1.27). One issue left, GO-2026-5932 (the deprecated OpenPGP package inside restic, used only by restic's self-update, which the app never runs): accepted in osv-scanner.toml until 2027-03-01. The strict scan now passes."
 
 [[case]]
 id = "TC-SEC-09"
@@ -4287,4 +4287,36 @@ actual = "'mapping values are not allowed in this context' at line 26: a one-lin
 cause = "The step was written as a plain YAML value, and TC-OPS-17 tested the release script, not the workflow file around it."
 fix = "The command is a block (run: |). zizmor now checks every workflow on each push and weekly (security.yml), so a workflow that does not parse fails at once."
 retest = "12/05/2026: release.yml parses (PyYAML and zizmor); zizmor reports no findings."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-054"
+found = "12/05/2026"
+found_by = "Claude, running scripts/container_check.sh after moving restic to its own release (on Opus)"
+case = "TC-OPS-15"
+browser = "None: found by the container checks"
+severity = "High"
+title = "With restic taken from its own release, the nightly backup could not find it"
+steps = ["Build the image with restic copied to /usr/local/bin.", "Run scripts/container_check.sh."]
+expected = "The first night's backup works."
+actual = "'the first night works (restic is not installed)': the backup failed."
+cause = "The backup code runs restic with PATH=/usr/bin:/bin only, on purpose, so that nothing planted elsewhere is run; the new binary was in /usr/local/bin."
+fix = "The image puts restic at /usr/bin/restic, with a comment saying why. Found before the change was committed."
+retest = "12/05/2026: scripts/container_check.sh passes, every backup check included; the pilot dry run passes."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-055"
+found = "12/05/2026"
+found_by = "Claude, running scripts/pilot_dry_run.sh after moving restic to 0.20.0 (on Opus)"
+case = "TC-OPS-19"
+browser = "None: found by the pilot dry run"
+severity = "Medium"
+title = "restic 0.20 stops when it cannot make its cache, so the dry run's direct restic calls failed, and the wrong-password check would have passed for the wrong reason"
+steps = ["Run scripts/pilot_dry_run.sh with restic 0.20.0 in the image."]
+expected = "E1 counts one snapshot; E3 fails to open the backup because the password is wrong."
+actual = "E1's count could not be read (restic: 'mkdir /home/app: read-only file system'), and E3 would have 'passed' on that same error."
+cause = "restic 0.14 only warned when it had no cache; 0.20 stops. The app's own calls give restic a cache folder and were not affected; the dry run's direct calls did not, and E3 checked only that restic failed, not why."
+fix = "The dry run's direct calls use --no-cache, and E3 checks that restic says 'wrong password'. OPERATIONS 17 E1 says restic --no-cache snapshots."
+retest = "12/05/2026: the pilot dry run passes, E3 with 'restic: wrong password'."
 status = "Fixed and retested"

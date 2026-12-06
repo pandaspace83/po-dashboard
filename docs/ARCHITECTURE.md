@@ -1484,7 +1484,7 @@ Anthropic.
 - From Linux only the backup folder is visible, never the rest of OneDrive or C:.
 - **Built (GL-4, 2026-12-03; TC-OPS-15):** `ops/offsite.py`, `scheduler/loop.run_backups`, settings
   `PO_DASHBOARD_BACKUP_REPO` and `PO_DASHBOARD_BACKUP_TIME`, restic in the image, the backup folder mounted into the
-  app container only. The staging folder is the existing backup (`ops/backup.py`) made inside the data folder and
+  app container only. restic is its own pinned release (0.20.0, checksums in the Dockerfile), not Debian 12's (TC-SEC-08). The staging folder is the existing backup (`ops/backup.py`) made inside the data folder and
   removed after each run, so a night needs free disk of about one copy. The password file is `backup-password`; restic
   is given its file name, not its contents, with a cleared environment, and its own output is never kept (it can hold a
   path). The repository must be a folder: network addresses are refused. If the folder's parent is not there (OneDrive
@@ -1521,8 +1521,11 @@ Anthropic.
   because new vulnerabilities are published against packages that have not changed. **zizmor** (an exact version) audits
   the workflows, including, through GitHub's API, that each pinned commit belongs to its action. **OSV-Scanner** (an
   exact release, checked against a checksum written in `scripts/osv_scan.sh`) fails on any known vulnerability in
-  `uv.lock`, and reports the runtime image's by severity and by whether a fix is published; how strict to be about the
-  image is the owner's decision. What leaves: package names and versions to osv.dev. **Gitleaks** was run once over every
+  `uv.lock`, and on any issue in the runtime image that has a published fix (the owner, 2026-12-05). The image is built
+  so that the second rule holds: every Debian package is upgraded to its latest security update at build, and restic
+  comes from its own pinned release instead of Debian 12's (built with Go 1.19). Issues accepted for a reason, each with
+  an end date, are in `osv-scanner.toml`. Debian 12 issues with no fix in Debian 12 are listed, not failed. What leaves:
+  package names and versions to osv.dev. **Gitleaks** was run once over every
   commit in every ref, local ones included (TC-SEC-09); GitHub's secret scanning and push protection guard new pushes.
   Trivy and Semgrep were considered and not added, on Claude's advice, which the owner took (2026-12-05): OSV-Scanner covers the image, Trivy's own
   Actions were hijacked in March 2026, and ruff's security rules plus the reviews cover the code. The Cloudflare

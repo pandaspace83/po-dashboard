@@ -117,7 +117,7 @@ What has changed since 2026-11-11, by theme, and what the repository's settings 
 |---|---|---|
 | Reliability and recovery | Nightly encrypted restic backups with a self-check, a banner after 36 hours without one, restore from a restic copy; both containers restart themselves; the reader fails closed (documents wait) | The restore drill and the 24-hour soak on the client's PC; the second copy on an external drive |
 | Security | The reader runs in its own container with no network and a fixed set of limits; secrets are read-only files, never environment variables; one-mailbox Microsoft 365 access with a refusal test; an approved-provider list; the daily token ceiling; five reviews fixed (DEF-045 to DEF-049); every changing route is on one audit list (TC-AUD-03) | The reader's Linux review on Opus and the sender-trust rule (PLAN); the approved-buyers list (PD-10.4) |
-| Supply chain and release | Actions pinned by commit and updated by Dependabot; the lock file checked in CI; images pinned by digest; a release workflow that needs a green CI on the commit; secret scanning and push protection are **on**; weekly scans of the workflows (zizmor) and of known vulnerabilities (OSV-Scanner); the whole history scanned once with Gitleaks (TC-SEC-07 to 09). The runtime image carries Debian 12 packages with known issues, five with a fix published (TC-SEC-08) | **Dependabot security updates are off** and the main branch has **no protection** (no required checks): the owner's call, see below |
+| Supply chain and release | Actions pinned by commit and updated by Dependabot; the lock file checked in CI; images pinned by digest; a release workflow that needs a green CI on the commit; secret scanning and push protection are **on**; weekly scans of the workflows (zizmor) and of known vulnerabilities (OSV-Scanner); the whole history scanned once with Gitleaks (TC-SEC-07 to 09). The runtime image upgrades every Debian package at build and takes restic from its pinned release; any issue with a published fix fails the scan (one accepted until 2027-03-01, in `osv-scanner.toml`) (TC-SEC-08) | **Dependabot security updates are off** and the main branch has **no protection** (no required checks): the owner's call, see below |
 | Observability | One log with ids and counts only, a request id on every response, the health banner, the support bundle and the watch (§18) | An alert from the app to a phone (the app sends nothing, DEC-07) |
 | CI/CD | A macOS job and a Linux job (the whole suite through the reader container) on every push | A tagged image (first tag waits for the client visit) |
 | Rate limiting, caching, queues | Unchanged: not needed for a few people on one machine; the model queue is one call at a time | Rate limits at the proxy for production (GL-7) |
@@ -131,3 +131,40 @@ reach `main`, the cost is a step on each change.
 **Formatting.** `ruff format` is not part of the standard (CI runs `ruff check`, which includes import order and the
 security rules, and strict `mypy`); 16 files differ from ruff's own layout because the code keeps some short
 lists on one line. Nothing to fix; it is written down here so nobody reformats the tree by accident.
+
+## The standard practices, and where each stands here (2026-12-05)
+
+Since the first review, the project added checks the 111 topics do not name. They are now the owner's **standard
+practices for every project** (themes 10 to 14 of the owner's checklist, added 2026-12-05). This is the comparison: each
+practice, what this project has, and its proof.
+
+| # | Practice | Here | Proof |
+|---|---|---|---|
+| 10.1 | CI on every push, lock file checked, exact versions where bytes matter | Done: macOS and Linux jobs; `uv lock --check`; Pillow, reportlab and xlsxwriter pinned exactly | `.github/workflows/ci.yml`; the golden set's byte test |
+| 10.2 | Actions pinned by commit; Dependabot; major bumps tested | Done: every Action by SHA; Dependabot weekly; reportlab 5 checked for identical PDFs before taking it | `ci.yml`, `release.yml`, `security.yml`, `.github/dependabot.yml` |
+| 10.3 | Downloaded tools at an exact release with a checksum in the repo | Done | `scripts/osv_scan.sh` |
+| 10.4 | Gitleaks over the history; zizmor and OSV-Scanner on each push and weekly (the image strict on fixable issues); secret scanning and push protection | Done; Dependabot security updates and branch protection left for the owner | TC-SEC-07 to 09, `security.yml`, `osv-scanner.toml` |
+| 10.5 | Workflows: read-only by default, extra permissions explained, no token left on disk, every file parses | Done after DEF-053 | TC-SEC-07 |
+| 10.6 | Real documents and secrets never in Git: ignore, pre-commit guard, CI guard | Done | TC-SET-04, `scripts/check_no_real_docs.py` |
+| 11.1 | Outside files read in a separate process, no network, limits, fails closed | Done: the reader container | TC-OPS-08, TC-OPS-14, TC-OPS-16, DEF-045 to 052 |
+| 11.2 | Document text fenced in prompts; code checks every model claim; a person accepts | Done | TC-INJ-01, TC-VAL-01 to 07, DEC-09 |
+| 11.3 | One model gateway; approved providers; spending ceiling; a record per call | Done | TC-OPS-09, TC-OPS-12, NFR-10 |
+| 11.4 | Prompts versioned and scored on a golden set before real data | Done: prompt v3, T-1 to T-5 met | SCORING.md §7, `docs/PROMPTS.md` |
+| 12.1 | Containers: non-root, read-only, no capabilities, no-new-privileges, init, limits | Done | TC-OPS-13, TC-OPS-14 |
+| 12.2 | Secrets as owner-only read-only files | Done | TC-OPS-10, TC-OPS-19 (D3) |
+| 12.3 | Settings checked at start by profile, refused by name | Done | TC-OPS-07, TC-OPS-19 (D1) |
+| 12.4 | The whole suite inside the shipped image in CI | Done | TC-OPS-16 |
+| 12.5 | Release from a tag on a green commit; digest pinning; rollback; image checked for data | Built; the first tag waits for the client visit | TC-OPS-17, `deploy/support.sh rollback` |
+| 12.6 | Install script that refuses bad settings, never replaces a secret, re-runs, rehearsed | Done; the real PC waits for the visit | TC-OPS-18, TC-OPS-19 |
+| 13.1 | Nightly encrypted off-machine backups, retention, self-check, stale banner, restore drill | Built and rehearsed; the drill on the PC waits for the visit | TC-OPS-15, TC-OPS-19 (E) |
+| 13.2 | A health banner for anything that stops work | Done | TC-HEALTH-01 to 03, NFR-05 |
+| 13.3 | A support bundle without personal data, proven by planted markers; a watch | Done | TC-OPS-20 |
+| 13.4 | Support access only with written OK, time-boxed, fixed commands, three off switches | Built, off by default | OPERATIONS §18, A6 |
+| 13.5 | A pre-deployment checklist walked with the owner | Written; A1 to A5 ticked | OPERATIONS §17 |
+| 14.1 | A test record with fixed IDs, defects logged at once, real Chrome, accessibility check | Done | `test-evidence/`, TC-ACCESS-01, 02 |
+| 14.2 | Every changing route on one audit list, enforced by a test | Done | TC-AUD-03 |
+| 14.3 | Documentation pass per phase; audit refreshed against the code; doc paths checked; a prompts page | Done 2026-12-05 | AUDIT.md, `docs/PROMPTS.md` |
+| 14.4 | Strongest-model security review and an agent audit at milestones | Reviews done at each milestone so far; the Cloudflare skill is planned for GL-5 | PROMPTS.md §3 |
+
+**Still open from this list:** Dependabot security updates and branch protection (the owner's call); everything marked
+"waits for the client visit". The runtime image's fixable issues were closed on 2026-12-05 (TC-SEC-08).
