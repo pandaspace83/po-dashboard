@@ -121,17 +121,17 @@ out=$(docker run --rm --env-file "$APP/app.env" -e PO_DASHBOARD_PROFILE=pilot -e
   -e PO_DASHBOARD_PROVIDER=ollama "$IMAGE" serve 2>&1 || true)
 case "$out" in *"approved list"*) ok "D5 a provider that is not on the client's approved list is refused" ;; *) fail "provider: $out" ;; esac
 
-# E1 the nightly backup, now, with the real restic and the installed password
+# E1 the nightly backup, now, with the real restic and the installed password: the same command the visit uses
+out=$(app po-dashboard backup-now)
+case "$out" in "Backed up. 1 copies are kept"*) ok "E1 backup-now: $out" ;; *) fail "E1 backup-now said: $out" ;; esac
 app python - <<'PY'
 from datetime import datetime
 from po_dashboard.config import Settings
 from po_dashboard.ops import offsite
 s = Settings.from_env()
-st = offsite.run_nightly(s, datetime.now().astimezone())
-assert st.last_success is not None, "the backup did not succeed"
 assert offsite.problems(s, datetime.now().astimezone()) == [], "the banner is not quiet"
 PY
-ok "E1 the nightly backup ran and the banner is quiet"
+ok "E1 the banner is quiet after it"
 snaps=$(app sh -c 'restic --no-cache -r /mnt/backup/po-dashboard --password-file /run/secrets/backup-password snapshots --json' | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')
 [ "$snaps" = 1 ] && ok "E1 one snapshot is in the repository" || fail "E1 snapshots: $snaps"
 app sh -c 'ls -R /mnt/backup/po-dashboard | grep -q "admin@company" && exit 1; true' || fail "E1 plain text in the repository"

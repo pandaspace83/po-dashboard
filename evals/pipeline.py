@@ -236,6 +236,7 @@ class Read:
     matched_po: str | None
     flags: frozenset[str]
     answer: dict[str, Any]
+    tokens: tuple[int, int, int, int] = (0, 0, 0, 0)  # input, output, cache read, cache write (a hosted provider only)
 
 
 def scan(engine: Engine, store: FileStore, model: str) -> tuple[float, int, list[str]]:
@@ -304,7 +305,10 @@ def collect(engine: Engine, known: dict[int, tuple[str, bool]]) -> list[Read]:
             except ValueError:
                 answer = {}
             flags = frozenset(f["flag"] for f in json.loads(ex.flags or "[]"))
-            reads.append(Read(golden, body, ex.id, ex.state, ex.last_error, ex.review_state, matched, flags, answer))
+            tokens = (ex.prompt_tokens or 0, ex.reply_tokens or 0, ex.cache_read_tokens or 0, ex.cache_write_tokens or 0)
+            reads.append(
+                Read(golden, body, ex.id, ex.state, ex.last_error, ex.review_state, matched, flags, answer, tokens)
+            )
     return reads
 
 
@@ -417,10 +421,13 @@ def regressions(summary: dict[str, Any], baseline: dict[str, Any]) -> list[str]:
     return found
 
 
-def run(docs: list[dict[str, Any]], work: Path, *, model: str, oracle: bool) -> tuple[str, dict[str, Any], str | None]:
+def run(docs: list[dict[str, Any]], work: Path, *, model: str, oracle: bool, settings: Settings | None = None,
+        detail: dict[str, Any] | None = None) -> tuple[str, dict[str, Any], str | None]:  # fmt: skip
     """The whole run in `work` (a new, empty folder): the mailbox, the database, the scan, every read, and the
-    report with its summary. Returns why the run stopped early, if it did."""
-    settings = Settings(data_dir=work / "data", model=model)
+    report with its summary. Returns why the run stopped early, if it did. `settings` (its data folder inside `work`)
+    lets the bake-off read with a hosted provider; `detail`, if given, is filled with each golden document's read, its
+    seconds and its tokens, for the bake-off's routing sums."""
+    settings = settings or Settings(data_dir=work / "data", model=model)
     ids = build_mailbox(work / "mail", docs)
     engine = upgrade(settings)
     try:
@@ -449,6 +456,10 @@ def run(docs: list[dict[str, Any]], work: Path, *, model: str, oracle: bool) -> 
     errors = {g: (r.error or r.state or "not read") for g, r in by_golden.items() if r.state != "done"}
     errors.update({d["id"]: "never reached" for d in docs if d["id"] not in by_golden})
     seconds = [seconds_by_read[r.extraction_id] for r in by_golden.values() if r.extraction_id in seconds_by_read]
+    if detail is not None:
+        detail["reads"] = by_golden
+        detail["seconds"] = {g: seconds_by_read.get(r.extraction_id or -1, 0.0) for g, r in by_golden.items()}
+        detail["stopped"] = stopped
     text, summary = text_score.build_report("oracle" if oracle else model, 1, docs, answers_got, seconds, errors,
                                             how=HOW_ORACLE if oracle else HOW_PIPELINE, source="pipeline")  # fmt: skip
     extra, checks = pipeline_checks(docs, reads, seconds, scan_seconds, scan_errors, stopped)
