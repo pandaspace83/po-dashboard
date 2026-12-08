@@ -272,7 +272,7 @@ believed. Write the date and who checked beside each tick; this list is the reco
 
 **Rehearsed 2026-12-04 on the owner's Mac in Docker:** parts D and E pass there (`scripts/pilot_dry_run.sh`, TC-OPS-19) and the install script's checks pass (`scripts/install_check.sh`, TC-OPS-18). They are still to be ticked on the client's PC, because WSL, Tailscale and the real OneDrive folder are involved.
 
-Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticked the same day on the owner's word that the client's approvals are in hand; the written copies belong in `real-docs/` (laptop-only), and A4's spending limit is still seen on the client's screen at the PC.**
+Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticked the same day, and A6 on 2026-12-05, on the owner's word that the client's approvals are in hand; the written copies belong in `real-docs/` (laptop-only), and A4's spending limit is still seen on the client's screen at the PC.**
 
 ### A. The client says yes, in writing (OPEN-47 (a) to (e))
 
@@ -283,15 +283,17 @@ Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticke
 | A3 | The client's IT allows WSL2, Docker Engine and Tailscale on the PC (OPEN-35 (a), OPEN-47 (b)). | Written answer. | Client | [x] 2026-12-04, owner |
 | A4 | The Anthropic account is opened and paid by the client, with a monthly spending limit set in the console (DEC-100). | The client's administrator shows the limit screen; the key is created by them and typed in by them. | Client | [x] 2026-12-04, owner |
 | A5 | The forwarding rule exists (OPEN-44) and the client has named their buyers. | One test forward arrives in the purchasing mailbox. The app's approved-buyers list (DEC-101 (3)) is built with Phase 10 (PD-10.4), after the pilot starts: until then a person accepts every document. | Client + owner | [x] 2026-12-04, owner |
-| A6 | **Only if support from home is wanted:** the client approves it in writing: who (the owner), for how long (an end date), and that it is read-and-restart only (§18). | A written message; the end date is in the client's calendar and the tailnet's access policy. | Client | [ ] |
+| A6 | **Only if support from home is wanted:** the client approves it in writing: who (the owner), for how long (an end date), and that it is read-and-restart only (§18). | A written message; the end date is in the client's calendar and the tailnet's access policy. | Client | [x] 2026-12-05, owner (agreed by phone; the end date is set at the visit) |
 
 ### B. Microsoft 365: one mailbox only (DEC-101 (4), ARCHITECTURE 18.5)
 
 | # | Check | How we know | Who | Status |
 |---|---|---|---|---|
-| B1 | The app is registered by the client's administrator with `Mail.Read` (application) only, a certificate and no other permission. | The administrator's screen of the registration; the permission list has one line. | Client's admin | [ ] |
+| B1 | The app is registered by the client's administrator with a certificate and **no permission in Entra at all** (the default `User.Read` removed); its only access is the Exchange role `Application Mail.Read`, scoped in B2. | The registration's API permissions list is empty; the certificate is listed with the expected thumbprint. | Client's admin | [ ] |
 | B2 | An Exchange access policy limits that registration to the purchasing mailbox. | `po-dashboard mailbox check --mailbox <purchasing> --other <another mailbox>` exits 0: the own mailbox reads and the other is refused. **Run on the PC; keep the output.** | Owner + admin | [ ] |
 | B3 | The certificate's private key is in the secrets folder only, and the client holds a copy of the key and its renewal date. | `ls -l /run/secrets` shows mode 0400 owned by the app; the renewal date is in the client's calendar. | Client's admin | [ ] |
+
+**The visit, in order:** the printable sheet (made 2026-12-05) follows this list in the order things are done. Two orders matter: systemd and Docker Engine go in **before** `install.sh` (it checks Docker first), and the tailnet's DNS name is read from Tailscale's admin console **before** `install.sh` (its `--host` is `po-dashboard.<tailnet name>`). The client's CFO sits in and signs in; Microsoft 365 steps need a Global Administrator (or Application plus Exchange Administrator).
 
 ### C. The PC and WSL (ARCHITECTURE 18.1, 18.8). About an hour at the PC; the pilot's biggest unknown
 
@@ -318,7 +320,7 @@ Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticke
 
 | # | Check | How we know | Who | Status |
 |---|---|---|---|---|
-| E1 | The nightly encrypted backup runs and the banner stays quiet. | A backup shows in `restic --no-cache snapshots` the next morning; the app shows no "no backup for 36 hours" banner. | Owner | [ ] |
+| E1 | The nightly encrypted backup runs and the banner stays quiet. | At the visit: `docker compose exec app po-dashboard backup-now` says "Backed up" and the banner has no backup warning; the next morning `restic --no-cache snapshots` shows the night's copy too; the app shows no "no backup for 36 hours" banner. | Owner | [ ] |
 | E2 | **One restore test**, on a different folder, from the backup and the key the client holds. | `po-dashboard restore --from-restic ... --into <empty folder>` finishes; the restored database opens and lists the same POs. Write down how long it took. | Owner + client | [ ] |
 | E3 | The backup password is held by the client (not only on the PC). | The client's administrator confirms where it is kept. | Client | [ ] |
 
@@ -332,21 +334,22 @@ in the first week; the client knows who to call and what "documents are waiting"
 
 These are found by writing the list; each needs a task and, when built, a test case:
 
-1. **The install script**: written (`deploy/install.sh`, with `po-dashboard mailbox connect-graph` for the mailbox) and
+1. **`po-dashboard backup-now`** (check E1 at the visit): built 2026-12-05 (TC-OPS-21), and used by the Mac dry run.
+2. **The install script**: written (`deploy/install.sh`, with `po-dashboard mailbox connect-graph` for the mailbox) and
    tested in Ubuntu (TC-OPS-18). Still to try on the PC itself: the WSL restart, the drive mount and Docker.
-2. **The Windows scheduled task** that starts WSL at boot with nobody signed in (C5): written
+3. **The Windows scheduled task** that starts WSL at boot with nobody signed in (C5): written
    (`deploy/windows/register-keep-wsl-task.ps1`, `keep-wsl-running.ps1`, `check-after-restart.ps1`). Not run at all:
    there is no PowerShell here (a test container for it would not run on this Mac), so its first run, syntax included, is
    the hour at the PC.
-3. **The Tailscale set-up**: written (`deploy/tailscale-setup.sh`, and `docs/TAILSCALE.md` for the client's
+4. **The Tailscale set-up**: written (`deploy/tailscale-setup.sh`, and `docs/TAILSCALE.md` for the client's
    administrator, with a starting access policy); tried against no real tailnet yet. The administrator's Microsoft steps
    are in `docs/ADMIN_STEPS.md`.
-4. **The first real tag** (`v0.1.0`), which is also the first run of the release workflow (TC-OPS-17); the install
+5. **The first real tag** (`v0.1.0`), which is also the first run of the release workflow (TC-OPS-17); the install
    notes pin its digest.
-5. **The soak test:** 24 hours with a restart, on the PC, with made-up documents first (was PD-6.6).
-6. **The engineering review** (`docs/ENGINEERING_REVIEW.md`) refreshed and sent to the owner before go-live, as the
+6. **The soak test:** 24 hours with a restart, on the PC, with made-up documents first (was PD-6.6).
+7. **The engineering review** (`docs/ENGINEERING_REVIEW.md`) refreshed and sent to the owner before go-live, as the
    owner's standing rule asks.
-7. **The Opus security review** of the reader and the pilot's set-up (deferred from GL-4).
+8. **The Opus security review** of the reader and the pilot's set-up (deferred from GL-4).
 
 ## 18. Watching the pilot from home (GL-5, ARCHITECTURE 18.12)
 

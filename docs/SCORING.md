@@ -165,3 +165,33 @@ outside the repo, never the app's own data folder.
   showed (T-5: 0 of 48), nothing matched a wrong PO, all 53 bodies were No order facts and nothing failed. One flag
   showed that its file does not list: `value_not_in_source` on inv-18, a scan, where a value of the answer is not in
   the text OCR gave.
+
+## 8. The bake-off: which Claude model, and whether to route by difficulty (GL-2, DEC-98 (1), DEC-103)
+
+Designed 2026-12-05 on Opus, at the owner's go-ahead. It picks the model, the effort level and the daily token ceiling
+that the pilot's install needs, and it measures the routing proposed in DEC-103 without any extra calls.
+
+- **The set:** the 100 made-up golden documents only, through the whole pipeline exactly as in §7 (`evals/pipeline.py`:
+  each document in an email in a folder mailbox, the app's scanner, extractor, validator and matcher), prompt v3 and
+  schema v1 unchanged. Nothing real leaves the Mac (DEC-98 (2), DEC-13).
+- **What runs:** Claude Haiku, Claude Sonnet and Claude Opus (the ceiling), each at the effort levels the model takes
+  (at least the default and one higher), one pass each; then a second pass of the winning setting to see how much the
+  result moves, since the adapter sets no temperature (DEC-98 (3)). The 14b's run of 2026-11-27 is the baseline.
+- **What is measured, per setting and by format and kind:** T-1 to T-5 with the wrong-PO count, lines paired with the
+  wrong PO line (DEC-80), invented values, seconds per document (middle and slowest), and tokens and cost per document.
+  Cost comes from the token counts and a price table written on the day of the run from Anthropic's own pricing page,
+  with that date (`evals/prices.toml`); prices are never typed from memory.
+- **Routing, simulated:** from the Haiku and the Sonnet runs, apply each candidate rule of DEC-103 (2): read with Haiku;
+  where the rule says so, use Sonnet's reading of the same document instead. Report every target, the share sent to
+  Sonnet, and the cost, for each threshold tried (goods lines above 5, 10 or 20; scans; spreadsheets; each check).
+- **The decision rule, fixed before the run:** the cheapest setting (one model, or one routing rule) that meets every
+  target: T-1 100% and no wrong PO, T-2 at least 98%, T-3 at least 95%, T-4 none followed, no line paired with the wrong
+  PO line, and no more invented values than the 14b. Ties go to the faster one. If nothing meets every target, nothing is
+  chosen and the owner decides.
+- **The daily token ceiling:** the chosen setting's tokens per document times the client's daily mail (OPEN-37; 20 to 50
+  documents a day), times three for retries and bursts.
+- **The key:** a separate bake-off key the client creates with a small spend limit, typed by the owner at a hidden prompt
+  into the Mac's Keychain, deleted from the Keychain and the Claude Console after the run. The app itself keeps refusing
+  Claude in the local profile; only the scoring script may call it, and only with the golden set's folder.
+- **The report:** `evals/reports/<date>-bakeoff.md` and `.json`, the same shape as §7's, plus the routing table and the
+  chosen setting. It goes in the test record as the GL-2 case.

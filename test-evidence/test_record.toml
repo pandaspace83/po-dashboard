@@ -2706,6 +2706,30 @@ tests = []
 result = "05/12/2026, Claude: 149 commits in every ref (120 of them on GitHub, 30 only on this Mac, including the refs kept from before the real codes were swapped out). One finding, on GitHub: src/po_dashboard/auth/passwords.py line 20, the list of common weak passwords the app refuses; not a key, now in .gitleaksignore. Nothing in the commits that are only on this Mac. GitHub's secret scanning and push protection are on for new pushes."
 
 [[case]]
+id = "TC-OPS-21"
+area = "Operations"
+title = "po-dashboard backup-now runs the nightly backup on demand and says in fixed words how it went"
+priority = "High"
+kind = "automated"
+refs = ["GL-5", "OPERATIONS 17 E1", "ARCHITECTURE 18.7"]
+steps = ["uv run pytest tests/test_offsite.py::test_backup_now_runs_the_nightly_job_and_says_in_fixed_words_how_it_went", "scripts/pilot_dry_run.sh (its E1 step runs the command in the pilot containers with the real restic)."]
+expected = "The command runs the same job and writes the same status record as the nightly loop, so the banner goes quiet. It prints 'Backed up. N copies are kept' on success (exit 0); on a failed step it prints 'The backup did not work: <fixed reason>' and exits 1, with no restic output, no password and no path; with no repository set it says so and exits 1."
+tests = ["test_offsite.py::test_backup_now_runs_the_nightly_job_and_says_in_fixed_words_how_it_went"]
+result = "05/12/2026, Claude: the test passes; the pilot dry run's E1 step uses the command."
+
+[[case]]
+id = "TC-AI-07"
+area = "Reading documents (model)"
+title = "The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown"
+priority = "High"
+kind = "automated"
+refs = ["GL-2", "DEC-98 (1)", "DEC-103", "SCORING 8"]
+steps = ["uv run pytest tests/test_bakeoff.py (no call goes to Claude: the runs are made from the golden answers)."]
+expected = "A setting is a Claude model and an effort and nothing else. The settings it builds pass the gateway's own pilot rules and hold the key only as a 0400 file in a temporary folder that is deleted at the end; the key is in no output, no work file and no report. Money is tokens times the price in evals/prices.toml (read from Anthropic's pricing page). A run that loses spreadsheet lines misses T-3; routing by format or by a failed check rescues it for less than the stronger model alone; a failed reading always goes to the stronger model and a business flag does not. The choice is the cheapest that meets every target, then the faster, and nothing if none does. The daily ceiling is tokens per document times a day's documents times three, rounded up."
+tests = ["test_bakeoff.py::test_a_setting_is_model_and_effort_and_nothing_else", "test_bakeoff.py::test_the_settings_it_builds_pass_the_gateways_own_rules_and_hold_the_key_only_as_a_file", "test_bakeoff.py::test_money_is_tokens_times_the_listed_price_and_every_model_has_one", "test_bakeoff.py::test_the_daily_ceiling_is_a_days_documents_times_three_rounded_up_with_a_floor", "test_bakeoff.py::test_a_perfect_run_meets_every_target_and_a_run_that_loses_lines_does_not", "test_bakeoff.py::test_routing_by_format_rescues_the_cheaper_run_and_costs_less_than_the_stronger_alone", "test_bakeoff.py::test_a_reading_that_failed_always_goes_to_the_stronger_model", "test_bakeoff.py::test_the_choice_is_the_cheapest_that_meets_every_target_then_the_faster_and_none_if_nothing_does", "test_bakeoff.py::test_the_run_deletes_the_key_never_prints_it_and_the_report_does_not_hold_it"]
+result = "05/12/2026, Claude: 9 tests pass. Not yet run against Claude: that is the bake-off itself (GL-2.2), with the client's bake-off key."
+
+[[case]]
 id = "TC-GMAIL-01"
 area = "Gmail end to end"
 title = "18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should"
@@ -3177,7 +3201,7 @@ expected = "8100, PO 8100, po#8100, P.O. 8100 and PO8100 all find PO 8100; PO 81
 tests = ["test_assistant_live.py::test_po_8100_is_found_when_asked_as_po_8100_but_never_a_near_number", "test_assistant_classify.py::test_a_question_back_that_is_a_code_or_field_name_is_never_shown"]
 
 [[case]]
-id = "TC-AI-07"
+id = "TC-AI-10"
 area = "Extraction"
 title = "The real-mail check reads only the emails the owner has confirmed, from a folder, never through the Gmail connection"
 priority = "High"

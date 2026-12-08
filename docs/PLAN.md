@@ -552,7 +552,7 @@ the build steps suit Sonnet.
   it); nightly encrypted backups with restic (owner: kept, storage is small); start-up after a restart; Linux CI; the
   closure gap. **Owner, 2026-12-02:** DEC-102's Phase 10 designs and the sender rule move to PD-10.0, because during
   the pilot a person still decides every document. DEC-102 (3) (DEC-87 narrowed) stays in GL-3.
-- [ ] GL-2 Bake-off on the golden set (made-up documents only): the 14b baseline against Claude models; the client pays
+- [ ] GL-2 **Designed 2026-12-05 (SCORING.md §8, on Opus; the owner's go-ahead to run it before the visit). Tasks: GL-2.1 the bake-off script (`evals/bakeoff.py`, `evals/prices.toml`, TC-AI-10): **built and tested 2026-12-05, not yet run against Claude** (Sonnet); GL-2.2 the run with the client's bake-off key; GL-2.3 the choice, by the rule fixed in §8; GL-2.4 only with the owner's go-ahead on DEC-103: routing by difficulty in the app.** Bake-off on the golden set (made-up documents only): the 14b baseline against Claude models; the client pays
   the small credit; the result picks the model tier (DEC-98). Needs the client's account (OPEN-47 (d)).
 - [x] GL-3 Code fixes before any pilot (**done 2026-12-03, uncommitted: the reader fails closed (no sandbox, no
   reading, the document waits, the banner says so, TC-OPS-08) and deployment profiles with the approved-provider check
