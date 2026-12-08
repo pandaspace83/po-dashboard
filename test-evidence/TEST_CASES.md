@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**266 cases:** 67 Critical, 173 High, 26 Medium; 14 terminal, 169 automated, 79 browser, 4 owner only.
+**268 cases:** 67 Critical, 175 High, 26 Medium; 14 terminal, 171 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -243,6 +243,8 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-SEC-07](#tc-sec-07) | The GitHub workflows pass zizmor's audit, on every push and weekly | High | Terminal | — | — |
 | [TC-SEC-08](#tc-sec-08) | No known vulnerability in the Python packages, and none with a published fix in the runtime image | High | Terminal | — | — |
 | [TC-SEC-09](#tc-sec-09) | No secret anywhere in the Git history, on GitHub or only on this Mac | Critical | Terminal | — | — |
+| [TC-OPS-21](#tc-ops-21) | po-dashboard backup-now runs the nightly backup on demand and says in fixed words how it went | High | Automated | Automated tests | — |
+| [TC-AI-07](#tc-ai-07) | The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown | High | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
 | [TC-DRAFT-01](#tc-draft-01) | A flagged line gets a fixed-template draft for each reason, filled from the records | High | Automated | Automated tests | — |
@@ -285,7 +287,7 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-AS-19](#tc-as-19) | The waiting PO: after Which PO?, a message that is only a number is looked up exactly and asks the question again; start over and cancel; the page's audit row | High | Automated | Automated tests | — |
 | [TC-AS-20](#tc-as-20) | Everyday chat on the Assistant page in Chrome: fixed replies with no model, Hello again, chat beside a real question dropped, Reload asks nothing again | Medium | Browser | Pass 12/03/2026 | — |
 | [TC-AS-21](#tc-as-21) | A PO numbered without PO (8100) is found when asked as PO 8100, and a question back from the model is never a raw code | High | Automated | Automated tests | — |
-| [TC-AI-07](#tc-ai-07) | The real-mail check reads only the emails the owner has confirmed, from a folder, never through the Gmail connection | High | Automated | Automated tests | — |
+| [TC-AI-10](#tc-ai-10) | The real-mail check reads only the emails the owner has confirmed, from a folder, never through the Gmail connection | High | Automated | Automated tests | — |
 | [TC-AI-08](#tc-ai-08) | Both score reports count the lines the app would pair with the wrong PO line, and more than the baseline is a regression | High | Automated | Automated tests | — |
 | [TC-AI-09](#tc-ai-09) | A line number the document does not print is cleared before matching, and the model's reply is kept as it came | Critical | Automated | Automated tests | — |
 
@@ -4798,6 +4800,45 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Latest:** Owner: not recorded.
 
 
+## Operations
+
+<a id="tc-ops-21"></a>
+
+### TC-OPS-21: po-dashboard backup-now runs the nightly backup on demand and says in fixed words how it went
+
+**Priority:** High · **How:** Automated · **Refs:** GL-5, OPERATIONS 17 E1, ARCHITECTURE 18.7
+
+**Steps**
+
+1. uv run pytest tests/test_offsite.py::test_backup_now_runs_the_nightly_job_and_says_in_fixed_words_how_it_went
+2. scripts/pilot_dry_run.sh (its E1 step runs the command in the pilot containers with the real restic).
+
+**Expected:** The command runs the same job and writes the same status record as the nightly loop, so the banner goes quiet. It prints 'Backed up. N copies are kept' on success (exit 0); on a failed step it prints 'The backup did not work: <fixed reason>' and exits 1, with no restic output, no password and no path; with no repository set it says so and exits 1.
+
+**Automated tests:** `test_offsite.py::test_backup_now_runs_the_nightly_job_and_says_in_fixed_words_how_it_went`
+
+**Latest:** Owner: not recorded.
+
+
+## Reading documents (model)
+
+<a id="tc-ai-07"></a>
+
+### TC-AI-07: The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown
+
+**Priority:** High · **How:** Automated · **Refs:** GL-2, DEC-98 (1), DEC-103, SCORING 8
+
+**Steps**
+
+1. uv run pytest tests/test_bakeoff.py (no call goes to Claude: the runs are made from the golden answers).
+
+**Expected:** A setting is a Claude model and an effort and nothing else. The settings it builds pass the gateway's own pilot rules and hold the key only as a 0400 file in a temporary folder that is deleted at the end; the key is in no output, no work file and no report. Money is tokens times the price in evals/prices.toml (read from Anthropic's pricing page). A run that loses spreadsheet lines misses T-3; routing by format or by a failed check rescues it for less than the stronger model alone; a failed reading always goes to the stronger model and a business flag does not. The choice is the cheapest that meets every target, then the faster, and nothing if none does. The daily ceiling is tokens per document times a day's documents times three, rounded up.
+
+**Automated tests:** `test_bakeoff.py::test_a_setting_is_model_and_effort_and_nothing_else`, `test_bakeoff.py::test_the_settings_it_builds_pass_the_gateways_own_rules_and_hold_the_key_only_as_a_file`, `test_bakeoff.py::test_money_is_tokens_times_the_listed_price_and_every_model_has_one`, `test_bakeoff.py::test_the_daily_ceiling_is_a_days_documents_times_three_rounded_up_with_a_floor`, `test_bakeoff.py::test_a_perfect_run_meets_every_target_and_a_run_that_loses_lines_does_not`, `test_bakeoff.py::test_routing_by_format_rescues_the_cheaper_run_and_costs_less_than_the_stronger_alone`, `test_bakeoff.py::test_a_reading_that_failed_always_goes_to_the_stronger_model`, `test_bakeoff.py::test_the_choice_is_the_cheapest_that_meets_every_target_then_the_faster_and_none_if_nothing_does`, `test_bakeoff.py::test_the_run_deletes_the_key_never_prints_it_and_the_report_does_not_hold_it`
+
+**Latest:** Owner: not recorded.
+
+
 ## Gmail end to end
 
 <a id="tc-gmail-01"></a>
@@ -5612,9 +5653,9 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 
 ## Extraction
 
-<a id="tc-ai-07"></a>
+<a id="tc-ai-10"></a>
 
-### TC-AI-07: The real-mail check reads only the emails the owner has confirmed, from a folder, never through the Gmail connection
+### TC-AI-10: The real-mail check reads only the emails the owner has confirmed, from a folder, never through the Gmail connection
 
 **Priority:** High · **How:** Automated · **Refs:** PD-4.7, DEC-13, DEC-78, DEC-07
 

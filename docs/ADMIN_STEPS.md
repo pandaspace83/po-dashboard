@@ -4,7 +4,8 @@ Written for the person who administers the company's Microsoft 365 and pays for 
 written version of OPERATIONS §17 part B and the Anthropic key in part A. **Nothing here gives the app more than it
 needs: it can read one mailbox, and nothing else, in Microsoft 365. It cannot send, move or delete mail.**
 
-You will hand over five things at the end (step 5). None of them is anyone's password.
+You will hand over five things at the end (step 5). None of them is anyone's password. Steps 1 and 3 need a Global
+Administrator, or an Application Administrator plus an Exchange Administrator.
 
 > **Status (2026-12-04):** written from Microsoft's and Anthropic's documentation; not yet followed against a real
 > tenant. Microsoft renames screens from time to time. If a name below differs, the aim of each step is stated so you
@@ -15,8 +16,9 @@ You will hand over five things at the end (step 5). None of them is anyone's pas
 1. **Identity → Applications → App registrations → New registration.** Name: `PO Dashboard`. Supported account types:
    **this organisation only**. Leave the redirect address empty. Register.
 2. On the new app's **Overview** page, copy two ids: **Application (client) ID** and **Directory (tenant) ID**.
-3. **Do not add any permission under "API permissions".** In particular do not grant Microsoft Graph `Mail.Read` there:
-   that grant covers every mailbox in the company and would override the one-mailbox limit in step 3.
+3. **API permissions: remove the default `User.Read`, so the list is empty, and add nothing.** In particular do not grant
+   Microsoft Graph `Mail.Read` there: that grant covers every mailbox in the company and would override the one-mailbox
+   limit in step 3. The app's only access is the Exchange role given in step 3.
 4. Find the app's **service principal**: **Identity → Applications → Enterprise applications**, search `PO Dashboard`,
    open it, and copy its **Object ID** (this is a different id from the app registration's own Object ID).
 
