@@ -1,0 +1,24 @@
+# Claude prices for the bake-off's cost lines (GL-2, SCORING.md §8). Read from Anthropic's own pricing page, never typed
+# from memory. Look again on the day of any run: if the page differs, change this file first.
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+read_on = "2026-12-05"
+unit = "US dollars per million tokens"
+note = "Haiku 5.5's prices are for prompts of up to 100,000 tokens (a golden document's prompt is a few thousand); over that it is five times as much."
+
+[models."claude-haiku-5-5"]
+input = 0.10
+output = 0.50
+cache_write_5m = 0.125
+cache_read = 0.01
+
+[models."claude-sonnet-5-5"]
+input = 2.00
+output = 10.00
+cache_write_5m = 2.50
+cache_read = 0.10
+
+[models."claude-opus-5-5"]
+input = 4.00
+output = 20.00
+cache_write_5m = 5.00
+cache_read = 0.20

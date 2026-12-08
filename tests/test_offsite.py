@@ -252,3 +252,21 @@ def test_the_restore_command_takes_a_restic_copy(tmp_path: Path, monkeypatch: py
     assert cli.run_backup_command(settings, args) == 0 and (target / backup.DB_NAME).is_file()
     nothing = cli.build_parser().parse_args(["restore", "--into", str(tmp_path / "x")])
     assert cli.run_backup_command(settings, nothing) == 1
+
+
+def test_backup_now_runs_the_nightly_job_and_says_in_fixed_words_how_it_went(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings, restic = set_up(tmp_path), FakeRestic()
+    monkeypatch.setattr(offsite.subprocess, "run", restic)
+    assert cli.run_backup_now(settings) == 0
+    assert "Backed up. 2 copies are kept" in capsys.readouterr().out
+    assert offsite.read_status(settings).last_success is not None  # the same record the banner reads
+    assert offsite.problems(settings, offsite.read_status(settings).last_success) == []  # type: ignore[arg-type]
+    failing = FakeRestic(fail="backup")
+    monkeypatch.setattr(offsite.subprocess, "run", failing)
+    assert cli.run_backup_now(settings) == 1
+    shown = capsys.readouterr()
+    assert "did not work" in shown.err and PASSWORD not in shown.out + shown.err and str(tmp_path) not in shown.err
+    (tmp_path / "other").mkdir()
+    assert cli.run_backup_now(set_up(tmp_path / "other", backup_repo=None)) == 1  # no repository set: it says so

@@ -6,6 +6,7 @@ import argparse
 import getpass
 import logging
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import uvicorn
@@ -81,6 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="po-dashboard")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("serve", help="start the app")
+    commands.add_parser("backup-now", help="run the nightly backup now and say how it went")
     backup_cmd = commands.add_parser("backup", help="copy the database and every stored original to a folder")
     backup_cmd.add_argument("--to", required=True, type=Path, help="a folder on this Mac, outside iCloud")
     restore_cmd = commands.add_parser("restore", help="restore a backup into a new, empty data folder")
@@ -197,6 +199,20 @@ def run_backup_command(settings: Settings, args: argparse.Namespace) -> int:
     return 0
 
 
+def run_backup_now(settings: Settings) -> int:
+    """The nightly backup, on demand (check E1, so the restore drill need not wait for 02:30): the same job and status
+    record as the nightly one. It prints fixed words and counts, never restic's own output."""
+    if settings.backup_repo is None:
+        print("Nightly backups are not set up here: PO_DASHBOARD_BACKUP_REPO is not set.", file=sys.stderr)
+        return 1
+    status = offsite.run_nightly(settings, datetime.now().astimezone())
+    if status.last_error is not None and status.last_success != status.last_attempt:
+        print(f"The backup did not work: {status.last_error}", file=sys.stderr)
+        return 1
+    print(f"Backed up. {status.snapshots} copies are kept; the banner will show no backup warning.")
+    return 0
+
+
 def run_assistant_command(settings: Settings, args: argparse.Namespace) -> int:
     """`--synthetic` (REQ-AS-09): the made-up records, no database. `--live` (Stage 2): this app's database through the
     read-only adapter. The model is the configured one, and is asked only when the rules cannot decide."""
@@ -248,6 +264,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(run_assistant_command(settings, args))
     if args.command in ("backup", "restore"):
         sys.exit(run_backup_command(settings, args))
+    if args.command == "backup-now":
+        sys.exit(run_backup_now(settings))
     engine = upgrade(settings)
     if args.command == "serve":
         logs.configure(settings.data_dir)
