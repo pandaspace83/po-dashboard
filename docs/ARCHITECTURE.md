@@ -61,26 +61,48 @@ flowchart LR
 
 ## 3. Technology stack
 
-| Layer | Choice | Status | Why |
+Current as of 2026-12-07, checked against `pyproject.toml`, the `Dockerfile` and `deploy/`. Sections 1 to 17 were written for
+the first design (an office Mac); where they differ from this table or from §18, the table and §18 are right.
+
+**The running app**
+
+| Part | Tool or service | What it does here | Decided in |
 |---|---|---|---|
-| Language, tooling | Python 3.13, uv, Ruff, pytest | Assumed | DEC-02 |
-| Uploads | `openpyxl` (read-only, saved values) and `defusedxml` for .xlsx; the standard `csv` module for CSV | Decided | DEC-47 |
-| Web | FastAPI, Uvicorn, Jinja2 templates, HTMX 2.0.11 (0BSD licence; copied into `static/` as `htmx-2.0.11.min.js`, checksum tested) | Decided | DEC-03, DEC-45: no build step, works offline |
-| Styling | Hand-written CSS with design tokens, light theme (DEC-35) | Assumed | DEC-03 |
-| Data | SQLite (WAL) through SQLAlchemy 2; Alembic migrations | Assumed | DEC-02, DEC-04 |
-| Scheduler | An asyncio task inside the app, one scan at a time, with a saved position per mail source | Assumed | Simple; no extra process |
-| Model runtime | Ollama on localhost, JSON-schema `format` parameter | Decided | DEC-05; structured output is Ollama's documented way to constrain an answer |
-| Extraction model | `qwen2.5:14b-instruct` (9 GB), temperature 0, fixed seed | Decided | DEC-05 |
-| PDF text | `pypdf` (text PDFs); Tesseract OCR for scans, images and scanned PDFs (DEC-51) | Decided | Tesseract 5 was already on the owner's Mac; Pillow reads the images |
-| Spreadsheets, Word | openpyxl, csv, python-docx | Assumed | |
-| Mail: Microsoft 365 | Microsoft Graph, read-only, message delta query per folder. Access to the one shared mailbox is verified at PD-6.0 (§7) | Confirmed by the owner, 2026-11-13 (OPEN-14); access verified at PD-6.0 | DEC-06, DEC-30, DEC-31. Delta tracking is per folder and returns a saved delta link for the next round. How attachments come back through delta is **to verify in Phase 6** |
-| Mail: Gmail | The Gmail API with Google's sign-in page, or IMAP with an app password. Used for the build and the demo until the switch | Open | DEC-31, OPEN-04 |
-| Mail: files | Folder of `.eml` files | Decided | DEC-06 |
-| Secrets | macOS Keychain through `keyring`; never a file in the repo | Assumed | NFR-08 |
-| Sign-in | `argon2-cffi`, `pyotp`, `cryptography` (sealing), `segno` (a QR code made locally, no outside service) | Assumed | DEC-26, §10.1 |
-| Service | launchd user agent | Assumed | DEC-12 |
-| Network | HTTPS served by Uvicorn, with a certificate made for the office Mac's name | Assumed | DEC-28, §11 |
-| Tests | pytest; Playwright for browser tests; a golden set scored against the real model | Assumed | Same layers as LegalLens |
+| Language | Python 3.13, dependencies locked with `uv` | The whole app | DEC-02 |
+| Web server and pages | FastAPI, Uvicorn, Jinja2 templates, HTMX 2.0.11 (a copy in `static/`, checksum tested), hand-written CSS | Server-rendered pages, no build step, no script from outside | DEC-03, DEC-45 |
+| Database | SQLite (WAL mode) through SQLAlchemy 2; Alembic migrations | One database file on the machine, with a safety copy before an upgrade | DEC-02, DEC-04 |
+| Stored originals | Plain files named by their hash | Every email and attachment, unchanged | REQ-IN-04 |
+| Background work | Loops inside the one app process: mail scan, document reading, alert rules, nightly backup | No separate queue or scheduler service | §11, §18.1 |
+| Sign-in | The app's own accounts, `argon2-cffi` password hashes, server-side sessions. The 6-digit second code is designed but paused (DEC-34); on the pilot the second factor is Microsoft's, at the private network | Roles, lockout, audit trail | DEC-26, DEC-34 |
+| PDF and scans | `pypdf`; Tesseract OCR (English) with Pillow | Turns documents into text | DEC-51 |
+| Spreadsheets and Word | `openpyxl` with `defusedxml`, the `csv` module, `python-docx` | Reads attachments and uploads | DEC-47 |
+| AI reading | Claude, through the one gateway (`models/llm.py`) with the `anthropic` library, on the pilot and production; Ollama with `qwen2.5:14b-instruct` on the development Mac | Proposes the facts; code checks them. The Claude model is chosen by the bake-off (SCORING §8) | DEC-05, DEC-98 |
+| Assistant | LangGraph and Pydantic | Questions about the records: fixed read functions, rules first | DEC-64 to DEC-69 |
+| Mail | Microsoft Graph with `msal` (certificate sign-in, `Mail.Read` through Exchange, one mailbox); the Gmail API and a folder of `.eml` files for testing; `httpx` for the calls | Reads mail; never sends, moves or deletes | DEC-06, DEC-07, DEC-101 (4) |
+
+**Where it runs (the pilot)**
+
+| Part | Tool or service | What it does here | Decided in |
+|---|---|---|---|
+| Machine | The client's Windows 11 PC with WSL2 (Ubuntu), the C: drive not mounted | Hosts everything | DEC-97, §18.1 |
+| Containers | Docker Engine with Compose; image built on `python:3.13-slim-bookworm` (Debian 12) | The app container, and a reader container with no network that opens every document | DEC-101 (1), §18.2 |
+| Secrets | Read-only files on the PC (the macOS Keychain through `keyring` on the development Mac) | The AI key, the Microsoft certificate, the backup password | §18.4 |
+| Private access | Tailscale (`serve`, never Funnel), signed in with company Microsoft accounts | HTTPS to the app without opening it to the internet | DEC-97, §18.3 |
+| Backups | restic 0.20.0 (encrypted) into a OneDrive folder, nightly, 35 daily copies | Recovery of the database and originals | §18.7 |
+| Start after restart | `restart: unless-stopped`, systemd, a Windows scheduled task | Comes back by itself | §18.8 |
+| Support | A support bundle of counts and fixed words; optional, time-boxed support access with five commands | Looking after the pilot | §18.12 |
+
+**Production later (GL-7):** the same containers on a Linux server in the client's cloud account, with Caddy in front for
+HTTPS and Microsoft Entra sign-in. Not built.
+
+**How it is built and checked**
+
+| Part | Tool or service |
+|---|---|
+| Code and releases | GitHub (public repository), `main` protected; images in GitHub's container registry, released only from a version tag |
+| Automated checks | GitHub Actions on macOS and Linux: Ruff, mypy (strict), pytest |
+| Security checks | zizmor (workflows), OSV-Scanner (known vulnerabilities), Gitleaks (history), secret scanning, Dependabot |
+| Testing | pytest; Playwright in real Chrome with an axe accessibility check; a golden set of made-up documents scored against written targets |
 
 ## 4. Data model
 
