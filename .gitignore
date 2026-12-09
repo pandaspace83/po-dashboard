@@ -41,6 +41,8 @@ id_rsa*
 
 # Real vendor documents: never committed (DEC-13). Synthetic test data lives in tests/data/.
 real-docs/
+# The owner's own prompts that built the project: laptop only, they name the client (one file per build step)
+Prompts/
 inbox-samples/
 *.eml.real
 .DS_Store
