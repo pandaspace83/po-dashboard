@@ -61,6 +61,9 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-053](#def-053) | 12/05/2026 | [TC-SEC-07](TEST_CASES.md#tc-sec-07) | Medium | The release workflow was not valid YAML, so GitHub marked it failed on every push and no tag could ever have been released | Fixed and retested |
 | [DEF-054](#def-054) | 12/05/2026 | [TC-OPS-15](TEST_CASES.md#tc-ops-15) | High | With restic taken from its own release, the nightly backup could not find it | Fixed and retested |
 | [DEF-055](#def-055) | 12/05/2026 | [TC-OPS-19](TEST_CASES.md#tc-ops-19) | Medium | restic 0.20 stops when it cannot make its cache, so the dry run's direct restic calls failed, and the wrong-password check would have passed for the wrong reason | Fixed and retested |
+| [DEF-056](#def-056) | 12/11/2026 | [TC-EVT-04](TEST_CASES.md#tc-evt-04) | Low | Five PO-page cases read the Shipments and tracking table instead of the lines table | Fixed and retested |
+| [DEF-057](#def-057) | 12/11/2026 | [TC-PIMP-06](TEST_CASES.md#tc-pimp-06) | Low | The made-up QuickBooks report closed the sample POs that later cases still use | Fixed and retested |
+| [DEF-058](#def-058) | 12/11/2026 | [TC-QB-13](TEST_CASES.md#tc-qb-13) | Medium | A line whose item name differs from QuickBooks' is closed while QuickBooks still lists it as open | Open: fix proposed, waiting for the owner |
 
 <a id="def-001"></a>
 
@@ -251,7 +254,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-009: The browser check for the cursor in Email failed on a slow first page load, though the cursor was there
 
-**Found:** 11/11/2026 by Claude, browser evidence run in Chrome · **Case:** TC-SIGN-01 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed, not committed yet
+**Found:** 11/11/2026 by Claude, browser evidence run in Chrome · **Case:** TC-SIGN-01 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed, not committed yet
 
 **Steps to reproduce**
 
@@ -275,7 +278,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-010: After connecting, the message gave a different start date from the table on the same page
 
-**Found:** 11/12/2026 by Claude, reading the Chrome screenshots before the first push · **Case:** TC-MAIL-27 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+**Found:** 11/12/2026 by Claude, reading the Chrome screenshots before the first push · **Case:** TC-MAIL-27 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -322,7 +325,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-012: The Home check counted the new Failed documents tile as a seventh purchasing count
 
-**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-HOME-01 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-HOME-01 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -349,7 +352,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-013: The check for the QuickBooks refusal read the page before the answer arrived
 
-**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-QB-08 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-QB-08 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -376,7 +379,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-014: The top bar wrapped onto two rows when the Customer orders link was added
 
-**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-CO-08 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-CO-08 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -403,7 +406,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-015: An order showed a different spelling of its number after a revision was approved
 
-**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-CO-08 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-CO-08 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -432,7 +435,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-016: The names page said '1 invoice carry this name'
 
-**Found:** 11/12/2026 by Claude, reading the Chrome run of the sales import · **Case:** TC-CO-09 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+**Found:** 11/12/2026 by Claude, reading the Chrome run of the sales import · **Case:** TC-CO-09 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -476,7 +479,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-018: The admin's top bar wrapped onto two rows once the Review link was added
 
-**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-CO-08 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Medium · **Status:** Fixed and retested
+**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-CO-08 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Medium · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -503,7 +506,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-019: The Review browser check clicked the wrong link and typed a PO number the app rightly refused
 
-**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-REV-01 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-REV-01 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -530,7 +533,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-020: After Accept, the Review page showed the model's values, not the ones the person accepted
 
-**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-ACC-01 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Medium · **Status:** Fixed and retested
+**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-ACC-01 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Medium · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -558,7 +561,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-021: The charge-row browser check expected 6 new lines, but the earlier cases had already loaded those POs
 
-**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-QB-10 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+**Found:** 11/12/2026 by Claude, browser evidence run in Chrome · **Case:** TC-QB-10 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -715,7 +718,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-028: The admin's top bar wraps onto two rows once Assistant is added
 
-**Found:** 11/16/2026 by Claude, in the full Chrome run while building PD-9.12 · **Case:** TC-AS-15 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+**Found:** 11/16/2026 by Claude, in the full Chrome run while building PD-9.12 · **Case:** TC-AS-15 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -766,7 +769,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-030: Four flaws in the new TC-AS-15 script, not in the app: a check before the page settled, a wait the page's CSP refuses, a PO number the rules do not read, and the wrong box checked
 
-**Found:** 11/16/2026 by Claude, in the second full Chrome run while building PD-9.12 · **Case:** TC-AS-15 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+**Found:** 11/16/2026 by Claude, in the second full Chrome run while building PD-9.12 · **Case:** TC-AS-15 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -794,7 +797,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-031: An answer the model could not give was marked answered by rules, no model
 
-**Found:** 11/16/2026 by Claude, in the fourth full Chrome run while building PD-9.12 · **Case:** TC-AS-15 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+**Found:** 11/16/2026 by Claude, in the fourth full Chrome run while building PD-9.12 · **Case:** TC-AS-15 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -865,7 +868,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-034: TC-AS-20 counted the answers on the page, though the same sign-in had asked TC-AS-15's questions just before
 
-**Found:** 11/26/2026 by Claude, the first full Chrome run with TC-AS-20 (PD-9.15) · **Case:** TC-AS-20 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+**Found:** 11/26/2026 by Claude, the first full Chrome run with TC-AS-20 (PD-9.15) · **Case:** TC-AS-20 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -893,7 +896,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-035: TC-QB-05 failed once: the page screenshot timed out after 30 seconds
 
-**Found:** 12/01/2026 by Claude, the Chrome run for TC-FWD-03 · **Case:** TC-QB-05 · **Browser:** Google Chrome (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+**Found:** 12/01/2026 by Claude, the Chrome run for TC-FWD-03 · **Case:** TC-QB-05 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -1347,3 +1350,79 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** The dry run's direct calls use --no-cache, and E3 checks that restic says 'wrong password'. OPERATIONS 17 E1 says restic --no-cache snapshots. Not committed yet.
 
 **Retest:** 12/05/2026: the pilot dry run passes, E3 with 'restic: wrong password'.
+
+
+<a id="def-056"></a>
+
+## DEF-056: Five PO-page cases read the Shipments and tracking table instead of the lines table
+
+**Found:** 12/11/2026 by Claude, browser evidence run in Chrome (PD-1.14.4, on Opus) · **Case:** TC-EVT-04 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Run scripts/browser_evidence.py after the Shipments and tracking panel was added (PR #19).
+
+**Expected:** TC-EVT-04, 05, 06, 08 and 09 check the PO's lines.
+
+**Actual:** They failed: 'the short-confirmed line did not stay open with 4.5', 'the line is not Closed', and so on. The page itself was right.
+
+**Seen:** screenshots/DEF-056-before.png
+
+![DEF-056 as found](screenshots/DEF-056-before.png)
+
+**Cause:** The cases read 'the first table on the page'. A PO with a shipment now shows its tracking table first, above the lines.
+
+**Fix:** The cases find the lines table by its Ordered column (LINES in scripts/browser_evidence.py). No change to the app. Commit (this branch).
+
+**Retest:** 12/11/2026, Claude in Chrome: pass (TC-EVT-04, 05, 06, 08, 09); the full run passed 80 of 80.
+
+![DEF-056 retested](screenshots/TC-EVT-04.png)
+
+
+<a id="def-057"></a>
+
+## DEF-057: The made-up QuickBooks report closed the sample POs that later cases still use
+
+**Found:** 12/11/2026 by Claude, browser evidence run in Chrome (PD-1.14.4, on Opus) · **Case:** TC-PIMP-06 · **Browser:** Google Chrome 159.0.8154.58 (scripts/browser_evidence.py) · **Severity:** Low · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Run scripts/browser_evidence.py: TC-PIMP-01 imports purchase_orders_sample.csv (POs dated 11/02 and 11/03), then TC-PIMP-06 hands quickbooks_open_pos_110526.csv (exported 11/05) to the QuickBooks page.
+
+**Expected:** The hand-over previews the report; PO-2001 and PO-2002 stay open for TC-EVT-09 and TC-HOME-01.
+
+**Actual:** The upload closed PO-2001 and PO-2002 ('Closed 3 lines on 2 purchase orders'), as DEC-104 says it should; TC-PIMP-06, TC-EVT-09 and TC-HOME-01 then failed.
+
+**Seen:** screenshots/DEF-057-before.png
+
+![DEF-057 as found](screenshots/DEF-057-before.png)
+
+**Cause:** The test data predates DEC-104: two POs in the sample file were dated before the report and missing from it, which now means finished. The app behaved as decided.
+
+**Fix:** The sample POs are dated 11/06 and 11/07, after the report's export date, so the date rule keeps them open. The close itself is tested on purpose by TC-QB-17. No change to the app. Commit (this branch).
+
+**Retest:** 12/11/2026, Claude in Chrome: pass (TC-PIMP-06, TC-EVT-09, TC-HOME-01); the full run passed 80 of 80.
+
+![DEF-057 retested](screenshots/TC-PIMP-06.png)
+
+
+<a id="def-058"></a>
+
+## DEF-058: A line whose item name differs from QuickBooks' is closed while QuickBooks still lists it as open
+
+**Found:** 12/11/2026 by Claude, security review before the first tag (on Opus), reading ledger/quickbooks.py close_missing · **Case:** TC-QB-13 · **Browser:** None: found by reading the code · **Severity:** Medium · **Status:** Open: fix proposed, waiting for the owner
+
+**Steps to reproduce**
+
+1. A PO in the app has line 1 'Bolts:M8' and line 2 'M8 nut' (the name as the PO email gave it).
+2. Upload an Open POs report that lists the PO with both of its lines open, as 'Bolts:M8' and 'Nuts:M8'.
+
+**Expected:** Both lines stay open: the PO is on the report and nothing about it is finished. If a name cannot be matched, the PO is left open and named, as DEC-104 does when no name matches.
+
+**Actual:** Line 2 is closed, marked 'Closed - as per QuickBooks Report', because 'm8 nut' is not among the report's names for the PO; it drops out of follow-up alerts. (Found by reading the code at ledger/quickbooks.py:430; no failing run yet.)
+
+**Cause:** When a PO is on the report, each of its lines is closed unless its own name matches one of the report's names. DEC-104 covered a PO where no name matches, not one where only some do. item_key also keeps only the part after the last ':', so 'Bolts:M8' and 'Nuts:M8' both become 'm8'.
+
+**Fix:** Proposed, waiting for the owner: close a listed PO's lines by name only when every item the report lists for it matches a line in the app; otherwise close nothing on it and name it under 'Left open'. Compare full names first, and the part after ':' only when that is unambiguous. Not committed yet.
+
+**Retest:** Not yet: after the fix, a test with a partly matching report, then the Chrome run.
