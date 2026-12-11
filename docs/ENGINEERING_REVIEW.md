@@ -1,6 +1,6 @@
 # Engineering review against the owner's 111-topic checklist
 
-2026-11-10 to 2026-11-11 · written for the owner · the rule book is `~/.claude/engineering-checklist.md` and is run for
+2026-11-10 to 2026-11-11, refreshed 2026-12-05 and **2026-12-11 (the go-live report, last section)** · written for the owner · the rule book is `~/.claude/engineering-checklist.md` and is run for
 every new project.
 
 **Method.** Nine read-only review agents, one per theme, read the code, the tests and the docs. Each gave every topic a
@@ -168,3 +168,92 @@ practice, what this project has, and its proof.
 
 **Still open from this list:** Dependabot security updates and branch protection (the owner's call); everything marked
 "waits for the client visit". The runtime image's fixable issues were closed on 2026-12-05 (TC-SEC-08).
+
+## Go-live report, 2026-12-11 (all 111 topics, before the first tag; OPERATIONS §17 G)
+
+Written for the owner. The project is now one app and a small reader container on the client's Windows PC for a few
+people (the pilot: Tailscale in front, Claude through one gateway, mail from Microsoft 365), moving later to a cloud
+server in the client's account (GL-7). **N** = needed now, **L** = needed later (when), **NA** = not applicable. "Done"
+says what proves it; nothing marked done is a promise about the PC itself, which has not been touched yet.
+
+**Needed now, before real data (the short list).**
+1. **Disk encryption on the client's PC** (C1): BitLocker is off today. Turn it on, and the client keeps the recovery key.
+2. **The Windows account for WSL** (C6, from today's security review): kept for the app only, not an administrator.
+3. **Windows localhost forwarding off** (C4): done in the script, proved at the PC.
+4. **The first run of the pilot's scripts at the PC:** the install script was rehearsed in Ubuntu, and the three
+   PowerShell scripts have never run (no PowerShell on the Mac); their first run is at the PC.
+5. **A restore drill and a restart test on the PC** (E, C5), then the 24-hour soak with a restart.
+6. **Renew or fix the accepted advisories by 2026-12-25** (`orjson` x4 through LangGraph; restic's Go parts x7): the
+   scan fails again on that date by design (DEC-105).
+7. **The tag `v0.1.0`**, which is the release workflow's first real run; it now waits for all four checks.
+
+**1. Traffic and edge.** Rate limiting: **done** for sign-in (failed attempts counted by the database, lockout); **L**
+at the proxy for production (GL-7). Load balancer, API gateway, CDN, edge caching, WAF, DDoS, HTTP/2 and 3, gRPC, TCP vs
+UDP: **NA** (one machine, no public address; Funnel is never used). Reverse proxy: **done** for the pilot (Tailscale
+`serve` on the same machine); Caddy is **L** (GL-7). DNS: **done**, the PC's tailnet name, checked by the install
+script's `--host` and by `tailscale-setup.sh`. CORS: **NA** (same origin; no CORS headers is the right setting).
+
+**2. Caching and data access.** Caching and cache invalidation: **NA** for data (only a 60-second cache of the upload
+reminder, which cannot make a status stale). Indexing: **done** (every foreign key; the stored-message dates). Query
+optimization and N+1: **done**, with one small N+1 left on the single-PO page, **L** if a PO ever has hundreds of lines.
+Connection pooling, read replicas, sharding, partitioning: **NA** (one SQLite file). Replication: **done** as backups.
+Build caching: **done** (`uv.lock`, Docker layers).
+
+**3. Deployment and delivery.** CI/CD: **done** (macOS and Linux jobs, scans; release by tag only, now needing all four
+checks). Docker: **done** (two containers, one image). Kubernetes, service discovery, autoscaling, horizontal scaling,
+blue-green, canary, rolling, Helm, serverless limits, cold starts: **NA** (one instance by design; an update is a restart).
+Vertical scaling: **NA** now that the model is remote (the PC has 16 GB and the app needs little). Feature flags: **NA**.
+Rollbacks: **done** (the previous image digest is kept; `support.sh rollback`; a safety copy before a migration).
+Infrastructure as code: **done** for the pilot (`install.sh`, `compose.yaml`, the PowerShell scripts); Terraform **L**
+(GL-7). Cost optimization: **done** (a daily token ceiling, a spending limit at the provider, the bake-off before
+choosing a model).
+
+**4. Resilience.** Timeouts: **done** (short connect, long read). Retries and exponential backoff: **done** (Graph's
+`Retry-After`; the Anthropic client's delay). Idempotency: **done** (document hashes, message ids unique per mailbox).
+Backpressure: **done** (the daily ceiling, one document at a time, a work cap per scan). Health checks and liveness:
+**done** (`/health`, the container health checks, the in-app banner). Failover: **done** in the only form that applies,
+`restart: unless-stopped` plus the Windows task that starts WSL at boot (**N** to prove at the PC). Circuit breakers: **NA**
+(a provider that is down puts documents in a waiting state with a banner, which is the breaker). Chaos engineering: **L**,
+as the restart test and the soak at the PC. Network partitions, leader election, multi-region: **NA**.
+
+**5. Messaging and async.** Message queue: **done** as the extraction table. Dead letter queue: **done** (the failed
+documents list with a retry cap). Cron: **done** (scanner, extractor, rules and backup loops in the one process). Pub/sub,
+event-driven architecture, distributed transactions, sagas: **NA** (one database). WebSockets, long polling, server-sent
+events: **NA** (HTMX polling is enough). Webhooks: **NA** (they need a public address; Graph is polled every 5 minutes).
+
+**6. Concurrency and consistency.** Race conditions: **done** (the 2026-11 fixes; guarded updates). Optimistic locking:
+**done** (`version` columns, DEC-52). Pessimistic locking and deadlocks: **done** in the one form that applies (one process; the scanner and the
+queue take SQLite's write lock up front with `BEGIN IMMEDIATE` and wait for it). Thread safety: **done** (the reader serves one document at a time; the one
+uvicorn worker is a stated rule). Memory leaks: **L**, watched by the 24-hour soak at the PC. Clock skew: **NA** (the
+server stamps every time). CAP, eventual consistency, distributed locks, garbage collection: **NA**.
+
+**7. Observability and operations.** Logging: **done** (ids and counts only, never text; proved by a test). Monitoring and
+alerts: **done** in the app (the health banner, in-app alerts, the stale-backup and stale-report banners); **L** for a
+message to a phone (the app sends nothing, DEC-07). Metrics and latency, throughput, tail latency: **done** as counts in
+the support bundle; **L** write a few SLOs after the soak. Distributed tracing, error budgets, P99: **NA**. Production
+incidents and postmortems: **done** as the defect log and the support commands (status, bundle, logs, restart, rollback;
+off until the client agrees in writing, A6). On-call: **NA** (the owner's own support from home, time-boxed).
+
+**8. Security.** Secrets: **done** (read-only owner-only files, never in environment variables, logs or the database; a
+hidden prompt at install). IAM: **done** (Exchange access limited to one mailbox and `Mail.Read` only; two roles in the
+app; WSL's Windows account, C6, **N** at the PC). OAuth: **done** (app-only with a certificate for Microsoft; PKCE and
+`state` for the Gmail test). JWT rotation: **NA** (server-side sessions). TLS and encryption in transit: **done** (HTTPS
+over Tailscale; WireGuard under it). Encryption at rest: **N**, BitLocker on the PC (off today); restic backups are
+encrypted. CSRF, SQL injection, XSS, SSRF: **done** and re-read in today's review; hostile files: **done** (the reader
+container).
+
+**9. Data lifecycle and versioning.** Migrations and schema versioning: **done** (a safety copy first; a newer database
+is refused). Backups and disaster recovery: **done** and rehearsed on the Mac; the drill on the PC is **N**. API
+versioning: **NA**. Semantic versioning: **N**, the tag `v0.1.0`. Dependency hell: **done** (lock file, upper bounds,
+Dependabot, weekly scans, the base images pinned by digest) with the 2026-12-25 expiry above.
+
+**Standard practices (themes 10 to 14), changes since 2026-12-05.** Branch protection on `main` and Dependabot security
+updates: **now on** (10.4). The release workflow waits for all four checks, and the base images are pinned by digest
+(10.1, 10.2, 12.5; TC-OPS-17). A Chrome case for the report closing and tracking links, 80 of 80 in Chrome 159 (14.1).
+The strongest-model security review: **done 2026-12-11** for the reader and the pilot's set-up (14.4); the Cloudflare
+security-audit skill named in the checklist was **not available in this environment** and was not run, so it stays **L**
+for the production milestone (GL-7). Everything else in the 2026-12-05 table is unchanged.
+
+**Low-hanging fruit done today (small, safe):** WSL's account and localhost fences in the scripts and the checklist; the
+release gate; digest pins; a real interop check; DEF-058; the item-name rule for the open-PO report. **Asked, not done:**
+removing the client's name and logo from the public repository (the owner kept them for now).

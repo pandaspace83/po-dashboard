@@ -588,6 +588,9 @@ the build steps suit Sonnet.
   restore test, start after a Windows restart. Then: WSL2, the container, Tailscale with the client's Microsoft sign-in,
   backups to their OneDrive and a drive with one restore drill, a 24-hour soak with a restart (was PD-6.6), the
   OPERATIONS runbook followed for real (was PD-6.7), a security review on Opus. Gate: OPEN-47 done.
+  **Security review on Opus done 2026-12-11** (reader and pilot set-up; OPERATIONS 17 item 8): fixes in the same
+  branch (C6 and C4 on the Windows side, the release waits for all four checks, digests, DEF-058; TC-OPS-22). Next:
+  the refreshed engineering review, then the tag `v0.1.0`.
 - [ ] GL-6 Phase 10 on the pilot (PD-10.1 to PD-10.8), with real mail in shadow mode.
 - [ ] GL-7 **Production go-live** on a client-owned cloud server when the client asks: Entra MFA, an HTTPS proxy, rate
   limits, monitoring, separate-account backups, a private deploy repository, incident and continuity notes, the
@@ -596,9 +599,9 @@ the build steps suit Sonnet.
 
 ## The open PO report closes finished orders (owner, 2026-12-11; DEC-104)
 
-*Built 2026-12-11 on branch `po-report-closes`; not merged. PD-1.14.4 waits for the browser case.*
+*Built 2026-12-11; merged in PR #19. Chrome case passed 2026-12-11. DEF-058 (a partly matching report) is open.*
 
-- [x] PD-1.14.0 (2026-12-11) DEC-104; test cases TC-QB-13 and TC-QB-14 written. REQUIREMENTS (REQ-INV-07) done; ARCHITECTURE still to be brought in line.
+- [x] PD-1.14.0 (2026-12-11) DEC-104; test cases TC-QB-13 and TC-QB-14 written. REQUIREMENTS (REQ-INV-07) and ARCHITECTURE §4 done.
 - [x] PD-1.14.1 (2026-12-11) No new close reason and no database change (rebuilding the line table risks the records that
   point at it): the line is stored as received and told apart by its note, "Closed - as per QuickBooks Report, <date>".
 - [x] PD-1.14.2 (2026-12-11) On upload of the Open POs report: close open POs and lines that are not on it, except POs dated after
@@ -606,8 +609,8 @@ the build steps suit Sonnet.
 - [x] PD-1.14.3 (2026-12-11) The result page lists what was closed, with a reopen button; the PO page shows
   "Closed - as per QuickBooks Report, <upload date>".
 - [x] PD-1.14.5 (2026-12-11) The reminder banner after 30 days (TC-QB-16) and the Shipments and tracking panel on the PO page,
-  a link for every tracking number (TC-QB-15).
-- [ ] PD-1.14.4 The browser case in Chrome (`scripts/browser_evidence.py`).
+  a link for every tracking number (TC-QB-15); the Review list has a Tracking link column.
+- [x] PD-1.14.4 (2026-12-11) The browser case in Chrome: TC-QB-17 (Review link, PO panel, the report closing a PO); the full run passed 80 of 80 after DEF-056 and DEF-057 (test fixes only).
 
 ## Phase 10: Email only: the app does the heavy lifting (owner, 2026-12-02)
 
