@@ -594,6 +594,21 @@ the build steps suit Sonnet.
   client agreement, a security review on Opus; Phase 10's core scored on real mail.
 - [ ] GL-8 Automatic acceptance, kind by kind, as each passes its gate (DEC-96, PD-10.9).
 
+## The open PO report closes finished orders (owner, 2026-12-11; DEC-104)
+
+*Built 2026-12-11 on branch `po-report-closes`; not merged. PD-1.14.4 waits for the browser case.*
+
+- [x] PD-1.14.0 (2026-12-11) DEC-104; test cases TC-QB-13 and TC-QB-14 written. REQUIREMENTS (REQ-INV-07) done; ARCHITECTURE still to be brought in line.
+- [x] PD-1.14.1 (2026-12-11) No new close reason and no database change (rebuilding the line table risks the records that
+  point at it): the line is stored as received and told apart by its note, "Closed - as per QuickBooks Report, <date>".
+- [x] PD-1.14.2 (2026-12-11) On upload of the Open POs report: close open POs and lines that are not on it, except POs dated after
+  the report; audit each one with the report's date and the upload date. A PO on the report whose vendor is unknown still counts as listed.
+- [x] PD-1.14.3 (2026-12-11) The result page lists what was closed, with a reopen button; the PO page shows
+  "Closed - as per QuickBooks Report, <upload date>".
+- [x] PD-1.14.5 (2026-12-11) The reminder banner after 30 days (TC-QB-16) and the Shipments and tracking panel on the PO page,
+  a link for every tracking number (TC-QB-15).
+- [ ] PD-1.14.4 The browser case in Chrome (`scripts/browser_evidence.py`).
+
 ## Phase 10: Email only: the app does the heavy lifting (owner, 2026-12-02)
 
 Goal: everything comes from the mailbox (DEC-88). The app reads each email completely, tells our POs from vendor replies

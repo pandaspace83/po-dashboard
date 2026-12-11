@@ -21,6 +21,19 @@
   <a class="button" href="/orders/{{ order.id }}/shipments/new">{{ icon("truck") }}Record shipment</a>
   <a class="button" href="/orders/{{ order.id }}/invoices/new">{{ icon("clipboard") }}Record invoice</a>
 </div>
+{% if shipments %}
+<h2>Shipments and tracking</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th scope="col">Carrier</th><th scope="col">Tracking number</th><th scope="col">Shipped</th><th scope="col">Expected</th></tr></thead>
+  <tbody>{% for s in shipments %}<tr>
+    <td>{{ s.carrier or "not stated" }}</td>
+    <td>{% for l in s.links %}{% if l.url %}<a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.number }}</a>{% else %}{{ l.number }}{% endif %}<span class="muted small"> {% if not l.url %}(not a number the carrier pages accept){% elif l.carrier %}opens {{ l.carrier }}{% if l.guessed %}, guessed from the number{% endif %}{% else %}opens a web search{% endif %}</span>{% if not loop.last %}<br>{% endif %}{% else %}<span class="muted">none given</span>{% endfor %}</td>
+    <td>{{ s.shipped_at|day or "" }}</td>
+    <td>{{ s.eta|day or "" }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+<p class="muted small">The links open the carrier's own page in a new tab. The app does not look anything up, so it does not know whether a shipment has arrived.</p>
+{% endif %}
 <div class="table-wrap">
 <table>
   <thead><tr><th>#</th><th>Item</th><th class="num">Ordered</th><th class="num">Unit price</th><th>Requested</th><th>Promised</th><th>Expected</th><th class="num">Confirmed</th><th class="num">Shipped</th><th class="num">Invoiced</th><th class="num">Open</th><th>Status</th></tr></thead>
@@ -46,7 +59,7 @@
       {% elif st.status.value == "Cancelled" %}<span class="pill">{{ icon("ban") }}Cancelled</span>
       {% else %}<span class="pill">{{ st.status.value }}</span>{% endif %}
       {% if st.billing_gap %}<p class="muted" data-billing-gap>{{ icon("alert") }}Billed {{ st.facts.invoiced|quantity }}, shipments seen {{ st.facts.shipped|quantity }}: billed, not all shipments seen.</p>{% endif %}
-      {% if line.closed_reason %}<p class="muted">Settled by hand: {{ actions[line.closed_reason]|lower }}. {{ line.close_note }}</p>
+      {% if line.closed_reason %}<p class="muted">{% if (line.close_note or "").startswith(report_note) %}{{ line.close_note }}{% else %}Settled by hand: {{ actions[line.closed_reason]|lower }}. {{ line.close_note }}{% endif %}</p>
       <form method="post" action="/orders/{{ order.id }}/lines/{{ line.id }}/reopen" class="inline-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="version" value="{{ line.version }}">

@@ -3234,6 +3234,50 @@ steps = ["Covered by the tests named. No model is called."]
 expected = "Line 2, PO line 2, Ln 2, Line #2, Line No. 2 and a table header with a Line column (tabs, bars, two spaces, or a scan's single spaces) count as printed; Pos 10, an Item column, a part-number table and the word line in a sentence do not. When the text prints none and the answer has line numbers, every one is cleared and nothing else changes; the stored answer is the cleared copy with its decimals exactly as read, and model_answer holds the reply as it came; a reply with nothing to clear is stored once, as it came. On all 100 golden documents no real line number is cleared and all 9 made with none are seen."
 tests = ["test_line_numbers.py::test_company_line_numbering_is_seen_however_it_is_printed", "test_line_numbers.py::test_a_text_with_no_company_line_numbering_is_seen_as_such", "test_line_numbers.py::test_numbers_are_cleared_only_when_the_document_prints_none_and_the_answer_has_some", "test_line_numbers.py::test_on_the_golden_set_no_real_line_number_is_cleared_and_every_unnumbered_document_is_seen", "test_line_numbers.py::test_an_answer_the_app_changed_is_written_with_its_decimals_exactly_as_read", "test_extraction_queue.py::test_a_line_number_the_document_does_not_print_is_cleared_and_the_reply_is_kept_as_it_came", "test_extraction_queue.py::test_a_read_is_stored_exactly_with_the_numbers_the_model_gave"]
 
+[[case]]
+id = "TC-QB-13"
+area = "QuickBooks report"
+title = "Uploading the Open POs report closes every open PO and line it no longer lists, with the owner's words"
+priority = "Critical"
+kind = "automated"
+refs = ["DEC-104", "PD-1.14", "OPEN-20"]
+steps = ["Covered by the tests named (made-up report)."]
+expected = "A PO that is open in the app and not on the report has every open line closed at once, with no confirmation step, marked \"Closed - as per QuickBooks Report, <month> <day>, <year>\" (the day the file was uploaded). The page lists what closed, and each closure is in the audit trail and the line's history. The same report uploaded again closes nothing. The PO page shows the words, not \"Settled by hand\", and offers Reopen."
+tests = ["test_quickbooks.py::test_a_po_gone_from_the_report_is_closed_with_the_owners_words", "test_quickbooks.py::test_the_same_report_again_closes_nothing", "test_quickbooks.py::test_uploading_the_report_closes_at_once_and_lists_what_closed"]
+
+[[case]]
+id = "TC-QB-14"
+area = "QuickBooks report"
+title = "The report never closes a PO dated after it, and a file with a row that cannot be read closes nothing"
+priority = "Critical"
+kind = "automated"
+refs = ["DEC-104", "PD-1.14"]
+steps = ["Covered by the tests named (made-up report)."]
+expected = "A PO dated after the report's export date is left open. A file with any unreadable row, or no export date, closes nothing."
+tests = ["test_quickbooks.py::test_a_po_dated_after_the_export_is_never_closed", "test_quickbooks.py::test_a_file_with_a_bad_row_closes_nothing"]
+
+[[case]]
+id = "TC-QB-15"
+area = "Shipments"
+title = "The PO page lists each tracking number as a link to the carrier's page, guessed from the number or a search when no carrier is named"
+priority = "High"
+kind = "automated"
+refs = ["DEC-40", "PD-1.14"]
+steps = ["Covered by the tests named (made-up shipments)."]
+expected = "Under \"Shipments and tracking\" every number of a shipment is a link that opens in a new tab. The carrier the document names wins; with none named, a UPS or long USPS number goes to its carrier (marked as guessed) and any other number to a web search; a number that is not plain is shown without a link. A PO with no shipment has no panel. The app makes no carrier request."
+tests = ["test_quickbooks.py::test_the_po_page_lists_each_tracking_number_as_a_link_to_the_carrier", "test_quickbooks.py::test_with_no_carrier_named_the_link_is_guessed_or_a_search", "test_quickbooks.py::test_a_po_with_no_shipment_has_no_panel", "test_expected.py::test_a_carrier_that_is_not_named_is_found_from_the_shape_of_the_number", "test_expected.py::test_the_carrier_the_document_names_wins_over_the_shape_of_the_number", "test_expected.py::test_an_unknown_carrier_or_shape_opens_a_search_for_the_number", "test_expected.py::test_a_number_that_is_not_plain_is_shown_without_a_link"]
+
+[[case]]
+id = "TC-QB-16"
+area = "QuickBooks report"
+title = "A banner on every page asks for the Open POs report again after 30 days, and only once a report was ever uploaded"
+priority = "Medium"
+kind = "automated"
+refs = ["DEC-104", "DEC-88", "PD-1.14"]
+steps = ["Covered by the tests named."]
+expected = "No banner before the first upload, or within 30 days of the last. After 30 days every page says how many days ago the report was last uploaded and links to the upload page; uploading a readable file removes it."
+tests = ["test_quickbooks.py::test_the_reminder_comes_after_30_days_and_only_once_a_report_was_ever_uploaded", "test_quickbooks.py::test_an_upload_through_the_page_is_remembered_and_the_banner_shows_when_stale"]
+
 # =====================================================================================================================
 # Defects. Logged the moment they are found (owner, 2026-11-07).
 

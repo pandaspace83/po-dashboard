@@ -39,7 +39,7 @@ from po_dashboard.db.models import AppUser, AuditLog
 from po_dashboard.db.types import Money, Quantity
 from po_dashboard.display import day
 from po_dashboard.ledger.errors import LedgerError, number, text, when
-from po_dashboard.ledger.tracking import tracking_url
+from po_dashboard.ledger.tracking import TrackLink, track_link, tracking_url
 
 CHARGE_KINDS = ("freight", "tariff", "tax", "other")
 Kind = Literal["ack", "shipment", "invoice"]
@@ -368,6 +368,31 @@ class EntryView:
     link: str | None = None  # a carrier tracking page, for a shipment
 
 
+@dataclass(frozen=True)
+class ShipmentView:
+    id: int
+    carrier: str | None
+    shipped_at: date | None
+    eta: date | None
+    links: list[TrackLink]
+
+
+def shipments(db: Session, order: PurchaseOrder) -> list[ShipmentView]:
+    """Every shipment recorded on the PO with each of its tracking numbers as a link, newest first, for the panel at
+    the top of the PO page."""
+    found: list[ShipmentView] = []
+    for ship in db.scalars(select(Shipment).where(Shipment.po_id == order.id).order_by(Shipment.id.desc())):
+        numbers = [ship.tracking_number] if ship.tracking_number else []
+        numbers += db.scalars(select(ShipmentTracking.tracking_number).where(ShipmentTracking.shipment_id == ship.id))
+        links = [
+            link
+            for number_ in dict.fromkeys(n.strip() for n in numbers)
+            if (link := track_link(ship.carrier, number_)) is not None
+        ]
+        found.append(ShipmentView(ship.id, ship.carrier, ship.shipped_at, ship.eta, links))
+    return found
+
+
 def entries(db: Session, order: PurchaseOrder) -> list[EntryView]:
     """Everything recorded against the PO, oldest first, for the history list."""
     people = {user.id: user.email for user in db.scalars(select(AppUser))}
@@ -536,7 +561,10 @@ def _add_history_from_audit(
         who = f" ({people[row.user_id]})" if row.user_id in people else ""
         before, after = parsed(row.before), parsed(row.after)
         if row.action == "line.close" and row.object in by_object:
-            message = f"Settled by hand ({after.get('closed')}): {after.get('reason')}{who}"
+            if after.get("closed") == "quickbooks report":
+                message = f"{after.get('reason')}{who}"
+            else:
+                message = f"Settled by hand ({after.get('closed')}): {after.get('reason')}{who}"
             steps[by_object[row.object]].append(TimelineStep(row.created_at, message))
         elif row.action == "line.reopen" and row.object in by_object:
             message = f"Reopened: {after.get('reason')}{who}"

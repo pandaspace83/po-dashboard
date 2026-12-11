@@ -25,6 +25,7 @@ from po_dashboard.ledger.errors import LedgerError, when
 from po_dashboard.ledger.sheets import MAX_BYTES
 from po_dashboard.pages.common import CurrentUser, Db, client_address, render
 from po_dashboard.rules import alerts
+from po_dashboard.scheduler.reminder import forget as reminder_forget
 
 router = APIRouter(prefix="/orders/quickbooks")
 HOLD_SECONDS = 15 * 60
@@ -91,8 +92,20 @@ async def show_plan(request: Request, db: Session, user: AppUser, raw: bytes, fi
         plan = await run_in_threadpool(qb.plan_load, db, raw, filename, typed)
     except qb.QuickBooksRejected as problem:
         return _page(request, user, 400, error=str(problem), own_format=problem.own_format)
+    # Closing happens on upload, with no confirmation step (DEC-104). Creating new POs still waits for the button.
+    closed = await run_in_threadpool(_close, db, plan, user, client_address(request))
     token = _hold(user, raw, filename) if plan.ready else ""
-    return _page(request, user, plan=plan, token=token, filename=filename, handed_over=handed_over)
+    return _page(request, user, plan=plan, token=token, filename=filename, handed_over=handed_over, closed=closed)
+
+
+def _close(db: Session, plan: qb.LoadPlan, user: AppUser, address: str | None) -> qb.CloseResult:
+    result = qb.close_missing(db, plan, actor=user, client_address=address)
+    qb.record_upload(db, plan, user, address)
+    db.commit()
+    reminder_forget()
+    if result.closed:
+        alerts.refresh_quietly(db)
+    return result
 
 
 @router.post("/create", response_class=HTMLResponse, response_model=None)
