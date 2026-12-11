@@ -39,3 +39,66 @@ reason = """orjson 3.13.0, the latest release (no fixed version yet; advisory pu
 through langsmith and langgraph-sdk, LangChain's cloud clients, which DEC-65's guards keep off (no tracing, no network but this
 Mac), so the app never calls orjson on a document or a mailbox. Look again on the end date: update when orjson publishes a fix,
 or renew this entry with the new state."""
+
+[[IgnoredVulns]]
+id = "GO-2026-7037"
+effectiveUntil = 2026-12-25T00:00:00Z
+reason = """Go code compiled into restic 0.20.0 (/usr/bin/restic: the Go standard library 1.27.4, golang.org/x/net 0.62.0, github.com/pkg/sftp
+1.13.11), the latest restic release (2026-11-19), so no fixed build exists yet. These are server-side or HTTP-client
+denial-of-service flaws; restic here only copies the backup folder to the owner's offsite place and never serves requests or
+reads documents or mail. Look again on the end date: when restic publishes a build with Go 1.27.5 or later, update
+RESTIC_VERSION and its checksums in the Dockerfile and remove these entries."""
+
+[[IgnoredVulns]]
+id = "GO-2026-7038"
+effectiveUntil = 2026-12-25T00:00:00Z
+reason = """Go code compiled into restic 0.20.0 (/usr/bin/restic: the Go standard library 1.27.4, golang.org/x/net 0.62.0, github.com/pkg/sftp
+1.13.11), the latest restic release (2026-11-19), so no fixed build exists yet. These are server-side or HTTP-client
+denial-of-service flaws; restic here only copies the backup folder to the owner's offsite place and never serves requests or
+reads documents or mail. Look again on the end date: when restic publishes a build with Go 1.27.5 or later, update
+RESTIC_VERSION and its checksums in the Dockerfile and remove these entries."""
+
+[[IgnoredVulns]]
+id = "GO-2026-7039"
+effectiveUntil = 2026-12-25T00:00:00Z
+reason = """Go code compiled into restic 0.20.0 (/usr/bin/restic: the Go standard library 1.27.4, golang.org/x/net 0.62.0, github.com/pkg/sftp
+1.13.11), the latest restic release (2026-11-19), so no fixed build exists yet. These are server-side or HTTP-client
+denial-of-service flaws; restic here only copies the backup folder to the owner's offsite place and never serves requests or
+reads documents or mail. Look again on the end date: when restic publishes a build with Go 1.27.5 or later, update
+RESTIC_VERSION and its checksums in the Dockerfile and remove these entries."""
+
+[[IgnoredVulns]]
+id = "GO-2026-7049"
+effectiveUntil = 2026-12-25T00:00:00Z
+reason = """Go code compiled into restic 0.20.0 (/usr/bin/restic: the Go standard library 1.27.4, golang.org/x/net 0.62.0, github.com/pkg/sftp
+1.13.11), the latest restic release (2026-11-19), so no fixed build exists yet. These are server-side or HTTP-client
+denial-of-service flaws; restic here only copies the backup folder to the owner's offsite place and never serves requests or
+reads documents or mail. Look again on the end date: when restic publishes a build with Go 1.27.5 or later, update
+RESTIC_VERSION and its checksums in the Dockerfile and remove these entries."""
+
+[[IgnoredVulns]]
+id = "GO-2026-7051"
+effectiveUntil = 2026-12-25T00:00:00Z
+reason = """Go code compiled into restic 0.20.0 (/usr/bin/restic: the Go standard library 1.27.4, golang.org/x/net 0.62.0, github.com/pkg/sftp
+1.13.11), the latest restic release (2026-11-19), so no fixed build exists yet. These are server-side or HTTP-client
+denial-of-service flaws; restic here only copies the backup folder to the owner's offsite place and never serves requests or
+reads documents or mail. Look again on the end date: when restic publishes a build with Go 1.27.5 or later, update
+RESTIC_VERSION and its checksums in the Dockerfile and remove these entries."""
+
+[[IgnoredVulns]]
+id = "GO-2026-7052"
+effectiveUntil = 2026-12-25T00:00:00Z
+reason = """Go code compiled into restic 0.20.0 (/usr/bin/restic: the Go standard library 1.27.4, golang.org/x/net 0.62.0, github.com/pkg/sftp
+1.13.11), the latest restic release (2026-11-19), so no fixed build exists yet. These are server-side or HTTP-client
+denial-of-service flaws; restic here only copies the backup folder to the owner's offsite place and never serves requests or
+reads documents or mail. Look again on the end date: when restic publishes a build with Go 1.27.5 or later, update
+RESTIC_VERSION and its checksums in the Dockerfile and remove these entries."""
+
+[[IgnoredVulns]]
+id = "GO-2026-7077"
+effectiveUntil = 2026-12-25T00:00:00Z
+reason = """Go code compiled into restic 0.20.0 (/usr/bin/restic: the Go standard library 1.27.4, golang.org/x/net 0.62.0, github.com/pkg/sftp
+1.13.11), the latest restic release (2026-11-19), so no fixed build exists yet. These are server-side or HTTP-client
+denial-of-service flaws; restic here only copies the backup folder to the owner's offsite place and never serves requests or
+reads documents or mail. Look again on the end date: when restic publishes a build with Go 1.27.5 or later, update
+RESTIC_VERSION and its checksums in the Dockerfile and remove these entries."""
