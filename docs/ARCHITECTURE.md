@@ -187,6 +187,19 @@ the POs all or nothing, records a part received as a shipment whose `source_ref`
 to be rounded, which the line timeline reads. Between preview and create the file is held in the server's memory for the
 person who uploaded it, for 15 minutes, and read again at create time.
 
+The same upload also closes (DEC-104). `close_missing` runs when the file is read, before the preview, and only when the file
+has an export date and no unreadable row. A PO or line that is open in the app and not on the report is closed: stored as
+`closed_reason = received`, with the note "Closed - as per QuickBooks Report, <upload date>" (`closing.REPORT_NOTE`), which is how
+the pages, the timeline and `performance.py` tell it from a hand close (no migration: the reason column has a fixed list). A
+PO dated after the export date is never closed. Items are matched by name, ignoring case and QuickBooks' parent prefix before
+":"; a PO on the report whose item names match none of the app's lines is left open and named on the result page. Each close
+is audited as `line.close`, and the upload as `quickbooks.report`. `scheduler/reminder.py` reads the last such upload (cached
+60 seconds) and the base template shows a banner when it is 30 or more days old; it stays silent until a first upload.
+
+Tracking links (`ledger/tracking.py`) are plain links, never lookups (DEC-01, DEC-40): the carrier the document names, else the
+carrier its number's shape shows (UPS `1Z...`, long USPS), else a web search. The PO page shows them in a Shipments and tracking
+panel (`events.shipments`); the Review list shows them from the model's reading (`review.tracking_links`).
+
 ## 5. Line status
 
 Status is computed from accepted facts. It is never stored as typed text, so it cannot drift from the evidence.
