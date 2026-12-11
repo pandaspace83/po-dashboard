@@ -2617,8 +2617,8 @@ priority = "High"
 kind = "terminal"
 refs = ["GL-4", "DEC-13", "ARCHITECTURE 18.9"]
 steps = ["Start Docker and a local registry (docker run -d -p 127.0.0.1:5055:5000 registry:2).", "In a clean committed copy, run scripts/release_image.sh localhost:5055/test/po-dashboard v0.0.1.", "Run it again with the tag 'main', and with an upper-case registry name.", "Read the registry's tag list (curl localhost:5055/v2/test/po-dashboard/tags/list)."]
-expected = "The script builds the image, finds no real-docs, tests, data, .git, deploy folder, key, env file or database in it, starts it, pushes it under the version tag and the commit's short id, and prints its digest. A tag that is not vN.N.N and a name with capitals are refused before anything is built. The release workflow (.github/workflows/release.yml) runs only on a tag, and only releases a commit that is on main and whose macos and linux jobs both passed."
-tests = []
+expected = "The script builds the image, finds no real-docs, tests, data, .git, deploy folder, key, env file or database in it, starts it, pushes it under the version tag and the commit's short id, and prints its digest. A tag that is not vN.N.N and a name with capitals are refused before anything is built. The release workflow (.github/workflows/release.yml) runs only on a tag, and only releases a commit that is on main and whose four checks (macos, linux, the OSV-Scanner and zizmor scans; the latest run of each) all passed. The Dockerfile's base images are pinned by digest."
+tests = ["test_release_gate.py::test_the_release_needs_every_check_that_main_needs", "test_release_gate.py::test_the_base_images_are_pinned_by_digest"]
 result = "04/12/2026, Claude: the script ran against a local registry: v0.0.1 and the commit id were pushed, the two bad names were refused. The first run caught its own mistake (the system's certificate files under /etc/ssl were counted as leftovers), so the check now looks only in the app's own folders. The workflow itself has not run: it needs the first tag, which only the owner pushes (GL-5)."
 
 [[case]]
@@ -2716,6 +2716,17 @@ steps = ["uv run pytest tests/test_offsite.py::test_backup_now_runs_the_nightly_
 expected = "The command runs the same job and writes the same status record as the nightly loop, so the banner goes quiet. It prints 'Backed up. N copies are kept' on success (exit 0); on a failed step it prints 'The backup did not work: <fixed reason>' and exits 1, with no restic output, no password and no path; with no repository set it says so and exits 1."
 tests = ["test_offsite.py::test_backup_now_runs_the_nightly_job_and_says_in_fixed_words_how_it_went"]
 result = "05/12/2026, Claude: the test passes; the pilot dry run's E1 step uses the command."
+
+[[case]]
+id = "TC-OPS-22"
+area = "Operations"
+title = "On the client's PC, WSL belongs to an account kept for the app only, and Windows itself cannot open the app"
+priority = "Critical"
+kind = "owner"
+refs = ["GL-5", "OPERATIONS 17 C4", "OPERATIONS 17 C6", "ARCHITECTURE 18.1"]
+steps = ["At the PC, after C2 to C5: run deploy/windows/check-after-restart.ps1 in PowerShell.", "Signed in as a Windows user other than WSL's account, run wsl -l."]
+expected = "PASS for 'WSL's account is not an administrator', 'Windows itself cannot open the app: localhost forwarding is off' and 'Windows programs cannot be started from Linux'. The other user's wsl -l lists no Ubuntu. register-keep-wsl-task.ps1 wrote localhostForwarding=false into that account's .wslconfig and refuses networkingMode=mirrored."
+tests = ["test_release_gate.py::test_the_windows_side_keeps_wsl_to_one_account_and_off_windows_localhost"]
 
 [[case]]
 id = "TC-AI-07"
@@ -3253,8 +3264,8 @@ priority = "Critical"
 kind = "automated"
 refs = ["DEC-104", "PD-1.14"]
 steps = ["Covered by the tests named (made-up report)."]
-expected = "A PO dated after the report's export date is left open. A file with any unreadable row, or no export date, closes nothing."
-tests = ["test_quickbooks.py::test_a_po_dated_after_the_export_is_never_closed", "test_quickbooks.py::test_a_file_with_a_bad_row_closes_nothing"]
+expected = "A PO dated after the report's export date is left open. A file with any unreadable row, or no export date, closes nothing. A PO on the report is closed line by line only when every item the report lists for it matches a line in the app; otherwise it is left open and named (DEF-058)."
+tests = ["test_quickbooks.py::test_a_po_dated_after_the_export_is_never_closed", "test_quickbooks.py::test_a_file_with_a_bad_row_closes_nothing", "test_quickbooks.py::test_a_po_whose_report_items_do_not_all_match_is_left_open_and_named", "test_quickbooks.py::test_the_name_without_its_quickbooks_parent_matches_only_when_it_is_unambiguous", "test_quickbooks.py::test_a_line_the_report_no_longer_lists_is_closed_when_the_rest_match"]
 
 [[case]]
 id = "TC-QB-15"
@@ -4450,6 +4461,7 @@ steps = ["A PO in the app has line 1 'Bolts:M8' and line 2 'M8 nut' (the name as
 expected = "Both lines stay open: the PO is on the report and nothing about it is finished. If a name cannot be matched, the PO is left open and named, as DEC-104 does when no name matches."
 actual = "Line 2 is closed, marked 'Closed - as per QuickBooks Report', because 'm8 nut' is not among the report's names for the PO; it drops out of follow-up alerts. (Found by reading the code at ledger/quickbooks.py:430; no failing run yet.)"
 cause = "When a PO is on the report, each of its lines is closed unless its own name matches one of the report's names. DEC-104 covered a PO where no name matches, not one where only some do. item_key also keeps only the part after the last ':', so 'Bolts:M8' and 'Nuts:M8' both become 'm8'."
-fix = "Proposed, waiting for the owner: close a listed PO's lines by name only when every item the report lists for it matches a line in the app; otherwise close nothing on it and name it under 'Left open'. Compare full names first, and the part after ':' only when that is unambiguous."
-retest = "Not yet: after the fix, a test with a partly matching report, then the Chrome run."
-status = "Open: fix proposed, waiting for the owner"
+fix = "A listed PO's lines are closed by name only when every item the report lists for it matches a line in the app; otherwise nothing on it is closed and it is named under 'Left open'. Full names are compared first (case and spacing ignored), and the name without QuickBooks' parent only when it is unambiguous. The old comparison also failed the other way: 'Bolts:M8', 'Nuts:M8' and 'Washers:M8' were all 'm8', so a Washers line QuickBooks had finished was never closed. DEC-104 (6) and ARCHITECTURE 4 updated. 3 new tests, each failing on the old code."
+fix_commit = "(this branch)"
+retest = "12/11/2026, Claude: test_quickbooks.py passes, including the 3 new tests; they fail on the code before the fix."
+status = "Fixed and retested"

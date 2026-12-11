@@ -300,9 +300,10 @@ Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticke
 | # | Check | How we know | Who | Status |
 |---|---|---|---|---|
 | C1 | The PC is Windows 11, on all the time, with 32 GB or the memory the app needs, disk encrypted (BitLocker or the Windows equivalent) and Windows Update on. | System info; the encryption screen. | Owner | [ ] |
-| C2 | WSL2 with Ubuntu and systemd on; `/etc/wsl.conf` has `automount` off (Linux cannot see C: and QuickBooks), `interop` off and `mountFsTab` on. | In WSL: `ls /mnt/c` is empty or missing; `cmd.exe` does not run. | Owner | [ ] |
+| C6 | **Before C2:** WSL belongs to a Windows account kept for the app only: a local account with a strong password, not an administrator, that nobody uses for email, browsing or daily work. That account can become root inside Linux (`wsl -u root`, no password), so whoever controls it, or can reset its password (any administrator of the PC), reaches the secrets and all the data; keep the PC's administrators to the few who need it. An administrator turns on the WSL feature; then, signed in as this account, install Ubuntu and run C2 to C4 there; `register-keep-wsl-task.ps1 -Account <PC>\<account>` makes the task run as it. | `check-after-restart.ps1` says the task's account is not an administrator; signed in as anyone else, `wsl -l` lists no Ubuntu. | Owner + client's admin | [ ] |
+| C2 | WSL2 with Ubuntu and systemd on; `/etc/wsl.conf` has `automount` off (Linux cannot see C: and QuickBooks), `interop` off and `mountFsTab` on. | In WSL: `ls /mnt/c` is empty or missing; `ls /proc/sys/fs/binfmt_misc` has no WSLInterop entry. | Owner | [ ] |
 | C3 | Docker Engine (not Docker Desktop) runs in WSL; the app and reader containers start from the pinned image. | `docker ps` shows both healthy; the image digest is the one written in the install notes. | Owner | [ ] |
-| C4 | The app is reached only over Tailscale, signed in with the client's Microsoft accounts. **Never Funnel**, no router port forwarded. Set up with `deploy/tailscale-setup.sh`; the administrator's part is in `docs/TAILSCALE.md`. | From a laptop on the tailnet the page opens; from a phone off the tailnet it does not; `tailscale funnel status` shows off; the app listens on 127.0.0.1 only. | Owner | [ ] |
+| C4 | The app is reached only over Tailscale, signed in with the client's Microsoft accounts. **Never Funnel**, no router port forwarded. Set up with `deploy/tailscale-setup.sh`; the administrator's part is in `docs/TAILSCALE.md`. | From a laptop on the tailnet the page opens; from a phone off the tailnet it does not; `tailscale funnel status` shows off; the app listens on 127.0.0.1 only, and Windows itself cannot open it: `localhostForwarding=false` in the WSL account's `.wslconfig` (set by `register-keep-wsl-task.ps1`; `check-after-restart.ps1` checks it). Someone who wants the app on the PC itself installs Tailscale on Windows too. | Owner | [ ] |
 | C5 | After a Windows restart, with nobody signed in, everything comes back by itself, including after an update restart. The scheduled task is made once by `deploy/windows/register-keep-wsl-task.ps1`; `deploy/windows/check-after-restart.ps1` is the check. | Restart the PC, wait 10 minutes, open the page from a laptop. Do it twice. | Owner | [ ] |
 
 ### D. The app's own fences
@@ -349,7 +350,11 @@ These are found by writing the list; each needs a task and, when built, a test c
 6. **The soak test:** 24 hours with a restart, on the PC, with made-up documents first (was PD-6.6).
 7. **The engineering review** (`docs/ENGINEERING_REVIEW.md`) refreshed and sent to the owner before go-live, as the
    owner's standing rule asks.
-8. **The Opus security review** of the reader and the pilot's set-up (deferred from GL-4).
+8. **The Opus security review** of the reader and the pilot's set-up (deferred from GL-4): **done 2026-12-11.** The
+   reader, the secrets files, the gate, the AI gateway and the install and support scripts held. Fixed: WSL's Windows
+   account (new C6), Windows' localhost forwarding off (C4), the release waits for all four checks, base images
+   pinned by digest, a real interop check, and DEF-058 (a partly matching report closed an open line). The client's
+   name and logo in the public repo were raised; the owner keeps them for now.
 
 ## 18. Watching the pilot from home (GL-5, ARCHITECTURE 18.12)
 

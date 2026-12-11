@@ -191,8 +191,10 @@ The same upload also closes (DEC-104). `close_missing` runs when the file is rea
 has an export date and no unreadable row. A PO or line that is open in the app and not on the report is closed: stored as
 `closed_reason = received`, with the note "Closed - as per QuickBooks Report, <upload date>" (`closing.REPORT_NOTE`), which is how
 the pages, the timeline and `performance.py` tell it from a hand close (no migration: the reason column has a fixed list). A
-PO dated after the export date is never closed. Items are matched by name, ignoring case and QuickBooks' parent prefix before
-":"; a PO on the report whose item names match none of the app's lines is left open and named on the result page. Each close
+PO dated after the export date is never closed. Items are matched by name, ignoring case and spacing; the name without
+QuickBooks' parent ("M8" for "Bolts:M8") counts only when it is unambiguous. A PO on the report is closed line by line
+only when every item the report lists for it matches a line in the app; otherwise nothing on it is closed and it is named
+on the result page (DEF-058). Each close
 is audited as `line.close`, and the upload as `quickbooks.report`. `scheduler/reminder.py` reads the last such upload (cached
 60 seconds) and the base template shows a banner when it is 30 or more days old; it stays silent until a first upload.
 
@@ -1328,6 +1330,12 @@ Tailscale and Microsoft Entra sign-in (GL-7).
   reliable on the Windows file share, and the C: drive stays out of reach.
 - **WSL settings** (`/etc/wsl.conf`): `automount` off, so Linux cannot see C: and QuickBooks; `mountFsTab` on, with one
   line for the backup folder; `interop` off, so Linux cannot start Windows programs; `systemd` on.
+- **The Windows side (security review, 2026-12-11).** WSL belongs to the Windows account that installed it, and that
+  account can become root inside Linux (`wsl -u root`) with no password: it reaches the secrets and the data whatever
+  Linux's own permissions say. So WSL belongs to a Windows account kept for the app only, not an administrator
+  (OPERATIONS 17 C6), and the PC's disk is encrypted (C1). WSL also forwards Linux's `127.0.0.1` to Windows by default,
+  which would let anyone at the PC open the app without Tailscale's Microsoft sign-in; that account's `.wslconfig` turns
+  it off (`localhostForwarding=false`, set by `register-keep-wsl-task.ps1`, checked by `check-after-restart.ps1`).
 - Logs go to Docker's log with a size limit and hold ids and counts, never document text (as now). The container's
   time zone is the client's.
 
@@ -1567,9 +1575,11 @@ Anthropic.
   security-audit skill is planned for the GL-5 review.
 - **The image:** each tagged commit's image goes to GitHub's container registry.
   **Built (GL-4, 2026-12-04; TC-OPS-17):** `.github/workflows/release.yml` runs on a `vN.N.N` tag only. It refuses a commit
-  that is not on main or whose `macos` and `linux` jobs have not both passed, signs in with the job's own token (no
+  that is not on main or whose four checks (`macos`, `linux`, the OSV-Scanner and zizmor scans; the latest run of each)
+  have not all passed (since the 2026-12-11 security review; before, only the two CI jobs), signs in with the job's own token (no
   stored secret) and runs `scripts/release_image.sh`: build, check that nothing that must stay out is in the image, start
-  it, push under the version and the commit id, print the digest. It has run only against a local registry; the first
+  it, push under the version and the commit id, print the digest. The Dockerfile's base images are pinned by digest,
+  and Dependabot proposes newer ones weekly. It has run only against a local registry; the first
   tag is its first real run (GL-5). The code is public anyway, and the
   image holds no secret and no data. The private deploy repository pins the image by digest and holds the compose file,
   the WSL settings and the install and backup scripts, with no secrets.
