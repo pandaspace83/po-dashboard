@@ -5,6 +5,7 @@ lines spread over several item groups, a line partly received, a price that does
 with an accent (Windows-1252), the same item twice on one PO with different memos, and a vendor not in the app.
 """
 
+import csv
 import io
 import re
 import time
@@ -405,3 +406,136 @@ def test_the_detail_export_takes_each_lines_item_from_the_heading_above_it(env, 
 def test_the_detail_export_loads_like_the_open_pos_report(env, vendors: TestClient) -> None:  # noqa: ANN001
     result = load(env, DETAIL.read_bytes())
     assert (result.created, result.lines, result.received_lines) == (["5001", "5002"], 3, 1)
+
+
+# ---- the report closes what it no longer lists (DEC-104)
+
+
+def _without_po(number: str) -> bytes:
+    """The sample report with every row of one PO taken out."""
+    table = read_table(raw(), NAME)
+    num = [cell.strip().lower() for cell in table[0]].index("num")
+    out = io.StringIO()
+    csv.writer(out).writerows(row for row in table if not (len(row) > num and row[num].strip() == number))
+    return out.getvalue().encode("cp1252")
+
+
+def _close(env, data: bytes, name: str = NAME) -> qb.CloseResult:  # noqa: ANN001
+    with Session(env[1]) as db:
+        result = qb.close_missing(db, qb.plan_load(db, data, name))
+        db.commit()
+        return result
+
+
+def _open_numbers(env) -> set[str]:  # noqa: ANN001
+    with Session(env[1]) as db:
+        states = line_states(db)
+        rows = db.execute(select(L.POLine.id, L.PurchaseOrder.po_number).join(L.PurchaseOrder))
+        return {number for line_id, number in rows if not states[line_id].status.done}
+
+
+def test_the_same_report_again_closes_nothing(env, vendors: TestClient) -> None:  # noqa: ANN001
+    load(env)
+    result = _close(env, raw())
+    assert result.closed == [] and result.unmatched == []
+
+
+def test_a_po_gone_from_the_report_is_closed_with_the_owners_words(env, vendors: TestClient) -> None:  # noqa: ANN001
+    created = load(env).created
+    gone = created[0]
+    result = _close(env, _without_po(gone))
+    assert {line.po_number for line in result.closed} == {gone}
+    assert _open_numbers(env) == set(created) - {gone}
+    assert re.fullmatch(r"Closed - as per QuickBooks Report, [A-Z][a-z]{2} \d{1,2}, \d{4}", result.note)
+    page = vendors.get(f"/orders/{result.closed[0].po_id}").text
+    assert result.note in page and "Settled by hand" not in page and "Reopen" in page
+    with Session(env[1]) as db:
+        assert db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == "line.close")) == len(
+            result.closed
+        )
+
+
+def test_a_po_dated_after_the_export_is_never_closed(env, vendors: TestClient) -> None:  # noqa: ANN001
+    created = load(env).created
+    result = _close(env, _without_po(created[0]), "Open POs 010120 Old.CSV")
+    assert result.closed == []
+
+
+def test_a_file_with_a_bad_row_closes_nothing(env, vendors: TestClient) -> None:  # noqa: ANN001
+    created = load(env).created
+    assert _close(env, _with({0: "not a date"})).closed == []
+    assert _open_numbers(env) == set(created)
+
+
+def test_uploading_the_report_closes_at_once_and_lists_what_closed(env, vendors: TestClient) -> None:  # noqa: ANN001
+    created = load(env).created
+    page = _preview(vendors, _without_po(created[0])).text
+    assert "Closed - as per QuickBooks Report" in page and created[0] in page
+    assert created[0] not in _open_numbers(env)
+
+
+# ---- the shipments panel on the PO page, and the reminder to upload the report again
+
+
+def _ship(env, po_number: str, carrier: str | None, numbers: list[str]) -> int:  # noqa: ANN001
+    with Session(env[1]) as db:
+        order = db.scalar(select(L.PurchaseOrder).where(L.PurchaseOrder.po_number == po_number))
+        line = db.scalars(select(L.POLine).where(L.POLine.po_id == order.id)).first()
+        events.record_shipment(db, order, [events.ShipLineInput(line.id, D(1))], carrier=carrier,
+                               tracking_numbers=numbers, shipped_at="2026-11-09", eta="2026-11-17")  # fmt: skip
+        db.commit()
+        return order.id
+
+
+def test_the_po_page_lists_each_tracking_number_as_a_link_to_the_carrier(env, vendors: TestClient) -> None:  # noqa: ANN001
+    po_id = _ship(env, load(env).created[0], "DHL", ["5241445591", "9400 1000 0000 0000 0000 00"])
+    page = vendors.get(f"/orders/{po_id}").text
+    assert "Shipments and tracking" in page
+    assert 'href="https://www.dhl.com/global-en/home/tracking.html?tracking-id=5241445591"' in page
+    assert "tLabels=9400" not in page and 'tracking-id=94001000000000000000' in page  # the named carrier wins
+    assert 'target="_blank" rel="noopener noreferrer"' in page
+
+
+def test_with_no_carrier_named_the_link_is_guessed_or_a_search(env, vendors: TestClient) -> None:  # noqa: ANN001
+    po_id = _ship(env, load(env).created[0], None, ["1Z999AA10123456784", "5241445591"])
+    page = vendors.get(f"/orders/{po_id}").text
+    assert "https://www.ups.com/track?tracknum=1Z999AA10123456784" in page and "guessed from the number" in page
+    assert "https://www.google.com/search?q=5241445591" in page and "opens a web search" in page
+
+
+def test_a_po_with_no_shipment_has_no_panel(env, vendors: TestClient) -> None:  # noqa: ANN001
+    first = load(env).created[0]
+    with Session(env[1]) as db:
+        po_id = db.scalar(select(L.PurchaseOrder.id).where(L.PurchaseOrder.po_number == first))
+    assert "Shipments and tracking" not in vendors.get(f"/orders/{po_id}").text
+
+
+def test_the_reminder_comes_after_30_days_and_only_once_a_report_was_ever_uploaded(env, vendors: TestClient) -> None:  # noqa: ANN001
+    from datetime import timedelta
+
+    from po_dashboard.db.base import utcnow
+
+    with Session(env[1]) as db:
+        assert qb.report_reminder(db) is None  # never uploaded: uploading is optional, so no nagging
+    load(env)
+    with Session(env[1]) as db:
+        assert qb.report_reminder(db) is None  # just uploaded
+        assert qb.report_reminder(db, utcnow() + timedelta(days=29)) is None
+        text = qb.report_reminder(db, utcnow() + timedelta(days=31))
+        assert text is not None and "31 days ago" in text
+
+
+def test_an_upload_through_the_page_is_remembered_and_the_banner_shows_when_stale(
+    env, vendors: TestClient, monkeypatch: pytest.MonkeyPatch  # noqa: ANN001
+) -> None:
+    from po_dashboard.scheduler import reminder
+
+    _preview(vendors)
+    with Session(env[1]) as db:
+        assert db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == "quickbooks.report")) == 1
+    reminder.forget()
+    assert "Open POs report was last uploaded" not in vendors.get("/orders").text
+    monkeypatch.setattr(qb, "REPORT_STALE_DAYS", 0)
+    reminder.forget()
+    page = vendors.get("/orders").text
+    assert "Open POs report was last uploaded 0 days ago" in page and 'href="/orders/quickbooks"' in page

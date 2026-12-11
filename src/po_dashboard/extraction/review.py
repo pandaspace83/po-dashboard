@@ -29,6 +29,7 @@ from po_dashboard.extraction.scoring import norm_id
 from po_dashboard.extraction.validate import BLOCKS_ACCEPT, NEEDS_TICK, VENDOR_DOCS
 from po_dashboard.intake.store import FileStore
 from po_dashboard.ledger.errors import LedgerError, check_seen, text
+from po_dashboard.ledger.tracking import TrackLink, track_link
 from po_dashboard.mail.source import SENT
 
 DEFAULT_CURRENCY = "USD"  # the company default; schema v1 reads no currency (DEC-54)
@@ -193,6 +194,22 @@ def counts(db: Session) -> dict[str, int]:
 def flag_count(raw: str | None) -> int:
     """How many flags a stored flag list holds (a note counts, as on the list)."""
     return len(json.loads(raw)) if raw else 0
+
+
+def tracking_links(raw: str | None) -> list[TrackLink]:
+    """The tracking links a document's reading names (carrier and numbers as read), for the Review list."""
+    try:
+        answer = json.loads(raw) if raw else {}
+    except ValueError:
+        return []
+    if not isinstance(answer, Mapping):
+        return []
+    numbers = answer.get("tracking_numbers")
+    carrier = answer.get("carrier")
+    if not isinstance(numbers, list):
+        return []
+    links = (track_link(carrier if isinstance(carrier, str) else None, n) for n in numbers if isinstance(n, str))
+    return [link for link in links if link is not None]
 
 
 def listing(db: Session, show: str) -> list[tuple[Extraction, SourceDocument, SourceMessage]]:

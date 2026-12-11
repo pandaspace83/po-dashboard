@@ -36,6 +36,7 @@ from po_dashboard.db.ledger import (
     Vendor,
 )
 from po_dashboard.db.mail import SourceDocument, SourceMessage
+from po_dashboard.ledger.closing import from_report
 from po_dashboard.ledger.reports import business_days_since
 from po_dashboard.ledger.status import ZERO, LineState, LineStatus, line_states
 
@@ -105,6 +106,7 @@ class _Line:
     ordered: Decimal
     closed_reason: str | None
     closed_at: datetime | None
+    by_report: bool = False  # closed because the Open POs report no longer lists it: the arrival day is unknown
     promised: list[tuple[date, int | None, datetime]] = field(default_factory=list)  # (date, ack id, recorded at)
     moves: list[tuple[date, str, Decimal]] = field(default_factory=list)  # (day, "ship" or "bill", quantity)
 
@@ -122,7 +124,7 @@ def finished_on(line: _Line, state: LineState) -> date | None:
             billed += qty
         if target > 0 and max(shipped, billed) >= target:
             return day
-    if line.closed_reason in ("received", "short"):
+    if line.closed_reason in ("received", "short") and not line.by_report:
         return _local(line.closed_at)
     return None
 
@@ -134,11 +136,11 @@ def _lines(db: Session, vendor_id: int | None) -> tuple[dict[int, _Line], dict[i
         pos_query = pos_query.where(PurchaseOrder.vendor_id == vendor_id)
     pos = {po_id: (vid, sent) for po_id, vid, sent in db.execute(pos_query)}
     lines = {
-        line_id: _Line(po_id, ordered, reason, closed_at)
-        for line_id, po_id, ordered, reason, closed_at in db.execute(
-            select(POLine.id, POLine.po_id, POLine.ordered_qty, POLine.closed_reason, POLine.closed_at).where(
-                POLine.po_id.in_(list(pos) or [0])
-            )
+        line_id: _Line(po_id, ordered, reason, closed_at, from_report(note))
+        for line_id, po_id, ordered, reason, closed_at, note in db.execute(
+            select(
+                POLine.id, POLine.po_id, POLine.ordered_qty, POLine.closed_reason, POLine.closed_at, POLine.close_note
+            ).where(POLine.po_id.in_(list(pos) or [0]))
         )
     }
     for line_id, promised, ack_id, recorded in db.execute(
@@ -222,6 +224,8 @@ def performance(db: Session, today: date, vendor_id: int | None = None) -> list[
         if line.closed_reason == "cancelled":
             continue
         done = finished_on(line, state)
+        if done is None and line.by_report:
+            continue  # not judged: when it arrived is unknown
         if done is not None:
             t.finished += 1
             moved = max(state.facts.shipped, state.facts.invoiced)

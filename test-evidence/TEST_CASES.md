@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**268 cases:** 67 Critical, 175 High, 26 Medium; 14 terminal, 171 automated, 79 browser, 4 owner only.
+**272 cases:** 69 Critical, 176 High, 27 Medium; 14 terminal, 175 automated, 79 browser, 4 owner only.
 
 Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/browser_evidence.py, on commit 6ab5b91 with uncommitted changes: **79 of 79** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -290,6 +290,10 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 | [TC-AI-10](#tc-ai-10) | The real-mail check reads only the emails the owner has confirmed, from a folder, never through the Gmail connection | High | Automated | Automated tests | — |
 | [TC-AI-08](#tc-ai-08) | Both score reports count the lines the app would pair with the wrong PO line, and more than the baseline is a regression | High | Automated | Automated tests | — |
 | [TC-AI-09](#tc-ai-09) | A line number the document does not print is cleared before matching, and the model's reply is kept as it came | Critical | Automated | Automated tests | — |
+| [TC-QB-13](#tc-qb-13) | Uploading the Open POs report closes every open PO and line it no longer lists, with the owner's words | Critical | Automated | Automated tests | — |
+| [TC-QB-14](#tc-qb-14) | The report never closes a PO dated after it, and a file with a row that cannot be read closes nothing | Critical | Automated | Automated tests | — |
+| [TC-QB-15](#tc-qb-15) | The PO page lists each tracking number as a link to the carrier's page, guessed from the number or a search when no carrier is named | High | Automated | Automated tests | — |
+| [TC-QB-16](#tc-qb-16) | A banner on every page asks for the Open POs report again after 30 days, and only once a report was ever uploaded | Medium | Automated | Automated tests | — |
 
 ## Set-up and running
 
@@ -5704,5 +5708,79 @@ Latest Chrome run: 12/03/2026, Google Chrome 158.0.8127.89, by Claude, scripts/b
 **Expected:** Line 2, PO line 2, Ln 2, Line #2, Line No. 2 and a table header with a Line column (tabs, bars, two spaces, or a scan's single spaces) count as printed; Pos 10, an Item column, a part-number table and the word line in a sentence do not. When the text prints none and the answer has line numbers, every one is cleared and nothing else changes; the stored answer is the cleared copy with its decimals exactly as read, and model_answer holds the reply as it came; a reply with nothing to clear is stored once, as it came. On all 100 golden documents no real line number is cleared and all 9 made with none are seen.
 
 **Automated tests:** `test_line_numbers.py::test_company_line_numbering_is_seen_however_it_is_printed`, `test_line_numbers.py::test_a_text_with_no_company_line_numbering_is_seen_as_such`, `test_line_numbers.py::test_numbers_are_cleared_only_when_the_document_prints_none_and_the_answer_has_some`, `test_line_numbers.py::test_on_the_golden_set_no_real_line_number_is_cleared_and_every_unnumbered_document_is_seen`, `test_line_numbers.py::test_an_answer_the_app_changed_is_written_with_its_decimals_exactly_as_read`, `test_extraction_queue.py::test_a_line_number_the_document_does_not_print_is_cleared_and_the_reply_is_kept_as_it_came`, `test_extraction_queue.py::test_a_read_is_stored_exactly_with_the_numbers_the_model_gave`
+
+**Latest:** Owner: not recorded.
+
+
+## QuickBooks report
+
+<a id="tc-qb-13"></a>
+
+### TC-QB-13: Uploading the Open POs report closes every open PO and line it no longer lists, with the owner's words
+
+**Priority:** Critical · **How:** Automated · **Refs:** DEC-104, PD-1.14, OPEN-20
+
+**Steps**
+
+1. Covered by the tests named (made-up report).
+
+**Expected:** A PO that is open in the app and not on the report has every open line closed at once, with no confirmation step, marked "Closed - as per QuickBooks Report, <month> <day>, <year>" (the day the file was uploaded). The page lists what closed, and each closure is in the audit trail and the line's history. The same report uploaded again closes nothing. The PO page shows the words, not "Settled by hand", and offers Reopen.
+
+**Automated tests:** `test_quickbooks.py::test_a_po_gone_from_the_report_is_closed_with_the_owners_words`, `test_quickbooks.py::test_the_same_report_again_closes_nothing`, `test_quickbooks.py::test_uploading_the_report_closes_at_once_and_lists_what_closed`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-qb-14"></a>
+
+### TC-QB-14: The report never closes a PO dated after it, and a file with a row that cannot be read closes nothing
+
+**Priority:** Critical · **How:** Automated · **Refs:** DEC-104, PD-1.14
+
+**Steps**
+
+1. Covered by the tests named (made-up report).
+
+**Expected:** A PO dated after the report's export date is left open. A file with any unreadable row, or no export date, closes nothing.
+
+**Automated tests:** `test_quickbooks.py::test_a_po_dated_after_the_export_is_never_closed`, `test_quickbooks.py::test_a_file_with_a_bad_row_closes_nothing`
+
+**Latest:** Owner: not recorded.
+
+
+## Shipments
+
+<a id="tc-qb-15"></a>
+
+### TC-QB-15: The PO page lists each tracking number as a link to the carrier's page, guessed from the number or a search when no carrier is named
+
+**Priority:** High · **How:** Automated · **Refs:** DEC-40, PD-1.14
+
+**Steps**
+
+1. Covered by the tests named (made-up shipments).
+
+**Expected:** Under "Shipments and tracking" every number of a shipment is a link that opens in a new tab. The carrier the document names wins; with none named, a UPS or long USPS number goes to its carrier (marked as guessed) and any other number to a web search; a number that is not plain is shown without a link. A PO with no shipment has no panel. The app makes no carrier request.
+
+**Automated tests:** `test_quickbooks.py::test_the_po_page_lists_each_tracking_number_as_a_link_to_the_carrier`, `test_quickbooks.py::test_with_no_carrier_named_the_link_is_guessed_or_a_search`, `test_quickbooks.py::test_a_po_with_no_shipment_has_no_panel`, `test_expected.py::test_a_carrier_that_is_not_named_is_found_from_the_shape_of_the_number`, `test_expected.py::test_the_carrier_the_document_names_wins_over_the_shape_of_the_number`, `test_expected.py::test_an_unknown_carrier_or_shape_opens_a_search_for_the_number`, `test_expected.py::test_a_number_that_is_not_plain_is_shown_without_a_link`
+
+**Latest:** Owner: not recorded.
+
+
+## QuickBooks report
+
+<a id="tc-qb-16"></a>
+
+### TC-QB-16: A banner on every page asks for the Open POs report again after 30 days, and only once a report was ever uploaded
+
+**Priority:** Medium · **How:** Automated · **Refs:** DEC-104, DEC-88, PD-1.14
+
+**Steps**
+
+1. Covered by the tests named.
+
+**Expected:** No banner before the first upload, or within 30 days of the last. After 30 days every page says how many days ago the report was last uploaded and links to the upload page; uploading a readable file removes it.
+
+**Automated tests:** `test_quickbooks.py::test_the_reminder_comes_after_30_days_and_only_once_a_report_was_ever_uploaded`, `test_quickbooks.py::test_an_upload_through_the_page_is_remembered_and_the_banner_shows_when_stale`
 
 **Latest:** Owner: not recorded.

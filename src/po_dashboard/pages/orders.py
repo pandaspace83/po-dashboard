@@ -193,6 +193,7 @@ def order_view(request: Request, db: Db, user: CurrentUser, order: PurchaseOrder
     return render(
         request, "order_detail.html", user, status, order=order, vendor=vendor, lines=lines, states=states,
         summary=summary, expected=expected, actions=closing.ACTIONS, notes=events.line_warnings(db, order),
+        report_note=closing.REPORT_NOTE, shipments=events.shipments(db, order),
         promised=events.promised_history(db, order), history=events.entries(db, order),
         timeline=events.line_timeline(db, order), error=error,
     )  # fmt: skip

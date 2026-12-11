@@ -22,6 +22,13 @@ from po_dashboard.ledger.errors import LedgerError, check_seen, text
 from po_dashboard.ledger.status import line_states
 
 ACTIONS = {"received": "Received", "short": "Closed short", "cancelled": "Cancelled"}
+# A line the uploaded Open POs report closed (DEC-104). It is stored as "received" and told apart by these first words
+# of its note; the app does not know when, or whether, the goods arrived.
+REPORT_NOTE = "Closed - as per QuickBooks Report"
+
+
+def from_report(note: str | None) -> bool:
+    return (note or "").startswith(REPORT_NOTE)
 
 
 def close_lines(

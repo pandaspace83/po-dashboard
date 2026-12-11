@@ -7,11 +7,25 @@
 {% if error %}<p class="error" role="alert">{{ icon("alert") }}<span>{{ error }}</span></p>
 {% if own_format %}<p><a class="button" href="/orders/import">{{ icon("upload") }}Go to Import CSV or Excel</a></p>{% endif %}{% endif %}
 
+{% if closed and closed.closed %}
+<div class="card">
+  <div class="card-head">{{ icon("check-circle") }}<h2>Closed {{ closed.closed|length }} line{{ "" if closed.closed|length == 1 else "s" }} on {{ closed.orders }} purchase order{{ "" if closed.orders == 1 else "s" }}</h2></div>
+  <p role="status">These are no longer on the report. Each is marked <strong>{{ closed.note }}</strong>. To undo one, open the PO and choose Reopen.</p>
+  <div class="table-wrap table-scroll"><table>
+    <thead><tr><th scope="col">PO</th><th scope="col" class="num">Line</th><th scope="col">Item</th></tr></thead>
+    <tbody>{% for c in closed.closed %}<tr><td class="nowrap"><a href="/orders/{{ c.po_id }}">{{ c.po_number }}</a></td><td class="num">{{ c.line_no }}</td><td>{{ c.item }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+{% if closed and closed.unmatched %}
+<p class="notice" role="status">{{ icon("alert") }}<span>Left open, because the item names on the report do not match the app's: PO {{ closed.unmatched|join(", ") }}.</span></p>
+{% endif %}
+
 {% if plan %}
 <div class="card">
   <div class="card-head">{{ icon("clipboard") }}<h2>What this file would do</h2></div>
   {% if handed_over %}<p class="notice" role="status">{{ icon("check-circle") }}<span>This file is the QuickBooks Open POs report, so it is read here, as a load from QuickBooks, rather than as an import.</span></p>{% endif %}
-  <p class="muted">From <strong>{{ filename }}</strong>{% if plan.export_date %}, exported {{ plan.export_date|day }}{% endif %}. Nothing has changed yet.</p>
+  <p class="muted">From <strong>{{ filename }}</strong>{% if plan.export_date %}, exported {{ plan.export_date|day }}{% endif %}. {% if closed and closed.closed %}No new purchase order has been created yet.{% else %}Nothing has changed yet.{% endif %}</p>
   {% if plan.problems %}
   <div class="error" role="alert">{{ icon("alert") }}<div>Nothing can be created until these are fixed in QuickBooks or the file:
     <ul>{% for e in plan.problems[:shown] %}<li>{% if e.row %}Row {{ e.row }}: {% endif %}{{ e.message }}</li>{% endfor %}</ul></div></div>
@@ -64,6 +78,6 @@
       <div class="shrink"><button class="primary" type="submit">{{ icon("search") }}Show what it would do</button></div>
     </div>
   </form>
-  <p class="muted">This is the starting load: it only creates POs that are not in the app yet. It never creates vendors, never changes a PO that is already here, and does not close anything yet.</p>
+  <p class="muted">Uploading closes every open PO and line that is no longer on the report, straight away. New POs are created only when you press Create. It never creates vendors.</p>
 </div>
 {% endblock %}

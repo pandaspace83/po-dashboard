@@ -84,6 +84,7 @@ appear in the open-items report.
 | REQ-INV-04 | Manual actions on a line, each with a reason: mark received, close short, cancel. | Must |
 | REQ-INV-05 | Flag an invoice that bills more quantity or a higher price than the PO. | Should |
 | REQ-INV-06 | Read charges that are not goods (freight, tariff, tax, other) apart from the lines, as printed; check that the lines plus the charges equal the total; never work out a tax or tariff rate (DEC-48). | Must |
+| REQ-INV-07 | When the QuickBooks Open POs report is uploaded, every open PO or line no longer on it is closed at once, marked "Closed - as per QuickBooks Report, <upload date>", audited and reopenable (DEC-104). A PO dated after the report is never closed by it. | Should |
 
 ### Dashboard and reports (DB)
 

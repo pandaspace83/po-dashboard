@@ -223,3 +223,14 @@ def test_the_review_routes_need_a_signed_in_person(env) -> None:  # noqa: ANN001
     anonymous = new_client(env[0])
     for path in ("/review", "/review/message/1", "/review/original/1"):
         assert anonymous.get(path, follow_redirects=False).status_code in (303, 401), path
+
+
+def test_the_list_shows_each_tracking_number_as_a_link() -> None:
+    from po_dashboard.extraction.review import tracking_links
+
+    raw = json.dumps({"carrier": "FedEx", "tracking_numbers": ["123456789012", "1Z999AA10123456784", 7]})
+    first, second = tracking_links(raw)
+    assert first.url is not None and "fedex.com" in first.url
+    assert second.carrier is not None
+    assert tracking_links(None) == [] and tracking_links("not json") == [] and tracking_links("[]") == []
+    assert tracking_links(json.dumps({"tracking_numbers": "x"})) == []

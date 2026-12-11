@@ -56,6 +56,8 @@
 <div class="banner" role="alert">{{ icon("alert") }}<div><strong>Mail is not being read normally.</strong>
   {% for line in unhealthy %}<div>{{ line }}</div>{% endfor %}
   <a href="/system">See the health page</a></div></div>
+{% endif %}{% set stale_report = report_reminder() %}{% if stale_report %}
+<div class="banner" role="status">{{ icon("clock") }}<div>{{ stale_report }} <a href="/orders/quickbooks">Upload the report</a></div></div>
 {% endif %}{% endif %}
 <main id="main" tabindex="-1">
 {% block content %}{% endblock %}

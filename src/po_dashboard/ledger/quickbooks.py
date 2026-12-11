@@ -21,7 +21,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from sqlalchemy import func, select
@@ -29,15 +29,17 @@ from sqlalchemy import text as sql
 from sqlalchemy.orm import Session
 
 from po_dashboard.auth.service import audit
+from po_dashboard.db.base import utcnow
 from po_dashboard.db.ledger import POLine, PurchaseOrder
-from po_dashboard.db.models import AppUser
+from po_dashboard.db.models import AppUser, AuditLog
 from po_dashboard.db.types import Quantity
 from po_dashboard.display import day
-from po_dashboard.ledger import events
+from po_dashboard.ledger import closing, events
 from po_dashboard.ledger import orders as rules
 from po_dashboard.ledger.errors import LedgerError, number, text, when
 from po_dashboard.ledger.orders import RowError
 from po_dashboard.ledger.sheets import SheetRejected, read_table
+from po_dashboard.ledger.status import line_states
 from po_dashboard.ledger.vendors import vendor_for_name
 
 REQUIRED = ("date", "num", "source name", "item", "qty", "rcv'd", "amount")
@@ -122,6 +124,8 @@ class LoadPlan:
     problems: list[RowError] = field(default_factory=list)
     ignored_columns: list[str] = field(default_factory=list)
     skipped: list[SkippedCharge] = field(default_factory=list)  # charge rows: not goods, never a PO line (DEC-55)
+    # Every PO number on the report (lower case) and the items it lists as open; no items for a PO with only charges.
+    listed: dict[str, set[str]] = field(default_factory=dict)
 
     @property
     def lines_to_create(self) -> int:
@@ -257,6 +261,11 @@ def plan_load(db: Session, raw: bytes, filename: str | None, export_date: date |
         line.line_no = len(order.lines) + 1  # the report has no line numbers: the order the file lists them in
         order.lines.append(line)
 
+    for number_, order in found.items():
+        plan.listed[number_.lower()] = {item_key(line.item) for line in order.lines}
+    for charge in plan.skipped:
+        plan.listed.setdefault(charge.po_number.lower(), set())
+
     taken = {
         number_.lower()
         for number_ in db.scalars(
@@ -363,3 +372,97 @@ def apply_load(
     )  # fmt: skip
     return LoadResult([order.po_number for order in plan.create], plan.lines_to_create, len(plan.waiting),
                       received_lines, rounded_lines)  # fmt: skip
+
+
+def item_key(item: str) -> str:
+    """An item name as compared between the report and the app: case and a QuickBooks parent name are ignored."""
+    return item.rsplit(":", 1)[-1].strip().casefold()
+
+
+@dataclass(frozen=True)
+class ClosedLine:
+    po_id: int
+    po_number: str
+    line_no: int
+    item: str
+
+
+@dataclass
+class CloseResult:
+    note: str = ""
+    closed: list[ClosedLine] = field(default_factory=list)
+    unmatched: list[str] = field(default_factory=list)  # on the report, but none of its item names match: left open
+
+    @property
+    def orders(self) -> int:
+        return len({line.po_id for line in self.closed})
+
+
+def close_missing(
+    db: Session, plan: LoadPlan, *, actor: AppUser | None = None, client_address: str | None = None
+) -> CloseResult:
+    """Close every open line the report no longer lists (DEC-104). The caller commits.
+
+    Nothing is closed from a file with a row that could not be read, or with no export date. A PO dated after the
+    export is left alone: it could not have been on it."""
+    now = utcnow()
+    uploaded = now.astimezone()
+    result = CloseResult(note=f"{closing.REPORT_NOTE}, {uploaded:%b} {uploaded.day}, {uploaded.year}")
+    if plan.problems or plan.export_date is None or not plan.listed:
+        return result
+    states = line_states(db)
+    by_po: dict[int, list[POLine]] = {}
+    for line in db.scalars(select(POLine).order_by(POLine.po_id, POLine.line_no)):
+        by_po.setdefault(line.po_id, []).append(line)
+    for order in db.scalars(select(PurchaseOrder).order_by(PurchaseOrder.po_number)):
+        lines = by_po.get(order.id, [])
+        still_open = [line for line in lines if not states[line.id].status.done]
+        dated = order.po_date or order.date_sent or order.created_at.astimezone().date()
+        if not still_open or dated > plan.export_date:
+            continue
+        items = plan.listed.get(order.po_number.lower())
+        if items is not None:
+            if not items:
+                continue
+            if not any(item_key(line.item) in items for line in lines):
+                result.unmatched.append(order.po_number)
+                continue
+            still_open = [line for line in still_open if item_key(line.item) not in items]
+        for line in still_open:
+            line.closed_reason, line.closed_at, line.close_note = "received", now, result.note
+            line.closed_by = actor.id if actor else None
+            audit(db, "line.close", actor, f"po_line:{line.id}", client_address,
+                  before={"status": states[line.id].status.value},
+                  after={"closed": "quickbooks report", "reason": result.note,
+                         "export": plan.export_date.isoformat()})  # fmt: skip
+            result.closed.append(ClosedLine(order.id, order.po_number, line.line_no, line.item))
+    db.flush()
+    return result
+
+
+REPORT_STALE_DAYS = 30  # owner, 2026-12-11
+UPLOAD_ACTIONS = ("quickbooks.report", "quickbooks.load")
+
+
+def record_upload(db: Session, plan: LoadPlan, actor: AppUser | None, client_address: str | None) -> None:
+    """Remember that a readable report was uploaded, for the reminder. The caller commits."""
+    if plan.problems:
+        return
+    audit(db, "quickbooks.report", actor, None, client_address,
+          after={"export": plan.export_date.isoformat() if plan.export_date else None})  # fmt: skip
+
+
+def report_reminder(db: Session, now: datetime | None = None) -> str | None:
+    """A sentence for every page once the Open POs report has not been uploaded for 30 days. Said only when a report
+    has been uploaded before: uploading is optional (DEC-88), and a site that never does is not nagged."""
+    last = db.scalar(select(func.max(AuditLog.created_at)).where(AuditLog.action.in_(UPLOAD_ACTIONS)))
+    if last is None:
+        return None
+    now = utcnow() if now is None else now
+    days = (now - last).days
+    if days < REPORT_STALE_DAYS:
+        return None
+    return (
+        f"The QuickBooks Open POs report was last uploaded {days} days ago. "
+        "Orders QuickBooks has closed stay open here until it is uploaded again."
+    )

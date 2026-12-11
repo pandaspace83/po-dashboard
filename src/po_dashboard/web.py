@@ -50,6 +50,7 @@ from po_dashboard.pages.formats import money, quantity
 from po_dashboard.pages.tables import with_query
 from po_dashboard.scheduler.health import banner as health_banner
 from po_dashboard.scheduler.loop import run_backups, run_extractor, run_forever, run_rules
+from po_dashboard.scheduler.reminder import reminder as report_reminder
 from po_dashboard.scheduler.scanner import Scanner
 from po_dashboard.secrets_store import open_secrets
 
@@ -95,11 +96,13 @@ def create_app(
         app_name=APP_NAME,
         has_logo=(HERE / "static" / "brand" / "logo.png").is_file(),
         with_query=with_query,
+        report_reminder=lambda: report_reminder(engine),
         health_banner=lambda: [*health_banner(engine), *offsite.problems(settings, datetime.now().astimezone())],
     )
 
     app.state.templates.env.filters.update(
-        quantity=quantity, money=money, day=day, moment=moment, flag_count=review_rules.flag_count
+        quantity=quantity, money=money, day=day, moment=moment, flag_count=review_rules.flag_count,
+        tracking_links=review_rules.tracking_links
     )
 
     @app.get("/health")

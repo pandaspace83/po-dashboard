@@ -14,14 +14,14 @@
 {% if page.rows %}
 <div class="table-wrap table-scroll">
 <table>
-  <thead><tr><th scope="col">Received</th><th scope="col">From</th><th scope="col">Subject</th><th scope="col">Document</th><th scope="col">Kind</th><th scope="col">PO</th><th scope="col">Flags</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+  <thead><tr><th scope="col">Received</th><th scope="col">From</th><th scope="col">Subject</th><th scope="col">Tracking link</th><th scope="col">Kind</th><th scope="col">PO</th><th scope="col">Flags</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
   <tbody>
   {% for row, document, message in page.rows %}
   <tr>
     <td class="nowrap">{{ message.received_at | moment }}</td>
     <td>{{ message.sender or "" }}</td>
     <td>{{ message.subject or "" }}</td>
-    <td>{{ document.filename }}</td>
+    <td>{% for link in (row.answer | tracking_links) %}{% if link.url %}<a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.number }}</a>{% if link.carrier %} <span class="muted">({{ link.carrier }}{{ ", guessed" if link.guessed }})</span>{% else %} <span class="muted">(web search)</span>{% endif %}{% else %}{{ link.number }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
     <td>{{ (row.doc_type or "unknown").replace("_", " ") }}</td>
     <td class="nowrap">{{ row.po_number or "" }}</td>
     <td>{% set n = (row.flags | flag_count) %}{% if n %}<span class="pill bad">{{ icon("alert") }}{{ n }}</span>{% endif %}</td>

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from po_dashboard.ledger.expected import expectation
 from po_dashboard.ledger.listing import parse_filters
-from po_dashboard.ledger.tracking import tracking_url
+from po_dashboard.ledger.tracking import track_link, tracking_url
 from test_entries_web import NONE, ack, po  # noqa: F401
 from test_gate import env, post  # noqa: F401
 from test_orders_web import client, make_vendor, order_form, place  # noqa: F401
@@ -58,11 +58,35 @@ def test_known_carriers_get_a_link_to_their_own_page(carrier: str, number: str, 
 
 @pytest.mark.parametrize(
     ("carrier", "number"),
-    [(None, "1Z999AA1"), ("UPS", None), ("Some Local Courier", "123456"), ("UPS", "12"), ("UPS", "1Z9/../x?y=1&z"),
-     ("UPS", "<script>alert(1)</script>")],
+    [("UPS", None), ("UPS", ""), ("UPS", "12"), ("UPS", "1Z9/../x?y=1&z"), ("UPS", "<script>alert(1)</script>"),
+     (None, "javascript:alert(1)")],
 )  # fmt: skip
 def test_nothing_unknown_or_odd_becomes_a_link(carrier: str | None, number: str | None) -> None:
     assert tracking_url(carrier, number) is None
+
+
+def test_a_carrier_that_is_not_named_is_found_from_the_shape_of_the_number() -> None:
+    link = track_link(None, "1Z 999 AA1 0123 4567 84")
+    assert link is not None and link.carrier == "UPS" and link.guessed and link.url.startswith("https://www.ups.com/")
+    link = track_link("", "9400 1000 0000 0000 0000 00")
+    assert link is not None and link.carrier == "USPS" and link.guessed
+
+
+def test_the_carrier_the_document_names_wins_over_the_shape_of_the_number() -> None:
+    link = track_link("FedEx", "1Z999AA10123456784")
+    assert link is not None and link.carrier == "FedEx" and not link.guessed
+
+
+def test_an_unknown_carrier_or_shape_opens_a_search_for_the_number() -> None:
+    for carrier, number in ((None, "5241445591"), ("Some Local Courier", "123456")):
+        link = track_link(carrier, number)
+        assert link is not None and link.carrier is None and link.url.startswith("https://www.google.com/search?q=")
+        assert " " not in link.url and number in link.url
+
+
+def test_a_number_that_is_not_plain_is_shown_without_a_link() -> None:
+    link = track_link("UPS", "<script>alert(1)</script>")
+    assert link is not None and link.url is None and link.number == "<script>alert(1)</script>"
 
 
 # ---- the filters as typed
