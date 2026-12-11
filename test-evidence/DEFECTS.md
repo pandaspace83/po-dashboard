@@ -63,7 +63,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-055](#def-055) | 12/05/2026 | [TC-OPS-19](TEST_CASES.md#tc-ops-19) | Medium | restic 0.20 stops when it cannot make its cache, so the dry run's direct restic calls failed, and the wrong-password check would have passed for the wrong reason | Fixed and retested |
 | [DEF-056](#def-056) | 12/11/2026 | [TC-EVT-04](TEST_CASES.md#tc-evt-04) | Low | Five PO-page cases read the Shipments and tracking table instead of the lines table | Fixed and retested |
 | [DEF-057](#def-057) | 12/11/2026 | [TC-PIMP-06](TEST_CASES.md#tc-pimp-06) | Low | The made-up QuickBooks report closed the sample POs that later cases still use | Fixed and retested |
-| [DEF-058](#def-058) | 12/11/2026 | [TC-QB-13](TEST_CASES.md#tc-qb-13) | Medium | A line whose item name differs from QuickBooks' is closed while QuickBooks still lists it as open | Open: fix proposed, waiting for the owner |
+| [DEF-058](#def-058) | 12/11/2026 | [TC-QB-13](TEST_CASES.md#tc-qb-13) | Medium | A line whose item name differs from QuickBooks' is closed while QuickBooks still lists it as open | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -1410,7 +1410,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-058: A line whose item name differs from QuickBooks' is closed while QuickBooks still lists it as open
 
-**Found:** 12/11/2026 by Claude, security review before the first tag (on Opus), reading ledger/quickbooks.py close_missing · **Case:** TC-QB-13 · **Browser:** None: found by reading the code · **Severity:** Medium · **Status:** Open: fix proposed, waiting for the owner
+**Found:** 12/11/2026 by Claude, security review before the first tag (on Opus), reading ledger/quickbooks.py close_missing · **Case:** TC-QB-13 · **Browser:** None: found by reading the code · **Severity:** Medium · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -1423,6 +1423,6 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** When a PO is on the report, each of its lines is closed unless its own name matches one of the report's names. DEC-104 covered a PO where no name matches, not one where only some do. item_key also keeps only the part after the last ':', so 'Bolts:M8' and 'Nuts:M8' both become 'm8'.
 
-**Fix:** Proposed, waiting for the owner: close a listed PO's lines by name only when every item the report lists for it matches a line in the app; otherwise close nothing on it and name it under 'Left open'. Compare full names first, and the part after ':' only when that is unambiguous. Not committed yet.
+**Fix:** A listed PO's lines are closed by name only when every item the report lists for it matches a line in the app; otherwise nothing on it is closed and it is named under 'Left open'. Full names are compared first (case and spacing ignored), and the name without QuickBooks' parent only when it is unambiguous. The old comparison also failed the other way: 'Bolts:M8', 'Nuts:M8' and 'Washers:M8' were all 'm8', so a Washers line QuickBooks had finished was never closed. DEC-104 (6) and ARCHITECTURE 4 updated. 3 new tests, each failing on the old code. Commit (this branch).
 
-**Retest:** Not yet: after the fix, a test with a partly matching report, then the Chrome run.
+**Retest:** 12/11/2026, Claude: test_quickbooks.py passes, including the 3 new tests; they fail on the code before the fix.

@@ -1,8 +1,9 @@
 # One image, two commands (ARCHITECTURE 18.1): `po-dashboard serve` (the app, exactly one process) and
 # `po-dashboard reader` (the reader container's supervisor, 18.2). No secret, document or database is ever baked in
 # (DEC-13). Users: app 10001 (the app; its group may enter the reader's socket folder), worker 10003 (reads documents).
-FROM python:3.13-slim-bookworm AS build
-COPY --from=ghcr.io/astral-sh/uv:0.12 /uv /usr/local/bin/uv
+# Base images are pinned by digest, so a build uses exactly what was checked; Dependabot proposes newer ones weekly.
+FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS build
+COPY --from=ghcr.io/astral-sh/uv:0.12@sha256:3af4716e991d6956a41e573eab705d0ee08500cd829ed30293eb8472f372c65a /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md LICENSE ./
@@ -16,7 +17,7 @@ RUN uv sync --frozen
 
 # restic from its own release, not Debian 12's, which is built with Go 1.19 and carries 95 known Go issues (TC-SEC-08).
 # An exact release, checked against the checksum written here before it is used.
-FROM python:3.13-slim-bookworm AS restic
+FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS restic
 ARG TARGETARCH
 ARG RESTIC_VERSION=0.20.0
 ARG RESTIC_SHA256_amd64=0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7
@@ -31,7 +32,7 @@ sys.exit('restic: checksum mismatch') if hashlib.sha256(data).hexdigest() != s e
 open('/restic', 'wb').write(bz2.decompress(data))" "$RESTIC_VERSION" "$TARGETARCH" "$sum"; \
     chmod 0755 /restic; /restic version
 
-FROM python:3.13-slim-bookworm AS base
+FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS base
 # Tesseract for scanned pages (English only); every Debian package brought up to its latest security update when the
 # image is built, so a fix published for Debian 12 is in the next build (TC-SEC-08). restic comes from its own stage.
 RUN apt-get update \

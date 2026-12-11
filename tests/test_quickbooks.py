@@ -467,6 +467,53 @@ def test_a_file_with_a_bad_row_closes_nothing(env, vendors: TestClient) -> None:
     assert _open_numbers(env) == set(created)
 
 
+def _rename(env, number: str, old: str, new: str) -> None:  # noqa: ANN001
+    """Give one of the app's lines another name, as a PO email might have spelled it."""
+    with Session(env[1]) as db:
+        line = db.scalar(
+            select(L.POLine).join(L.PurchaseOrder).where(L.PurchaseOrder.po_number == number, L.POLine.item == old)
+        )
+        line.item = new
+        db.commit()
+
+
+def _without_item(number: str, item: str) -> bytes:
+    """The sample report with one PO's row for one item taken out (QuickBooks received that line in full)."""
+    table = read_table(raw(), NAME)
+    head = [cell.strip().lower() for cell in table[0]]
+    num, col = head.index("num"), head.index("item")
+    out = io.StringIO()
+    csv.writer(out).writerows(
+        row for row in table if not (len(row) > col and row[num].strip() == number and row[col].strip() == item)
+    )
+    return out.getvalue().encode("cp1252")
+
+
+def test_a_po_whose_report_items_do_not_all_match_is_left_open_and_named(env, vendors: TestClient) -> None:  # noqa: ANN001
+    created = load(env).created
+    _rename(env, "5001", "Nuts:M8", "M8 nut")  # DEF-058: the report still lists Nuts:M8 as open
+    result = _close(env, raw())
+    assert result.closed == [] and result.unmatched == ["5001"]
+    assert _open_numbers(env) == set(created)
+
+
+def test_the_name_without_its_quickbooks_parent_matches_only_when_it_is_unambiguous(env, vendors: TestClient) -> None:  # noqa: ANN001
+    created = load(env).created
+    _rename(env, "5002", "Sheet:Alu 2mm", "alu  2MM")  # one item called "Alu 2mm" on the report: the same line
+    assert _close(env, raw()).closed == []
+    _rename(env, "5001", "Bolts:M8", "M8")  # Bolts:M8, Nuts:M8 and Washers:M8 are all "M8": which one is meant?
+    result = _close(env, raw())
+    assert result.closed == [] and result.unmatched == ["5001"]
+    assert _open_numbers(env) == set(created)
+
+
+def test_a_line_the_report_no_longer_lists_is_closed_when_the_rest_match(env, vendors: TestClient) -> None:  # noqa: ANN001
+    load(env)
+    result = _close(env, _without_item("5001", "Washers:M8"))
+    assert [(line.po_number, line.item) for line in result.closed] == [("5001", "Washers:M8")]
+    assert result.unmatched == []
+
+
 def test_uploading_the_report_closes_at_once_and_lists_what_closed(env, vendors: TestClient) -> None:  # noqa: ANN001
     created = load(env).created
     page = _preview(vendors, _without_po(created[0])).text

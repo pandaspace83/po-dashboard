@@ -588,6 +588,9 @@ the build steps suit Sonnet.
   restore test, start after a Windows restart. Then: WSL2, the container, Tailscale with the client's Microsoft sign-in,
   backups to their OneDrive and a drive with one restore drill, a 24-hour soak with a restart (was PD-6.6), the
   OPERATIONS runbook followed for real (was PD-6.7), a security review on Opus. Gate: OPEN-47 done.
+  **Security review on Opus done 2026-12-11** (reader and pilot set-up; OPERATIONS 17 item 8): fixes in the same
+  branch (C6 and C4 on the Windows side, the release waits for all four checks, digests, DEF-058; TC-OPS-22). Next:
+  the refreshed engineering review, then the tag `v0.1.0`.
 - [ ] GL-6 Phase 10 on the pilot (PD-10.1 to PD-10.8), with real mail in shadow mode.
 - [ ] GL-7 **Production go-live** on a client-owned cloud server when the client asks: Entra MFA, an HTTPS proxy, rate
   limits, monitoring, separate-account backups, a private deploy repository, incident and continuity notes, the

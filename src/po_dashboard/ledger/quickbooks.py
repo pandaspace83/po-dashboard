@@ -19,6 +19,7 @@ What is not read, on purpose: `Other 1` (lead times typed by hand), `Print`, `De
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -375,8 +376,36 @@ def apply_load(
 
 
 def item_key(item: str) -> str:
-    """An item name as compared between the report and the app: case and a QuickBooks parent name are ignored."""
-    return item.rsplit(":", 1)[-1].strip().casefold()
+    """An item name as compared between the report and the app: case and runs of spaces are ignored."""
+    return " ".join(item.split()).casefold()
+
+
+def _short(key: str) -> str:
+    """The name without QuickBooks' parent ("bolts:m8" -> "m8"), which a PO's own email may leave off."""
+    return key.rsplit(":", 1)[-1].strip()
+
+
+def _matched_lines(report_items: set[str], lines: list[POLine]) -> set[int] | None:
+    """The ids of the app's lines that the report's items name, or None when any item names no line (DEF-058): then
+    the report and the app disagree about this PO, and nothing on it is closed. A full name matches first; the name
+    without its parent only when it is unique among the report's items for the PO and names one item in the app."""
+    by_full: dict[str, list[POLine]] = {}
+    by_short: dict[str, list[POLine]] = {}
+    for line in lines:
+        by_full.setdefault(item_key(line.item), []).append(line)
+        by_short.setdefault(_short(item_key(line.item)), []).append(line)
+    shorts = Counter(_short(item) for item in report_items)
+    matched: set[int] = set()
+    for item in report_items:
+        found = by_full.get(item)
+        if found is None and shorts[_short(item)] == 1:
+            candidates = by_short.get(_short(item), [])
+            if len({item_key(line.item) for line in candidates}) == 1:
+                found = candidates
+        if not found:
+            return None
+        matched.update(line.id for line in found)
+    return matched
 
 
 @dataclass(frozen=True)
@@ -391,7 +420,7 @@ class ClosedLine:
 class CloseResult:
     note: str = ""
     closed: list[ClosedLine] = field(default_factory=list)
-    unmatched: list[str] = field(default_factory=list)  # on the report, but none of its item names match: left open
+    unmatched: list[str] = field(default_factory=list)  # on the report, but an item on it names no line: left open
 
     @property
     def orders(self) -> int:
@@ -424,10 +453,11 @@ def close_missing(
         if items is not None:
             if not items:
                 continue
-            if not any(item_key(line.item) in items for line in lines):
+            matched = _matched_lines(items, lines)
+            if matched is None:
                 result.unmatched.append(order.po_number)
                 continue
-            still_open = [line for line in still_open if item_key(line.item) not in items]
+            still_open = [line for line in still_open if line.id not in matched]
         for line in still_open:
             line.closed_reason, line.closed_at, line.close_note = "received", now, result.note
             line.closed_by = actor.id if actor else None

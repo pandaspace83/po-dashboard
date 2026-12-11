@@ -31,13 +31,16 @@ jobs:
       - name: The tagged commit is on main
         run: |
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "Not on main: no release."; exit 1; }
-      - name: CI passed on that commit
+      - name: CI and the security scans passed on that commit
         env:
           GH_TOKEN: ${{ github.token }}
+        # the same four checks main requires; the latest run of each counts, so a re-run is judged by its own result
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
-            --jq '[.check_runs[] | select(.name=="macos" or .name=="linux") | .conclusion] | sort | join(",")' | tee /dev/stderr \
-            | grep -qx "success,success" || { echo "CI has not passed on both jobs for this commit: no release."; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
+            --jq '[.check_runs | group_by(.name)[] | max_by(.started_at) | select(.name == "macos" or .name == "linux" or .name == "dependencies (OSV-Scanner)" or .name == "workflows (zizmor)") | "\(.name)=\(.conclusion)"] | sort | join(",")' \
+            | tee /dev/stderr \
+            | grep -qx "dependencies (OSV-Scanner)=success,linux=success,macos=success,workflows (zizmor)=success" \
+            || { echo "The four checks have not all passed on this commit: no release."; exit 1; }
       - name: Sign in to the registry with this job's token
         env:
           TOKEN: ${{ github.token }}

@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**273 cases:** 70 Critical, 176 High, 27 Medium; 14 terminal, 175 automated, 80 browser, 4 owner only.
+**274 cases:** 71 Critical, 176 High, 27 Medium; 14 terminal, 175 automated, 80 browser, 5 owner only.
 
 Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/browser_evidence.py, on commit 1a7e616 with uncommitted changes: **80 of 80** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -244,6 +244,7 @@ Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/b
 | [TC-SEC-08](#tc-sec-08) | No known vulnerability in the Python packages, and none with a published fix in the runtime image | High | Terminal | — | — |
 | [TC-SEC-09](#tc-sec-09) | No secret anywhere in the Git history, on GitHub or only on this Mac | Critical | Terminal | — | — |
 | [TC-OPS-21](#tc-ops-21) | po-dashboard backup-now runs the nightly backup on demand and says in fixed words how it went | High | Automated | Automated tests | — |
+| [TC-OPS-22](#tc-ops-22) | On the client's PC, WSL belongs to an account kept for the app only, and Windows itself cannot open the app | Critical | Owner only | — | — |
 | [TC-AI-07](#tc-ai-07) | The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown | High | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
@@ -4681,7 +4682,9 @@ Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/b
 3. Run it again with the tag 'main', and with an upper-case registry name.
 4. Read the registry's tag list (curl localhost:5055/v2/test/po-dashboard/tags/list).
 
-**Expected:** The script builds the image, finds no real-docs, tests, data, .git, deploy folder, key, env file or database in it, starts it, pushes it under the version tag and the commit's short id, and prints its digest. A tag that is not vN.N.N and a name with capitals are refused before anything is built. The release workflow (.github/workflows/release.yml) runs only on a tag, and only releases a commit that is on main and whose macos and linux jobs both passed.
+**Expected:** The script builds the image, finds no real-docs, tests, data, .git, deploy folder, key, env file or database in it, starts it, pushes it under the version tag and the commit's short id, and prints its digest. A tag that is not vN.N.N and a name with capitals are refused before anything is built. The release workflow (.github/workflows/release.yml) runs only on a tag, and only releases a commit that is on main and whose four checks (macos, linux, the OSV-Scanner and zizmor scans; the latest run of each) all passed. The Dockerfile's base images are pinned by digest.
+
+**Automated tests:** `test_release_gate.py::test_the_release_needs_every_check_that_main_needs`, `test_release_gate.py::test_the_base_images_are_pinned_by_digest`
 
 **Latest:** Owner: not recorded.
 
@@ -4821,6 +4824,24 @@ Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/b
 **Expected:** The command runs the same job and writes the same status record as the nightly loop, so the banner goes quiet. It prints 'Backed up. N copies are kept' on success (exit 0); on a failed step it prints 'The backup did not work: <fixed reason>' and exits 1, with no restic output, no password and no path; with no repository set it says so and exits 1.
 
 **Automated tests:** `test_offsite.py::test_backup_now_runs_the_nightly_job_and_says_in_fixed_words_how_it_went`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-22"></a>
+
+### TC-OPS-22: On the client's PC, WSL belongs to an account kept for the app only, and Windows itself cannot open the app
+
+**Priority:** Critical · **How:** Owner only · **Refs:** GL-5, OPERATIONS 17 C4, OPERATIONS 17 C6, ARCHITECTURE 18.1
+
+**Steps**
+
+1. At the PC, after C2 to C5: run deploy/windows/check-after-restart.ps1 in PowerShell.
+2. Signed in as a Windows user other than WSL's account, run wsl -l.
+
+**Expected:** PASS for 'WSL's account is not an administrator', 'Windows itself cannot open the app: localhost forwarding is off' and 'Windows programs cannot be started from Linux'. The other user's wsl -l lists no Ubuntu. register-keep-wsl-task.ps1 wrote localhostForwarding=false into that account's .wslconfig and refuses networkingMode=mirrored.
+
+**Automated tests:** `test_release_gate.py::test_the_windows_side_keeps_wsl_to_one_account_and_off_windows_localhost`
 
 **Latest:** Owner: not recorded.
 
@@ -5742,9 +5763,9 @@ Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/b
 
 1. Covered by the tests named (made-up report).
 
-**Expected:** A PO dated after the report's export date is left open. A file with any unreadable row, or no export date, closes nothing.
+**Expected:** A PO dated after the report's export date is left open. A file with any unreadable row, or no export date, closes nothing. A PO on the report is closed line by line only when every item the report lists for it matches a line in the app; otherwise it is left open and named (DEF-058).
 
-**Automated tests:** `test_quickbooks.py::test_a_po_dated_after_the_export_is_never_closed`, `test_quickbooks.py::test_a_file_with_a_bad_row_closes_nothing`
+**Automated tests:** `test_quickbooks.py::test_a_po_dated_after_the_export_is_never_closed`, `test_quickbooks.py::test_a_file_with_a_bad_row_closes_nothing`, `test_quickbooks.py::test_a_po_whose_report_items_do_not_all_match_is_left_open_and_named`, `test_quickbooks.py::test_the_name_without_its_quickbooks_parent_matches_only_when_it_is_unambiguous`, `test_quickbooks.py::test_a_line_the_report_no_longer_lists_is_closed_when_the_rest_match`
 
 **Latest:** Owner: not recorded.
 
