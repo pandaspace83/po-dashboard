@@ -55,6 +55,7 @@ PASSWORD = "correct horse battery staple"  # noqa: S105
 BUYER_PASSWORD = "maple river lantern seven"  # noqa: S105
 NOT_RIGHT = "The email or password is not right."
 TODAY = date.today()
+LINES = "table:has(th:text-is('Ordered'))"  # the PO page's lines table (the tracking table may come first)
 
 
 class Failed(AssertionError):
@@ -890,7 +891,7 @@ def shipments(r: Run) -> None:
     ship(r, "3")
     page = r.main(r.a)
     check(
-        "Shipped" in page and "Partially shipped" not in r.a.inner_text("table >> nth=0"),
+        "Shipped" in page and "Partially shipped" not in r.a.inner_text(LINES),
         "not Shipped after the second",
     )
     link = r.a.locator("a:has-text('Track with the carrier')").first
@@ -920,7 +921,7 @@ def first_invoice(r: Run) -> None:
     r.go(r.a, r.saved["po1001"].replace(r.base, ""))
     start = invoice(r, "INV-1", "6")
     check(start in ("2.5", "2.50"), f"the price box started at {start!r}, not the PO price")
-    lines = r.a.inner_text("table >> nth=0")
+    lines = r.a.inner_text(LINES)
     check("Shipped" in lines and "4.5" in lines, "the short-confirmed line did not stay open with 4.5")
     check("Update the original purchase order" in r.main(r.a), "the update-the-PO note went")
     r.shot(r.a)
@@ -932,7 +933,7 @@ def over_billing(r: Run) -> None:
     invoice(r, "INV-2", "20", "3")
     page = r.main(r.a)
     check("more than the 10.5 ordered" in page and "above the PO price" in page, "over-billing was not flagged")
-    check("Closed" in r.a.inner_text("table >> nth=0"), "the line is not Closed")
+    check("Closed" in r.a.inner_text(LINES), "the line is not Closed")
     r.shot(r.a, full=True)
 
 
@@ -948,7 +949,7 @@ def remove_entry(r: Run) -> None:
     form.locator("button:has-text('Remove')").click()
     r.settle(r.a, 1000)
     page = r.main(r.a)
-    check("INV-2" not in r.a.inner_text("table >> nth=0") and "Shipped" in r.a.inner_text("table >> nth=0"),
+    check("INV-2" not in r.a.inner_text(LINES) and "Shipped" in r.a.inner_text(LINES),
           "the line did not return to Shipped")  # fmt: skip
     check("more than the 10.5 ordered" not in page, "INV-2's notes stayed")
     r.shot(r.a)
@@ -970,7 +971,7 @@ def late_line(r: Run) -> None:
 @case("TC-EVT-09")
 def settle_and_reopen(r: Run) -> None:
     r.open_po(r.a, "PO-2002")
-    before = r.a.inner_text("table >> nth=0")
+    before = r.a.inner_text(LINES)
     r.a.evaluate("document.querySelector('details.settle').open = true")
     r.a.select_option("select[name=line_action] >> nth=0", "cancelled")
     r.a.click("details.settle button.primary")
@@ -982,7 +983,7 @@ def settle_and_reopen(r: Run) -> None:
     r.a.click("details.settle button.primary")
     r.settle(r.a, 1200)
     check(
-        "Cancelled" in r.a.inner_text("table >> nth=0") and "Settled by hand" in r.main(r.a),
+        "Cancelled" in r.a.inner_text(LINES) and "Settled by hand" in r.main(r.a),
         "the line is not Cancelled",
     )
     r.shot(r.a)
@@ -990,7 +991,7 @@ def settle_and_reopen(r: Run) -> None:
     form.locator("input[name=reason]").fill("Made-up reason: needed after all")
     form.locator("button:has-text('Reopen')").click()
     r.settle(r.a, 1200)
-    check("Cancelled" not in r.a.inner_text("table >> nth=0") and "Sent" in before, "Reopen did not restore the line")
+    check("Cancelled" not in r.a.inner_text(LINES) and "Sent" in before, "Reopen did not restore the line")
     r.shot(r.a)
 
 
@@ -2106,6 +2107,113 @@ def dark_mode(r: Run) -> None:
     check(len(values) == 3 and min(values) > 200, f"the background is {colour} in dark mode")
     r.shot(r.a)
     r.a.emulate_media(color_scheme="light")
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The open PO report closes finished orders; tracking links (DEC-104)
+
+
+def seed_report_close(r: Run) -> None:
+    """A made-up PO dated before the report, with a FedEx shipment notice read and waiting on Review."""
+    from decimal import Decimal
+
+    from po_dashboard.db.ledger import POLine, PurchaseOrder, Vendor, VendorDomain
+    from po_dashboard.extraction import matcher, schema
+    from po_dashboard.intake.store import FileStore
+
+    store = FileStore(r.work / "data" / "originals")
+    with Session(r.engine) as db:
+        box = db.query(Mailbox).first() or Mailbox(address="evidence@example.test", provider="folder", location="/none")
+        db.add(box)
+        vendor = Vendor(name="Report Close Vendor")
+        db.add(vendor)
+        db.flush()
+        db.add(VendorDomain(vendor_id=vendor.id, domain="reportclose.example"))
+        order = PurchaseOrder(po_number="RC-8001", vendor_id=vendor.id, currency="USD", date_sent=date(2026, 10, 1))
+        db.add(order)
+        db.flush()
+        db.add(POLine(po_id=order.id, line_no=1, item="WIRE-RED-10", ordered_qty=Decimal(20), unit="EA",
+                      unit_price=Decimal("4.50")))  # fmt: skip
+        db.flush()
+        subject = "Shipped: PO RC-8001"
+        body = f"{subject}. FedEx 123456789012 shipped 2026-11-30. Line 1 WIRE-RED-10 20 EA."
+        raw = f"From: x\nSubject: {subject}\n\n{body}".encode()
+        digest, path = store.put(raw)
+        _, text_path = store.put(body.encode())
+        message = SourceMessage(
+            mailbox_id=box.id, folder="Inbox", provider_id="reportclose-1", sender="ship@reportclose.example",
+            recipients="purchasing@example.test", subject=subject, received_at=datetime.now(UTC), raw_path=path,
+            content_hash=digest, size=len(raw),
+        )  # fmt: skip
+        db.add(message)
+        db.flush()
+        document = SourceDocument(
+            message_id=message.id, filename="Message body", kind="body", stored_path=path, content_hash=digest,
+            size=len(raw), state="read", text_path=text_path,
+        )  # fmt: skip
+        db.add(document)
+        db.flush()
+        reply = {f: None for f in schema.TOP_FIELDS} | {
+            "doc_type": "shipment_notice", "po_number": "RC-8001", "carrier": "FedEx", "ship_date": "2026-11-30",
+            "tracking_numbers": ["123456789012"], "charges": [], "lines": [{
+                "line_no": 1, "item": "WIRE-RED-10", "qty": Decimal(20), "unit": "EA", "unit_price": None,
+                "promised_date": None, "arrival_date": None, "requested_date": None,
+            }],
+        }  # fmt: skip
+        found = matcher.decide(
+            db, reply, body, message, document, own_domain="example.test", today=datetime.now(UTC).date()
+        )
+        db.add(Extraction(
+            document_id=document.id, model="stub:1b", prompt_version=1, schema_version=1, state="done",
+            answer=json.dumps(reply, default=float), doc_type="shipment_notice", po_number="RC-8001",
+            review_state=found.review_state, po_id=found.po_id, vendor_id=found.vendor_id,
+            flags=found.flags_json(), finished_at=datetime.now(UTC),
+        ))  # fmt: skip
+        db.commit()
+
+
+def report_without_rc(r: Run) -> Path:
+    """The made-up Open POs report of 10/15/2026 that lists PO 5002 only (so RC-8001, dated 10/01, is gone from it)."""
+    raw = (DATA / "quickbooks_open_pos_110526.csv").read_bytes().splitlines(keepends=True)
+    kept = [raw[0]] + [line for line in raw[1:] if b"5002" in line or b"Sheet:Alu" in line]
+    path = r.work / "quickbooks_open_pos_101526.csv"
+    path.write_bytes(b"".join(kept))
+    return path
+
+
+@case("TC-QB-17")
+def report_closes_and_tracking(r: Run) -> None:
+    seed_report_close(r)
+    r.go(r.a, "/review")
+    row = r.a.locator("tr", has_text="Shipped: PO RC-8001").first
+    check("Tracking link" in (r.a.text_content("thead") or ""), "the Review list has no Tracking link column")
+    link = row.locator("a:has-text('123456789012')")
+    fedex = link.count() == 1 and "fedex.com" in (link.get_attribute("href") or "")
+    check(fedex and link.get_attribute("target") == "_blank", "the Review row has no FedEx link opening in a new tab")
+    r.shot(r.a)
+    _open_review(r, "Shipped: PO RC-8001")
+    for tick in r.a.locator("form.accept-form input[name^='tick_']").all():
+        tick.check()
+    r.a.click("form.accept-form button:has-text('Accept')")
+    r.a.wait_for_selector("text=Accepted")
+    r.open_po(r.a, "RC-8001")
+    panel = r.a.locator("h2:text-is('Shipments and tracking') + .table-wrap")
+    check(panel.count() == 1, "the PO page has no Shipments and tracking panel")
+    link = panel.locator("a:has-text('123456789012')")
+    check(link.count() == 1 and "fedex.com" in (link.get_attribute("href") or ""), "the PO page has no FedEx link")
+    r.shot(r.a)
+    r.go(r.a, "/orders/quickbooks")
+    r.upload(r.a, report_without_rc(r), "button:has-text('Show what it would do')")
+    page = r.main(r.a)
+    note = f"Closed - as per QuickBooks Report, {TODAY:%b} {TODAY.day}, {TODAY.year}"
+    check("RC-8001" in r.a.inner_text(".card >> nth=0") and note in page, "the closed card does not list RC-8001")
+    check("5002" not in r.a.inner_text(".card >> nth=0"), "a PO on the report was closed")
+    r.shot(r.a)
+    r.open_po(r.a, "RC-8001")
+    page = r.main(r.a)
+    check(note in page and "Settled by hand" not in page, "the PO page does not give the report's words")
+    check(r.a.locator("button:has-text('Reopen')").count() >= 1, "no Reopen on the closed line")
+    r.shot(r.a, full=True)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
