@@ -1,9 +1,41 @@
-# Known vulnerabilities accepted for a stated reason, each with a date to look again (TC-SEC-08, OPERATIONS 19).
+# Known vulnerabilities accepted (owner, 2026-12-11, for the orjson ones) for a stated reason, each with a date to look again (TC-SEC-08, OPERATIONS 19).
 # Read by scripts/osv_scan.sh for both uv.lock and the runtime image. An entry ends on its date and the scan fails again.
 
 [[IgnoredVulns]]
 id = "GO-2026-5932"
-ignoreUntil = 2027-03-01T00:00:00Z
+effectiveUntil = 2027-03-01T00:00:00Z
 reason = """golang.org/x/crypto/openpgp inside restic 0.20.0 (/usr/bin/restic), the latest release (2026-12-05). restic uses OpenPGP only to
 check the signature in `restic self-update`, which the app never runs and cannot (read-only image). Look again when restic
 publishes a newer release: update RESTIC_VERSION and its checksums in the Dockerfile, then remove this entry."""
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4403"
+effectiveUntil = 2026-12-25T00:00:00Z
+reason = """orjson 3.13.0, the latest release (no fixed version yet; advisory published 2026-12-10). It is not ours: langgraph brings it in
+through langsmith and langgraph-sdk, LangChain's cloud clients, which DEC-65's guards keep off (no tracing, no network but this
+Mac), so the app never calls orjson on a document or a mailbox. Look again on the end date: update when orjson publishes a fix,
+or renew this entry with the new state."""
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4404"
+effectiveUntil = 2026-12-25T00:00:00Z
+reason = """orjson 3.13.0, the latest release (no fixed version yet; advisory published 2026-12-10). It is not ours: langgraph brings it in
+through langsmith and langgraph-sdk, LangChain's cloud clients, which DEC-65's guards keep off (no tracing, no network but this
+Mac), so the app never calls orjson on a document or a mailbox. Look again on the end date: update when orjson publishes a fix,
+or renew this entry with the new state."""
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4405"
+effectiveUntil = 2026-12-25T00:00:00Z
+reason = """orjson 3.13.0, the latest release (no fixed version yet; advisory published 2026-12-10). It is not ours: langgraph brings it in
+through langsmith and langgraph-sdk, LangChain's cloud clients, which DEC-65's guards keep off (no tracing, no network but this
+Mac), so the app never calls orjson on a document or a mailbox. Look again on the end date: update when orjson publishes a fix,
+or renew this entry with the new state."""
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4406"
+effectiveUntil = 2026-12-25T00:00:00Z
+reason = """orjson 3.13.0, the latest release (no fixed version yet; advisory published 2026-12-10). It is not ours: langgraph brings it in
+through langsmith and langgraph-sdk, LangChain's cloud clients, which DEC-65's guards keep off (no tracing, no network but this
+Mac), so the app never calls orjson on a document or a mailbox. Look again on the end date: update when orjson publishes a fix,
+or renew this entry with the new state."""
