@@ -596,9 +596,9 @@ the build steps suit Sonnet.
 
 ## The open PO report closes finished orders (owner, 2026-12-11; DEC-104)
 
-*Built 2026-12-11 on branch `po-report-closes`; not merged. PD-1.14.4 waits for the browser case.*
+*Built 2026-12-11; merged in PR #19. PD-1.14.4 waits for the browser case.*
 
-- [x] PD-1.14.0 (2026-12-11) DEC-104; test cases TC-QB-13 and TC-QB-14 written. REQUIREMENTS (REQ-INV-07) done; ARCHITECTURE still to be brought in line.
+- [x] PD-1.14.0 (2026-12-11) DEC-104; test cases TC-QB-13 and TC-QB-14 written. REQUIREMENTS (REQ-INV-07) and ARCHITECTURE §4 done.
 - [x] PD-1.14.1 (2026-12-11) No new close reason and no database change (rebuilding the line table risks the records that
   point at it): the line is stored as received and told apart by its note, "Closed - as per QuickBooks Report, <date>".
 - [x] PD-1.14.2 (2026-12-11) On upload of the Open POs report: close open POs and lines that are not on it, except POs dated after
@@ -606,7 +606,7 @@ the build steps suit Sonnet.
 - [x] PD-1.14.3 (2026-12-11) The result page lists what was closed, with a reopen button; the PO page shows
   "Closed - as per QuickBooks Report, <upload date>".
 - [x] PD-1.14.5 (2026-12-11) The reminder banner after 30 days (TC-QB-16) and the Shipments and tracking panel on the PO page,
-  a link for every tracking number (TC-QB-15).
+  a link for every tracking number (TC-QB-15); the Review list has a Tracking link column.
 - [ ] PD-1.14.4 The browser case in Chrome (`scripts/browser_evidence.py`).
 
 ## Phase 10: Email only: the app does the heavy lifting (owner, 2026-12-02)
