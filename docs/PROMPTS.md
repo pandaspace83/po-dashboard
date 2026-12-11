@@ -50,7 +50,8 @@ the owner is writing them); the Claude bake-off (GL-2) re-uses the extraction pr
 | 2026-12-02 | Four architecture reviews before go-live (three by ChatGPT, one by Claude), each claim checked against the code | the owner and Claude | DEC-97 to DEC-102 |
 | 2026-12-03 | Security review of the document reader (GL-3): five defects found and fixed (DEF-045 to DEF-049) | Claude on Opus | BUILD_HISTORY, [test record](../test-evidence/DEFECTS.md) |
 | 2026-12-05 | Housekeeping review: plan against what was built, documents against the code, audit trail coverage, the prompts | Claude | this file, PLAN, AUDIT |
-| **Still to do** | The Linux reader and the pilot's set-up (GL-5); the sender-trust rule (PD-10.4); the first automatic decision (PD-10.9); the production server (GL-7) | Claude on Opus | PLAN |
+| 2026-12-11 | Security review before the first tag: the reader, the secrets, the gate, the AI gateway, the install and support scripts, the Windows side and the release workflow; six findings fixed (WSL's Windows account, Windows localhost, release waits for all four checks, base images pinned, DEF-058, interop check) | Claude on Opus | OPERATIONS 17 item 8, PLAN GL-5, DEF-058, TC-OPS-22 |
+| **Still to do** | The first run of the pilot's set-up on the PC (GL-5); the sender-trust rule (PD-10.4); the first automatic decision (PD-10.9); the production server (GL-7) | Claude on Opus | PLAN |
 
 ## 4. The owner's own briefs
 
