@@ -204,8 +204,8 @@ checks). Docker: **done** (two containers, one image). Kubernetes, service disco
 blue-green, canary, rolling, Helm, serverless limits, cold starts: **NA** (one instance by design; an update is a restart).
 Vertical scaling: **NA** now that the model is remote (the PC has 16 GB and the app needs little). Feature flags: **NA**.
 Rollbacks: **done** (the previous image digest is kept; `support.sh rollback`; a safety copy before a migration).
-Infrastructure as code: **done** for the pilot (`install.sh`, `compose.yaml`, the PowerShell scripts); Terraform **L**
-(GL-7). Cost optimization: **done** (a daily token ceiling, a spending limit at the provider, the bake-off before
+Infrastructure as code: **done** for the pilot (`install.sh`, `compose.yaml`, the PowerShell scripts); Bicep **L**
+(GL-7; chosen over Terraform in the PT-B.0 design, ARCHITECTURE §19.9, 2026-12-15). Cost optimization: **done** (a daily token ceiling, a spending limit at the provider, the bake-off before
 choosing a model).
 
 **4. Resilience.** Timeouts: **done** (short connect, long read). Retries and exponential backoff: **done** (Graph's

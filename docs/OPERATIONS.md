@@ -284,6 +284,7 @@ Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticke
 | A4 | The Anthropic account is opened and paid by the client, with a monthly spending limit set in the console (DEC-100). | The client's administrator shows the limit screen; the key is created by them and typed in by them. | Client | [x] 2026-12-04, owner |
 | A5 | The forwarding rule exists (OPEN-44) and the client has named their buyers. | One test forward arrives in the purchasing mailbox. The app's approved-buyers list (DEC-101 (3)) is built with Phase 10 (PD-10.4), after the pilot starts: until then a person accepts every document. | Client + owner | [x] 2026-12-04, owner |
 | A6 | **Only if support from home is wanted:** the client approves it in writing: who (the owner), for how long (an end date), and that it is read-and-restart only (§18). | A written message; the end date is in the client's calendar and the tailnet's access policy. | Client | [x] 2026-12-05, owner (agreed by phone; the end date is set at the visit) |
+| A7 | The client knows, before the visit, that the tailnet needs Tailscale's paid business plan, priced per person each month: Tailscale's free plan is for non-commercial use only (OPEN-54, owner 2026-12-15). Seats: the people who use the app, plus the owner for support. | The client's administrator picks the plan on the tailnet's billing page, in the client's name (DEC-100). | Client + owner | [ ] |
 
 ### B. Microsoft 365: one mailbox only (DEC-101 (4), ARCHITECTURE 18.5)
 

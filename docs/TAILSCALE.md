@@ -21,7 +21,9 @@ page. Two locks: the tailnet's sign-in (Microsoft, with the company's MFA) and t
 4. **Settings → Keys:** keep the default key expiry for people; for the PC itself, the administrator may turn key
    expiry off for that one device so the app does not drop off the tailnet in six months; write down the decision.
 5. **Device approval** (if the plan has it): on, so a new device cannot join without the administrator.
-6. **Plan:** check that the plan covers the number of people who will use the app (the free plan has a small user limit).
+6. **Plan:** a paid business plan, priced per person each month. Tailscale's free Personal plan is for non-commercial
+   use only, and a tailnet on the company's own domain counts as business use (Tailscale's pricing page, read
+   2026-12-15; OPEN-54). Count the people who will use the app, plus the owner for support.
 
 ## What we do at the PC (after `install.sh`)
 
