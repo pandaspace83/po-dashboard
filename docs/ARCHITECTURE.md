@@ -1594,7 +1594,7 @@ and raises no alert.
 
 ### 18.11 Left for production or later
 
-Entra sign-in, Caddy, rate limits at the proxy, monitoring and separate-account backups (GL-7); Phase 10's designs
+Entra sign-in, Caddy, rate limits at the proxy, monitoring and separate-account backups (GL-7; designed in §19); Phase 10's designs
 (PD-10.0); the malware scan (still Open, §10); Litestream, only if the client wants a smaller recovery window than a
 night.
 
@@ -1619,3 +1619,234 @@ the client's name, DEC-100). Three pieces, none of which gives the owner their d
 
 What this does not give: an alert to the owner's phone from the app (it has no way out but its providers), or any view of
 the data. If the owner needs data to find a fault, a person at the client shares the screen.
+
+## 19. Production in the cloud (GL-7; PT-B.0, designed on Opus 2026-12-15; proposed, DEC-107)
+
+*The owner chose on 2026-12-15: Azure, public access with Entra, Contributor for the install only, and backups in a second subscription. For the rehearsal: a free account with $200 of credit, then pay-as-you-go, a $25 budget, and no AI (OPEN-50). Still open: OPEN-53, and the owner's go-ahead on the whole design. Nothing below is built, and no Azure resource
+exists. The monthly costs and the one-page comparison with the pilot PC are laptop-only (`real-docs/`), because they
+are the client's costs.*
+
+The cloud server is the pilot moved, not a new design. The image, the two containers, the compose file, the reader's
+fence, the profiles, the backups, the support bundle and the release rule (§18) stay as they are. What goes is the
+Windows layer (WSL, the scheduled task, the C: drive fences). What comes is a Linux server, the platform's secret
+store, backup storage in a second account, a front door, and the platform's own alerts.
+
+### 19.1 The shape
+
+```
+The client's Azure subscription (US region: East US 2, unless the client's office is nearer another)
+└─ Resource group for the app
+   ├─ One Linux VM: Ubuntu 24.04 LTS, 2 vCPU, 8 GB (4 GB if the rehearsal shows it is enough); its own managed identity
+   │   ├─ OS disk and a separate data disk (/data), both encrypted by Azure, encryption at host on
+   │   ├─ Docker Engine: app (127.0.0.1:8000, /data, /run/secrets read-only) + reader (no network), as in §18.1
+   │   ├─ Front door on the same machine: Caddy on 443 (variant Q) or Tailscale serve (variant P), §19.3
+   │   └─ At boot, before Docker: the Key Vault's secrets copied into /run/secrets, in memory only (§19.4)
+   ├─ One public IPv4 address: every outbound call; inbound 443 only (Q) or nothing at all (P); never 22
+   ├─ Key Vault: the app's secrets; the VM's identity may read them, nothing else
+   └─ Alerts and a budget, to the owner and the client's administrator (§19.8)
+A second subscription, for backups only (OPEN-52)
+└─ Storage account: one container; versioning and 35 days of soft delete; the VM's identity may write into that container only
+Outbound only: graph.microsoft.com, login.microsoftonline.com, api.anthropic.com, the Key Vault, the backup storage,
+ghcr.io (image pulls at an update), Ubuntu's mirrors (over HTTPS), Let's Encrypt (Q) or Tailscale (P)
+```
+
+- **A VM, not a managed container service.** SQLite needs a local disk with proper locking (§18.1: never a file share),
+  the app must be exactly one process, and the reader needs a container with no network, its own users and kernel
+  limits. Azure Container Apps and App Service can give none of these cleanly; a VM runs the compose file as the pilot
+  does. AKS, a managed database, Front Door, Application Gateway and its WAF are far beyond one server and four people.
+- **The server is replaceable; the data is not.** The VM is built from the template (§19.9) and cloud-init. Data lives
+  on its own disk, which survives a rebuilt VM, and in the nightly backups. The data disk and the backup storage carry a
+  delete lock.
+- **Security updates:** Ubuntu's unattended upgrades, with a reboot at 03:30 client time when one is needed (after the
+  02:30 backup). Docker comes from Docker's own repository, pinned; the image is pinned by digest as on the PC.
+- **Outbound rule:** the network security group allows out only TCP 443, Tailscale's UDP ports (P) and Azure's own
+  DNS. It cannot filter by name (only Azure Firewall can, at many times the server's price), so the allow-list above is
+  the design; the rule removes everything else, such as mail sending on port 25.
+
+### 19.2 Why Azure, against a cheaper host
+
+The client is on Microsoft 365. Azure puts the server in the tenant the client already runs:
+
+| | Azure | A cheaper host (DigitalOcean) |
+|---|---|---|
+| Sign-in for the app (variant Q) | An app registration in the client's own tenant, their own MFA and Conditional Access | The same Entra registration works, but the server sits in another company's account with its own logins |
+| Who administers the server | The client's Microsoft admins, with their MFA; every change in the Activity Log | A separate account, a separate password and second factor to keep |
+| Secrets | Key Vault, read by the VM's own identity: no secret on the disk, none typed into a script's history | No secret store: read-only files on the disk, as on the PC |
+| Backups in a separate account | A second subscription, the same bill; versioning and soft delete out of the server's reach | Object storage in the same account; a separate account means a second company or a second login |
+| Admin access with no open port | Run Command through Azure's control plane, logged | The provider's web console |
+| Alerts | Platform metrics, Resource Health and Activity Log alerts, free at this size | Free monitoring alerts |
+| Against it | More parts (subscriptions, resource groups, roles); no hard spending cap on pay-as-you-go; dearer at list price unless the server is reserved for a year | Fewer parts, a simpler bill |
+
+**Cost, in short** (figures in the laptop-only cost page, read from the providers on 2026-12-15): at list price Azure
+costs a little more each month than DigitalOcean for the same memory; with a one-year reservation, which the client can
+pay monthly, Azure is the cheaper of the two. **Hetzner was the cheap option on 2026-12-02 and no longer is in the
+US:** its US prices rose in 2026 above Azure's, and its object storage is in Europe only. The AI provider's cost is the
+same wherever the server runs.
+
+**Chosen: Azure** (the owner, 2026-12-15; OPEN-48). DigitalOcean stays the fallback if the client will not open an Azure subscription.
+The design is then the same except that the secrets are files on the disk and the backups go to another company.
+
+### 19.3 Who may reach the app (OPEN-49)
+
+- **Variant Q, public (DEC-97 (3), as decided):** Caddy on 443 with a Let's Encrypt certificate (the TLS-ALPN
+  challenge, so port 80 stays shut), HSTS, request size and time limits; the app's sign-in with Microsoft Entra.
+  Nobody installs anything; a phone's browser works (OPEN-40 level 1). This is PT-B.2's work.
+- **Variant P, private (as in the pilot):** Tailscale on the VM, `tailscale serve` to 127.0.0.1:8000, the client's
+  tailnet with their Microsoft sign-in; no inbound port at all. No new code: the users keep the Tailscale app they used
+  in the pilot and only the address changes. Each person is a paid Tailscale seat (OPEN-54). DEC-97 (3) would need to
+  say that the second factor is at the tailnet, as in the pilot.
+- **Chosen: Q for production** (the owner, 2026-12-15; OPEN-49). P is allowed as a first step if the client says yes before PT-B.2 is built,
+  because the same image runs behind Tailscale today.
+- **Considered and not used:** Cloudflare Access with a tunnel (no open port, free for small teams, but a third company
+  would decrypt every page, which the client has not approved); Microsoft Entra application proxy (its connector runs on
+  Windows Server); Azure Bastion for admin access (its own monthly price is several times the server's).
+
+**Variant Q's sign-in (PT-B.2):**
+- **In the app,** through MSAL, which the Graph connector already uses: the authorization-code flow with PKCE, `state`
+  and `nonce`. It is a separate app registration from the Graph one: delegated `openid profile email` only, single
+  tenant (the client's tenant id only). It signs in to Entra with a certificate held in the Key Vault.
+- **The token is checked by code:** signature, issuer, audience, the tenant id, the nonce, and **`amr` contains `mfa`**.
+  Entra's v2 tokens carry `amr` only when the registration asks for it as an optional claim, so the template sets it
+  and a test proves that a token without `mfa` is refused.
+- **A valid account is not enough:** the person must already be in the app's People list. An admin enters their email;
+  the first sign-in binds the token's object id (`oid`), and later sign-ins match on `oid`, not on the email.
+- **No password-only route:** in the production profile only the one break-glass admin has a password, and that
+  sign-in also needs the 6-digit code (DEC-34's columns). Its use raises a banner and is audited. Everyone else signs in
+  only through Entra.
+- **The client's policy:** MFA for this app through Conditional Access if their licence includes it (Entra ID P1, in
+  Microsoft 365 Business Premium or E3/E5; OPEN-53), otherwise through Security Defaults. The app's `amr` check holds
+  either way.
+- **Rate limits:** passwords are typed at Microsoft, not at the app, so the attack surface left is the break-glass
+  sign-in and the callback. The app's existing failure count and lockout cover the first; `state` and `nonce` cover the
+  second. Standard Caddy has no rate-limit module, and a third-party plugin means a custom build. Recommended: no
+  plugin, the app's own limits on its two sign-in routes, and Caddy's size and time limits. Decided in PT-B.2.
+- The profile table (§18.3) gains: production listens behind Caddy (Q) or Tailscale (P); the public name or the
+  tailnet name is the only host it answers to.
+
+### 19.4 Secrets on Azure
+
+- **Key Vault** in RBAC mode, with soft delete and purge protection. Its network rule lets in only the VM's subnet; an
+  administrator adds their own address for the minutes they set a secret, and the runbook says so.
+- **The VM's managed identity** has the Key Vault Secrets User role on this one vault. At boot, a small systemd service
+  (in the private deploy repository) asks the Azure metadata service for a token, reads each secret, and writes it into
+  `/run/secrets` (memory only, mode 0400, the app's user) before Docker starts. `FileSecrets` (§18.4) does not change.
+  Nothing secret is on the disk, so a copied disk holds none.
+- **Who sets them:** the client's administrator (Key Vault Secrets Officer), or the owner while installing if given the
+  role (OPEN-51), typing each value at a hidden prompt. To rotate a secret: a new version in the vault, then a restart.
+- **The secrets:** as in the pilot (`anthropic-api-key`, `graph-certificate-pem`, `graph-certificate-thumbprint`,
+  `backup-password`), plus the sign-in registration's certificate in variant Q. The backup storage needs no secret: the
+  VM's identity writes to it (§19.5).
+- **The metadata service** answers any process on the VM, including the app container on the host network. That gives
+  the app nothing it does not already hold, beyond writing backups, which it does anyway. The reader has no network and
+  cannot reach it. The service also refuses a request without its `Metadata: true` header, which a forged request from
+  a document cannot add (SSRF, §10).
+- **Later, not now:** on Azure, the VM's identity can stand in for the certificates of both app registrations (a
+  managed identity as a federated credential), leaving no secret to rotate. It needs a change in `graph_auth.py`;
+  considered after go-live.
+
+### 19.5 Backups to a separate account (PT-B.3; OPEN-52, chosen by the owner 2026-12-15)
+
+- **Where:** a storage account in a second subscription of the client's tenant, used for nothing else. Blob
+  versioning, 35 days of blob and container soft delete, no public access, TLS 1.2 or later, and a delete lock on the
+  account. A lifecycle rule removes versions older than 35 days, so the cost does not creep.
+- **Who can write:** the VM's identity has Storage Blob Data Contributor on the one container only. It can write and
+  delete current blobs (restic's pruning needs that), but it cannot reach the versions or the soft-deleted copies, nor
+  turn either off: that needs rights on the backup subscription, which the VM does not have. A compromised server can
+  spoil at most the newest copies, and for 35 days each earlier one can be brought back.
+- **How:** restic straight to the container (an `azure:` repository), every night as in §18.7: the staging copy, then
+  restic, 35 daily copies, the `backup_stale` alert. Today `ops/offsite.py` refuses anything but a folder. PT-B.3
+  allows an `azure:` repository **in the production profile only**, signed in with the VM's identity if restic's Azure
+  support allows it (to confirm in PT-B.3), otherwise with a short-lived SAS token for that one container, held in the
+  Key Vault.
+- **Not used:** OneDrive from a server, which needs a person's token that lapses; Azure Backup for the whole VM, because
+  the server is rebuilt from the template and restic holds the data.
+- **Restore drill:** at the rehearsal, onto a fresh VM (which also proves the move from the PC, §19.10); then monthly, as
+  in OPERATIONS.
+
+### 19.6 Size
+
+- 2 vCPU, 8 GB: the app, the reader's 2 GB fence and the OS, with room to spare. B-series VMs are burstable: they bank
+  CPU credits while idle and spend them while a scan's OCR runs. That suits a 5-minute poll and one document at a
+  time.
+- **Measured at the rehearsal:** peak memory during the hostile-file tests and a 50-document run, and whether the CPU
+  credits ever run out. If the peak plus 1 GB of headroom fits in 4 GB, the client can take the 4 GB size (half the
+  price). A resize is one restart.
+- **A one-year reservation** (paid monthly) brings the price down by about two fifths, but only after one or two
+  months of real running confirm the size. It is the client's choice.
+
+### 19.7 Admin and support access
+
+- **No SSH or admin port is open, ever,** in either variant.
+- **The owner's support** stays as in the pilot (§18.12): the `po-support` user with five commands, reached over the
+  client's tailnet. In variant Q that tailnet holds only the people who support the app, not the users. The owner's
+  `pilot_watch.sh` works unchanged.
+- **The client administrator's way in:** Azure's Run Command (root on the VM, through the control plane, logged in the
+  Activity Log), for the day Tailscale or the app will not start. No local password account is made, so the serial
+  console stays unused.
+- **The owner's rights in Azure** (OPEN-51, chosen by the owner 2026-12-15): a Contributor role on the app's resource
+  group for the install, removed afterwards, and no rights on the backup subscription at any time.
+
+### 19.8 Monitoring that reaches the owner (the app still sends nothing)
+
+- **Azure's own alerts, free at this size:** VM availability; CPU above 90 % for 30 minutes; Resource Health; and the
+  Activity Log for changes to the network rule, the VM, the Key Vault and the locks. Each one emails an action group
+  holding the owner and the client's administrator.
+- **A budget** on each subscription, emailing at 80 % and 100 % of the expected monthly cost.
+- **The app's own health** (scan age, backup age, reader, disk) comes from `pilot_watch.sh` over the tailnet and the
+  in-app banner, as in the pilot. No agent and no Log Analytics: logs stay on the server, so no log text leaves it.
+- **Optional, if the owner wants an alert without the Mac on:** an outside uptime check of `/health` in variant Q. It
+  sees up or down, nothing else. The owner decides.
+
+### 19.9 The template: Bicep
+
+- **Bicep, not Terraform** (PT-B.1). It is Azure's own: no state file to store, lock and protect (Azure holds the
+  state), `what-if` shows each change before it is made, and nothing is needed beyond the Azure CLI. Terraform's gain
+  is one tool for many clouds, which matters only if DigitalOcean is chosen. In that case: no template tool, just
+  cloud-init and the install script for one droplet.
+- **Two files:** `deploy/azure/main.bicep` (the app's resource group: network, rule, IP, VM, disks, Key Vault, roles,
+  alerts) and `deploy/azure/backup.bicep` (the backup subscription). They hold no client name and no secret, so they
+  can live in this public repository. The parameter files (region, size, names, the admin group's id, the alert emails,
+  the tenant id) live in the private deploy repository (DEC-97 (4)).
+- **Incremental mode only,** so a run never deletes something missing from the template. The data disk and the
+  storage account carry delete locks.
+
+### 19.10 Moving from the PC to the cloud, and back (the rollback for PT-B.5)
+
+1. **One mailbox reader at a time.** Two installations reading the same mailbox would each fill their own database. So
+   the PC's app stops first.
+2. Take a last backup on the PC. Restore it into the VM's empty data folder (`po-dashboard restore`, §18.7). Start the
+   app and check that the scan continues from its saved place and the counts match.
+3. People switch to the new address. The PC stays stopped but intact for 30 days.
+4. **The rollback:** stop the cloud app, restore its latest backup onto the PC, start the PC. After 30 days the client
+   wipes the PC's copy (its disk is encrypted, C1).
+
+### 19.11 The rehearsal in the owner's own Azure account (PT-B.4; DEC-106 (3))
+
+- **The account (OPEN-50, the owner, 2026-12-15):** a free Azure account with $200 of credit, whose spending limit is
+  on, then pay-as-you-go. A spending limit exists only on credit subscriptions; pay-as-you-go has none, only budgets,
+  which warn but stop nothing. The credit lasts 30 days from sign-up, so the account is opened only when PT-B.1 to
+  PT-B.3 are ready, and the rehearsal runs inside those 30 days where it can. After the move to pay-as-you-go the
+  teardown date is the only real cap. Set before anything is created: a $25 budget with alerts at 50, 80 and 100 %;
+  two named resource groups (the app, and one standing in for the backup subscription), tagged with a delete-by date;
+  and the teardown written.
+- **Made-up data only:** mail from the folder source with made-up `.eml` files. Not Gmail, whose test inbox holds real
+  mail (DEC-78), and not Microsoft 365, which the owner's account does not have. Graph is proved only at the pilot. No AI
+  (OPEN-50): documents wait and the banner says so, which also proves the fail-closed path.
+- **The image:** `v0.1.0` by digest if it is tagged by then; otherwise a named commit of `main`, built on the VM.
+- **What it proves:** the template, twice from empty. The secrets reach `/run/secrets` and are on no disk. The reader's
+  self-check and `container_check.sh` pass. From outside, a port scan finds only 443 (Q) or nothing (P). Variant Q: a
+  test user with MFA gets in; one without MFA, a user missing from People, and a user from another tenant are refused.
+  A night's backup. A restore onto a fresh VM. A restart and an unattended-upgrade reboot. A budget alert and a
+  VM-down alert reach the owner. Peak memory and CPU credits are measured (§19.6).
+- **Kept cheap:** the VM is stopped (deallocated) whenever it is not being used; then only the disks and the address
+  cost anything.
+- **Teardown:** both resource groups deleted, the Key Vault purged once its short retention ends (the rehearsal sets
+  7 days), the Entra test registrations and the test user removed, and the subscription's resource list checked
+  empty. What it cost is written in PLAN.
+
+### 19.12 What the client does, if they say yes (for PT-B.5)
+
+Open an Azure subscription in their tenant, and a second one for backups. Give the owner the install role for the
+install (OPEN-51). In variant Q: consent to the sign-in registration, add the DNS name (a name under their own domain,
+or Azure's free name), and set the Conditional Access policy if their licence has it. Sign the client agreement
+(GL-7), which this design does not cover.
