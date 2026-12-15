@@ -1620,9 +1620,9 @@ the client's name, DEC-100). Three pieces, none of which gives the owner their d
 What this does not give: an alert to the owner's phone from the app (it has no way out but its providers), or any view of
 the data. If the owner needs data to find a fault, a person at the client shares the screen.
 
-## 19. Production in the cloud (GL-7; PT-B.0, designed on Opus 2026-12-15; proposed, DEC-107)
+## 19. Production in the cloud (GL-7; PT-B.0, designed on Opus and approved by the owner 2026-12-15; DEC-107)
 
-*The owner chose on 2026-12-15: Azure, public access with Entra, Contributor for the install only, and backups in a second subscription. For the rehearsal: a free account with $200 of credit, then pay-as-you-go, a $25 budget, and no AI (OPEN-50). Still open: OPEN-53, and the owner's go-ahead on the whole design. Nothing below is built, and no Azure resource
+*The owner chose on 2026-12-15: Azure, public access with Entra, Contributor for the install only, and backups in a second subscription. For the rehearsal: a free account with $200 of credit, then pay-as-you-go, a $25 budget, and no AI (OPEN-50). The owner approved the design the same day. Still open: OPEN-53, the client's figures for the proposal. Nothing below is built, and no Azure resource
 exists. The monthly costs and the one-page comparison with the pilot PC are laptop-only (`real-docs/`), because they
 are the client's costs.*
 

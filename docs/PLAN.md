@@ -620,20 +620,20 @@ and never touches what is installed.
 | **D. Phase 10 and the loops** | PD-10.0 design, the code, scoring on the golden set | The measured gate on real mail (DEC-96), automatic acceptance (GL-8) |
 
 **Track B: the cloud package (what the client sees if they go cloud, and what it costs).**
-- [ ] PT-B.0 Documentation and design, on Opus (DEC-25). Why Azure (the client is on Microsoft 365: Entra for sign-in with MFA,
+- [x] PT-B.0 Documentation and design, on Opus (DEC-25). Why Azure (the client is on Microsoft 365: Entra for sign-in with MFA,
   Graph for mail, one bill) against a cheaper host; a monthly cost for each, with the prices checked on the day; the security
   design (network, secrets in the platform's secret store, backups into a separate account, who may reach the server). The
   one-page comparison with the pilot PC for the client's decision (the owner supplies the client's own cost figures: this is the
   ROI the client asked to see). Asks the owner every OPEN question this track needs.
-  **Written 2026-12-15, on Opus:** ARCHITECTURE §19 and DEC-107 (proposed); OPEN-48 to OPEN-54 put to the owner. The cost
+  **Written 2026-12-15, on Opus, and approved by the owner the same day:** ARCHITECTURE §19 and DEC-107; OPEN-48 to OPEN-54 put to the owner. The cost
   comparison (prices read that day from Azure's price list and the providers' own pages) and the one-page comparison for
   the client are laptop-only: `real-docs/CLOUD_COSTS_2026-12-15.md` and `real-docs/CLOUD_ROI_2026-12-15.md`. The second
   waits for the client's figures (OPEN-53). Found on the way: Tailscale's free plan does not cover business use, so the
   pilot needs a paid plan (OPEN-54). **The owner, 2026-12-15:** Azure; public with Entra; Contributor for the install only;
   backups in a second subscription; the client told about Tailscale's plan before the visit (OPERATIONS 17 A7). **Timing:**
   the pilot runs on the PC first; after a couple of smooth weeks the client is expected to ask for auto-response, and the
-  cloud is proposed then, with its price breakdown. OPEN-50 answered the same day. Still open: OPEN-53. Ticked when the owner approves the design.
-- [ ] PT-B.1 An infrastructure-as-code template (Bicep, proposed in ARCHITECTURE §19.9) for one small server, a network that
+  cloud is proposed then, with its price breakdown. OPEN-50 answered the same day. Still open: OPEN-53, which waits for the cloud proposal.
+- [ ] PT-B.1 An infrastructure-as-code template (Bicep, ARCHITECTURE §19.9) for one small server, a network that
   opens only HTTPS, and a secret store.
 - [ ] PT-B.2 Caddy in front of the app and Entra sign-in with MFA checked in the token, plus one local break-glass admin with a
   second factor (ARCHITECTURE 18.3, GL-7). The `production` profile's rules.
