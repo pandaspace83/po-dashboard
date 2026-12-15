@@ -59,6 +59,9 @@ COPY evals ./evals
 COPY scripts ./scripts
 COPY test-evidence ./test-evidence
 COPY docs ./docs
+COPY .github ./.github
+COPY deploy ./deploy
+COPY Dockerfile ./Dockerfile
 USER app
 ENTRYPOINT ["pytest"]
 CMD ["-q", "-p", "no:cacheprovider"]

@@ -597,6 +597,67 @@ the build steps suit Sonnet.
   client agreement, a security review on Opus; Phase 10's core scored on real mail.
 - [ ] GL-8 Automatic acceptance, kind by kind, as each passes its gate (DEC-96, PD-10.9).
 
+## Parallel tracks while the pilot waits (owner, 2026-12-15; DEC-106)
+
+*Proposed 2026-12-15; the owner approved writing it and said the Azure rehearsal may use the owner's own account. Nothing below is built yet.*
+
+**The rule.** The pilot is one image, pinned by digest (the tag `v0.1.0`). After the tag, `main` moves on, and the PC changes
+only when someone runs the install again with a new digest. So work for later phases never waits for the client's answers,
+and never touches what is installed.
+- New work is **off by default** in the pilot profile, and `main` stays releasable. The pilot image never contains code written
+  after its tag, so it cannot contain sending code.
+- A fix for the pilot is another tag on `main`. The release workflow only releases a commit that is on `main` (ARCHITECTURE
+  18.9). A `release/pilot` branch would need that rule changed; decide it if a fix ever has to go out before unfinished work
+  is safe on `main`.
+- Database changes only add to the pilot's schema; the app already refuses a newer database and makes a safety copy first.
+- No real data, no client name and no client key in any track below. Only made-up data goes to any external service (DEC-98).
+
+| Track | Builds now, on made-up data | Waits for the client or the pilot |
+|---|---|---|
+| **A. The pilot line** | Fixes only, after the security review: DEF-058 done; the PC's first run | The PC itself, the Windows steps, the tag, the soak, real mail |
+| **B. The cloud package (GL-7)** | Design, infrastructure template, proxy, sign-in, backups, a rehearsal in the owner's Azure account | The client's account, their decision, real data |
+| **C. Auto-response (OPEN-41)** | The design; code only after the owner lifts DEC-07 for sending | The client's comfort, the send permission on their mailbox |
+| **D. Phase 10 and the loops** | PD-10.0 design, the code, scoring on the golden set | The measured gate on real mail (DEC-96), automatic acceptance (GL-8) |
+
+**Track B: the cloud package (what the client sees if they go cloud, and what it costs).**
+- [ ] PT-B.0 Documentation and design, on Opus (DEC-25). Why Azure (the client is on Microsoft 365: Entra for sign-in with MFA,
+  Graph for mail, one bill) against a cheaper host; a monthly cost for each, with the prices checked on the day; the security
+  design (network, secrets in the platform's secret store, backups into a separate account, who may reach the server). The
+  one-page comparison with the pilot PC for the client's decision (the owner supplies the client's own cost figures: this is the
+  ROI the client asked to see). Asks the owner every OPEN question this track needs.
+- [ ] PT-B.1 An infrastructure-as-code template (Bicep or Terraform, chosen in PT-B.0) for one small server, a network that
+  opens only HTTPS, and a secret store.
+- [ ] PT-B.2 Caddy in front of the app and Entra sign-in with MFA checked in the token, plus one local break-glass admin with a
+  second factor (ARCHITECTURE 18.3, GL-7). The `production` profile's rules.
+- [ ] PT-B.3 Backups to a separate account; rate limits at the proxy; monitoring that reaches the owner (the app sends nothing).
+- [ ] PT-B.4 **A rehearsal in the owner's own Azure account** with made-up data only: no client name, no real mail, no client
+  key. Before it starts: a spending limit and a budget alert set by the owner, the resource group named, and the teardown
+  written. Everything is deleted at the end, and what it cost is written down. The owner opens and pays for the account.
+- [ ] PT-B.5 The client-facing package: the install notes for the cloud, the cost page, and the rollback. Ready to hand over
+  the day the client says yes. The real deployment is in the client's accounts (DEC-100).
+
+**Track C: auto-response (OPEN-41, DEC-07).**
+- [ ] PT-C.0 Design, on Opus: what the app may send and to whom, drafts for a person to approve first or sending by itself,
+  which mailbox permission (scoped to the one mailbox, with a refusal test like B2), a daily cap, an off switch, the audit of
+  every message with its evidence, the words of each message, and how a wrong send is handled (sent mail cannot be taken back,
+  so DEC-89's "reversible" needs its own answer). **No code until the owner lifts DEC-07 for sending only and says so.**
+- [ ] PT-C.1 The code, behind a setting that is off in the pilot profile, in its own module, with DEC-07's test changed to
+  allow exactly that module and nothing else.
+- [ ] PT-C.2 Test cases, a browser case and a security review on Opus before it is ever turned on.
+
+**Track D: Phase 10 and the loops.** PD-10.0 to PD-10.8 as in the Phase 10 section, built and scored on the made-up golden set;
+the owner's loop and agent prompts go in at PD-10.0. The ideas from 2026-12-15, to be settled there, not built before:
+(1) a developer-side loop on the owner's Mac that runs the checks or reads a failing CI or weekly scan and proposes a fix on a
+branch, never on `main`, never merging, stopping after two failed tries without touching git; (2) the existing support watch
+(`support-bundle` and `support-judge`) run on a schedule, with a model writing plain words only when the verdict is amber or red;
+(3) fixes of data inside the app (re-match, copy or new part), proposed by the model, checked by code, accepted by a person,
+reversible and audited (DEC-89). **Not wanted:** a loop that rewrites the app's own code, commits by itself or resets git:
+tests passing is not the same as a rule being right (DEF-058), the pilot's code cannot change, and business rules are the
+owner's.
+
+**Order.** PT-B.0 and PT-C.0 first (docs, on Opus), then PT-B.1 to PT-B.4 (Sonnet), then PD-10.0. The owner's go-ahead is needed
+for each design before its code. Housekeeping that cannot wait: the accepted advisories end on 2026-12-25 (DEC-105).
+
 ## The open PO report closes finished orders (owner, 2026-12-11; DEC-104)
 
 *Built 2026-12-11; merged in PR #19. Chrome case passed 2026-12-11. DEF-058 (a partly matching report) is open.*
