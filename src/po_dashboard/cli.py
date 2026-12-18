@@ -13,7 +13,7 @@ import uvicorn
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from po_dashboard.auth import passwords, service
+from po_dashboard.auth import breakglass, passwords, service
 from po_dashboard.config import Settings
 from po_dashboard.db.migrate import upgrade
 from po_dashboard.db.models import AppUser
@@ -89,6 +89,18 @@ def run_user_command(db: Session, args: argparse.Namespace, *, microsoft: bool =
     return 0
 
 
+def run_break_glass(db: Session, action: str, *, microsoft: bool) -> int:
+    if not microsoft:
+        raise service.AuthError("There is no emergency sign-in here: people sign in with passwords.")
+    if action == "open":
+        until = breakglass.open_page(db)
+        print(f"Open at /sign-in/emergency until {until:%H:%M} UTC. It needs the emergency password and the code.")
+    else:
+        breakglass.close_page(db)
+        print("Closed, and any emergency sign-in has ended.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="po-dashboard")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -112,6 +124,8 @@ def build_parser() -> argparse.ArgumentParser:
     actions.add_parser("unlock", help="clear a lockout").add_argument("email")
     actions.add_parser("unlink", help="forget a person's Microsoft account (cloud server only)").add_argument("email")
     actions.add_parser("list", help="list accounts")
+    emergency = commands.add_parser("break-glass", help="open or close the emergency sign-in page (cloud server only)")
+    emergency.add_argument("action", choices=("open", "close"))
     assistant = commands.add_parser("assistant", help="try the assistant in Terminal")
     ask = assistant.add_subparsers(dest="assistant_command", required=True).add_parser("ask", help="ask one question")
     ask.add_argument("question")
@@ -286,7 +300,9 @@ def main(argv: list[str] | None = None) -> None:
         return
     try:
         with Session(engine) as db:
-            if args.command == "mailbox":
+            if args.command == "break-glass":
+                code = run_break_glass(db, args.action, microsoft=settings.microsoft_sign_in)
+            elif args.command == "mailbox":
                 code = run_mailbox_command(db, args)
             else:
                 code = run_user_command(db, args, microsoft=settings.microsoft_sign_in)

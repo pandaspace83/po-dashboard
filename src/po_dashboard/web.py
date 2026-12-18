@@ -17,7 +17,7 @@ from sqlalchemy import Engine, text
 from starlette.exceptions import HTTPException
 
 from po_dashboard import __version__
-from po_dashboard.auth import microsoft
+from po_dashboard.auth import breakglass, microsoft
 from po_dashboard.auth.gate import Gate
 from po_dashboard.config import ConfigError, Settings
 from po_dashboard.db.migrate import upgrade
@@ -99,6 +99,7 @@ def create_app(
         has_logo=(HERE / "static" / "brand" / "logo.png").is_file(),
         with_query=with_query,
         microsoft_sign_in=settings.microsoft_sign_in,
+        break_glass_banner=lambda: breakglass.banner(engine) if settings.microsoft_sign_in else [],
         report_reminder=lambda: report_reminder(engine),
         health_banner=lambda: [*health_banner(engine), *offsite.problems(settings, datetime.now().astimezone())],
     )
@@ -126,6 +127,10 @@ def create_app(
         )  # fmt: skip
         if not app.state.microsoft.has_certificate():
             raise ConfigError("the Microsoft sign-in's certificate is not in the secrets folder (ARCHITECTURE 19.4)")
+        try:
+            breakglass.code_secret(app.state.secrets)
+        except ValueError as problem:
+            raise ConfigError(str(problem)) from None
         app.include_router(entra.router)
     app.include_router(admin.router)
     app.include_router(documents.router)

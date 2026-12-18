@@ -1742,7 +1742,7 @@ needs Conditional Access for this app (Entra ID P1, part of Microsoft 365 Busine
 
 *The break-glass admin (OPEN-56),* for the day Microsoft sign-in fails:
 - **Closed by default.** `/sign-in/emergency` answers 404 until `po-dashboard break-glass open` is run on the server; it closes by itself after an hour,
-  or with `break-glass close`. The owner's support user gets that command (§18.12), because the Azure portal needs the same Microsoft sign-in that is down.
+  or with `break-glass close`, which also ends any break-glass session. The owner's support user gets that command (§18.12), because the Azure portal needs the same Microsoft sign-in that is down.
 - **One account,** with no email to guess: the page asks for a password (argon2id) and a 6-digit code (RFC 6238, one step of drift, each code once).
   An admin signed in through Entra sets the password in People. The code's secret is in the Key Vault (`break-glass-code-secret`) and the password's
   hash in the database, so neither place holds both. The client holds the password and the phone; the owner can open the page but not sign in.

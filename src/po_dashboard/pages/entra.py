@@ -1,4 +1,4 @@
-"""The two Microsoft sign-in routes (ARCHITECTURE §19.3). Only the `production` profile has them.
+"""Sign-in routes of the `production` profile only (ARCHITECTURE §19.3): Microsoft, and the break-glass page.
 
 Microsoft's page sends the browser back from another site, so the `SameSite=Strict` session cookie would not go with a
 redirect from here: the callback answers with a page that moves on by itself.
@@ -6,15 +6,20 @@ redirect from here: the callback answers with a page that moves on by itself.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+import secrets
+from typing import Annotated
+
+from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from po_dashboard.auth import service
+from po_dashboard.auth import breakglass, passwords, service
 from po_dashboard.auth.entra import EntraRefused
-from po_dashboard.auth.gate import cookie_value
+from po_dashboard.auth.gate import SIGN_IN_COOKIE, cookie_value
 from po_dashboard.auth.microsoft import CALLBACK_PATH, FLOW_SECONDS
-from po_dashboard.pages.common import Db, client_address, context, set_session_cookie
+from po_dashboard.db.models import SignInSession
+from po_dashboard.pages import admin
+from po_dashboard.pages.common import Admin, Db, client_address, context, set_session_cookie
 
 router = APIRouter()
 FLOW_COOKIE = "__Host-po_entra"
@@ -62,3 +67,67 @@ def callback(request: Request, db: Db, state: str = "", code: str = "", error: s
     set_session_cookie(response, request.app.state.settings, result.token)
     response.delete_cookie(FLOW_COOKIE, path="/", secure=True)
     return response
+
+
+def _emergency(request: Request, token: str, status: int = 200, error: str | None = None) -> HTMLResponse:
+    templates: Jinja2Templates = request.app.state.templates
+    return templates.TemplateResponse(
+        request, "break_glass.html", context(request, form_token=token, error=error), status_code=status
+    )
+
+
+def _only_while_open(db: Db) -> None:
+    if not breakglass.is_open(db):
+        raise HTTPException(404)
+
+
+@router.get("/sign-in/emergency", response_model=None)
+def emergency_page(request: Request, db: Db) -> Response:
+    _only_while_open(db)
+    if request.scope.get("state", {}).get("user_id"):
+        return RedirectResponse("/", status_code=303)
+    headers = {k.lower(): v for k, v in request.scope["headers"]}
+    token = cookie_value(headers, SIGN_IN_COOKIE) or secrets.token_urlsafe(32)
+    response = _emergency(request, token)
+    response.set_cookie(SIGN_IN_COOKIE, token, httponly=True, samesite="strict", secure=True, path="/")
+    return response
+
+
+@router.post("/sign-in/emergency", response_model=None)
+def emergency_sign_in(
+    request: Request, db: Db, password: Annotated[str, Form()], code: Annotated[str, Form()]
+) -> Response:
+    _only_while_open(db)
+    settings = request.app.state.settings
+    try:
+        secret = breakglass.code_secret(request.app.state.secrets)
+        result = breakglass.sign_in(
+            db, password[:200], code[:20], secret, client_address=client_address(request)
+        )
+    except (service.AuthError, ValueError) as problem:
+        headers = {k.lower(): v for k, v in request.scope["headers"]}
+        return _emergency(request, cookie_value(headers, SIGN_IN_COOKIE) or "", 401, str(problem))
+    response = RedirectResponse("/", status_code=303)
+    set_session_cookie(response, settings, result.token)
+    response.delete_cookie(SIGN_IN_COOKIE)
+    return response
+
+
+@router.post("/admin/break-glass/password", response_model=None)
+def set_emergency_password(
+    request: Request, db: Db, me: Admin, new: Annotated[str, Form()], again: Annotated[str, Form()]
+) -> Response:
+    session = db.get(SignInSession, request.scope.get("state", {}).get("session_id"))
+    problem = None
+    if session is None or session.began != "microsoft":
+        problem = "Only an admin signed in with Microsoft sets the emergency password."
+    elif new != again:
+        problem = "The two passwords did not match."
+    else:
+        try:
+            breakglass.set_password(db, new, actor=me)
+        except passwords.PasswordRejected as refused:
+            problem = str(refused)
+    if problem:
+        return admin._render(request, db, me, error=problem, status=400)
+    return RedirectResponse("/admin/users?emergency=saved", status_code=303)

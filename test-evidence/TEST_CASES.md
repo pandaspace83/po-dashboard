@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**279 cases:** 76 Critical, 176 High, 27 Medium; 14 terminal, 180 automated, 80 browser, 5 owner only.
+**280 cases:** 77 Critical, 176 High, 27 Medium; 14 terminal, 181 automated, 80 browser, 5 owner only.
 
 Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/browser_evidence.py, on commit 1a7e616 with uncommitted changes: **80 of 80** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -247,6 +247,7 @@ Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/b
 | [TC-SEC-11](#tc-sec-11) | Only a person in People gets in with Microsoft, and is linked once | Critical | Automated | Automated tests | — |
 | [TC-SEC-12](#tc-sec-12) | The way back from Microsoft accepts only this browser's own, recent sign-in and leaks nothing | Critical | Automated | Automated tests | — |
 | [TC-SEC-13](#tc-sec-13) | In production no password route works; local and pilot sign in as before | Critical | Automated | Automated tests | — |
+| [TC-SEC-14](#tc-sec-14) | The emergency sign-in is closed until opened on the server, needs both factors and is seen by every admin | Critical | Automated | Automated tests | — |
 | [TC-OPS-21](#tc-ops-21) | po-dashboard backup-now runs the nightly backup on demand and says in fixed words how it went | High | Automated | Automated tests | — |
 | [TC-OPS-22](#tc-ops-22) | On the client's PC, WSL belongs to an account kept for the app only, and Windows itself cannot open the app | Critical | Owner only | — | — |
 | [TC-OPS-23](#tc-ops-23) | The cloud server's template lets in HTTPS only, gives the server no more than it needs and keeps its fences | Critical | Automated | Automated tests | — |
@@ -4877,6 +4878,23 @@ Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/b
 **Expected:** Password sign-in, change password, reset and unlock are off in production, new people get no password, and a password session brought from the pilot does not count. Production needs real tenant and app ids, one public name and the certificate. local and pilot keep the password page and have no Microsoft routes. The migration keeps every session and audit name.
 
 **Automated tests:** `test_entra_signin.py::test_no_password_route_works_in_production`, `test_entra_signin.py::test_signing_out_clears_the_production_cookie`, `test_entra_signin.py::test_a_password_session_brought_from_the_pilot_does_not_count`, `test_entra_signin.py::test_the_commands_on_the_server_make_no_passwords`, `test_entra_signin.py::test_production_needs_a_real_tenant_id`, `test_entra_signin.py::test_production_needs_exactly_one_public_name_and_the_certificate`, `test_entra_signin.py::test_local_and_pilot_sign_in_as_before`, `test_entra_signin.py::test_the_migration_keeps_every_session_and_who_did_what`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-sec-14"></a>
+
+### TC-SEC-14: The emergency sign-in is closed until opened on the server, needs both factors and is seen by every admin
+
+**Priority:** Critical · **How:** Automated · **Refs:** PT-B.2.3, OPEN-56, DEC-109, ARCHITECTURE 19.3
+
+**Steps**
+
+1. uv run pytest tests/test_break_glass.py
+
+**Expected:** The page answers only for an hour after it is opened on the server. It needs the password and a current 6-digit code; a code works once. Five wrong tries lock it, and opening it again clears that. Closing it or changing the password ends its sessions. Only an admin signed in with Microsoft sets the password. It is not a person in People and not the last admin. Opening, each try and each sign-in are audited, and every admin sees a banner. Production does not start without a good code secret; local and pilot have none of it.
+
+**Automated tests:** `test_break_glass.py::test_the_codes_are_rfc_6238s`, `test_break_glass.py::test_closed_until_opened_on_the_server`, `test_break_glass.py::test_it_closes_by_itself_after_an_hour`, `test_break_glass.py::test_both_factors_get_in_as_an_admin`, `test_break_glass.py::test_one_factor_is_not_enough`, `test_break_glass.py::test_a_code_works_once_and_a_phone_may_be_one_step_off`, `test_break_glass.py::test_five_wrong_tries_lock_it_and_opening_again_clears_that`, `test_break_glass.py::test_closing_ends_its_sessions_and_so_does_a_new_password`, `test_break_glass.py::test_only_an_admin_signed_in_with_microsoft_sets_the_password`, `test_break_glass.py::test_a_weak_or_mistyped_password_is_refused`, `test_break_glass.py::test_it_is_not_a_person`, `test_break_glass.py::test_every_admin_is_told_when_it_is_open_and_after_it_was_used`, `test_break_glass.py::test_no_password_or_code_secret_is_stored_or_shown`, `test_break_glass.py::test_production_does_not_start_without_a_good_code_secret`, `test_break_glass.py::test_local_and_pilot_have_no_emergency_page_or_command`
 
 **Latest:** Owner: not recorded.
 

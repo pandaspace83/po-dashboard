@@ -22,7 +22,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from po_dashboard import cli
-from po_dashboard.auth import microsoft, service
+from po_dashboard.auth import breakglass, microsoft, service
 from po_dashboard.config import ConfigError, Settings
 from po_dashboard.db.engine import make_engine
 from po_dashboard.db.migrate import alembic_config, upgrade
@@ -33,6 +33,7 @@ from test_entra_token import APP, KEY, OID, TENANT, Keys, jwks, token
 # pytest resets warning filters, so the one `auth/microsoft.py` sets is repeated here
 pytestmark = pytest.mark.filterwarnings("ignore:response_mode='form_post':UserWarning")
 NAME = "app.example.test"
+CODE_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"  # noqa: S105  # RFC 6238's published test secret
 BASE = f"https://{NAME}"
 ORIGIN = {"Origin": BASE}
 CALLBACK = "/sign-in/microsoft/callback"
@@ -88,7 +89,9 @@ def secrets_folder(tmp_path: Path, certificate: bool = True) -> Path:
         pem = KEY.private_bytes(
             serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
         ).decode()
-        for name, value in ((microsoft.CERT_KEY, pem), (microsoft.THUMBPRINT_KEY, "AB" * 20)):
+        for name, value in (
+            (microsoft.CERT_KEY, pem), (microsoft.THUMBPRINT_KEY, "AB" * 20), (breakglass.SECRET_NAME, CODE_SECRET),
+        ):  # fmt: skip
             (folder / name).write_text(value)
             (folder / name).chmod(0o400)
     return folder

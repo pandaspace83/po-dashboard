@@ -15,7 +15,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy import text as sql
 
-from po_dashboard.auth import passwords, service
+from po_dashboard.auth import breakglass, passwords, service
 from po_dashboard.customers import config as settings_table
 from po_dashboard.db.base import utcnow
 from po_dashboard.db.models import AppUser
@@ -50,7 +50,7 @@ def _take_once(admin: AppUser) -> tuple[str, str] | None:
 
 def _render(request: Request, db: Db, admin: AppUser, error: str | None = None, shown: tuple[str, str] | None = None,
             status: int = 200) -> HTMLResponse:  # fmt: skip
-    everyone = db.scalars(select(AppUser).order_by(AppUser.email)).all()
+    everyone = db.scalars(select(AppUser).where(AppUser.break_glass.is_(False)).order_by(AppUser.email)).all()
     keys: dict[str, Callable[[AppUser], Any]] = {
         "email": lambda p: p.email.lower(),
         "role": lambda p: p.role,
@@ -58,14 +58,20 @@ def _render(request: Request, db: Db, admin: AppUser, error: str | None = None, 
     }
     ordered, sorting = tables.sort_rows(everyone, request.query_params.get("sort"), keys, "email")
     page = tables.page_of(ordered, request.query_params.get("page"))
-    ctx = context(request, me=admin, people=page.rows, page=page, sorting=sorting, error=error, shown=shown,
+    emergency = None
+    if request.app.state.settings.microsoft_sign_in:
+        emergency = "set" if breakglass.account(db) else "not set"
+    saved = request.query_params.get("emergency") == "saved"
+    ctx = context(request, me=admin, emergency=emergency, emergency_saved=saved, people=page.rows,
+                  page=page, sorting=sorting, error=error, shown=shown,
                   roles=service.ROLES)  # fmt: skip
     templates: Jinja2Templates = request.app.state.templates
     return templates.TemplateResponse(request, "users.html", ctx, status_code=status)
 
 
 def _target(db: Db, user_id: int) -> AppUser | None:
-    return db.get(AppUser, user_id)
+    found = db.get(AppUser, user_id)
+    return None if found is None or found.break_glass else found
 
 
 @router.get("/users", response_class=HTMLResponse)
