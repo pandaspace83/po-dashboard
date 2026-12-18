@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**275 cases:** 72 Critical, 176 High, 27 Medium; 14 terminal, 176 automated, 80 browser, 5 owner only.
+**276 cases:** 73 Critical, 176 High, 27 Medium; 14 terminal, 177 automated, 80 browser, 5 owner only.
 
 Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/browser_evidence.py, on commit 1a7e616 with uncommitted changes: **80 of 80** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -243,6 +243,7 @@ Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/b
 | [TC-SEC-07](#tc-sec-07) | The GitHub workflows pass zizmor's audit, on every push and weekly | High | Terminal | — | — |
 | [TC-SEC-08](#tc-sec-08) | No known vulnerability in the Python packages, and none with a published fix in the runtime image | High | Terminal | — | — |
 | [TC-SEC-09](#tc-sec-09) | No secret anywhere in the Git history, on GitHub or only on this Mac | Critical | Terminal | — | — |
+| [TC-SEC-10](#tc-sec-10) | A Microsoft sign-in token is refused for each thing wrong with it | Critical | Automated | Automated tests | — |
 | [TC-OPS-21](#tc-ops-21) | po-dashboard backup-now runs the nightly backup on demand and says in fixed words how it went | High | Automated | Automated tests | — |
 | [TC-OPS-22](#tc-ops-22) | On the client's PC, WSL belongs to an account kept for the app only, and Windows itself cannot open the app | Critical | Owner only | — | — |
 | [TC-OPS-23](#tc-ops-23) | The cloud server's template lets in HTTPS only, gives the server no more than it needs and keeps its fences | Critical | Automated | Automated tests | — |
@@ -4805,6 +4806,23 @@ Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/b
 2. For each finding, is its commit reachable from a ref on GitHub (git ls-remote origin)?
 
 **Expected:** No secret. A finding a person has checked and found harmless is listed in .gitleaksignore with the reason.
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-sec-10"></a>
+
+### TC-SEC-10: A Microsoft sign-in token is refused for each thing wrong with it
+
+**Priority:** Critical · **How:** Automated · **Refs:** PT-B.2.1, DEC-109, ARCHITECTURE 19.3
+
+**Steps**
+
+1. uv run pytest tests/test_entra_token.py
+
+**Expected:** Only a token signed with RS256 by a key from the one tenant's address, from that tenant, for this app, in time, with the hashed nonce, mfa, a member (not a guest) and an object id gives a person. No signature, HS256, another key, an unknown key, changed claims, another issuer, a v1 token, another audience, expired, not yet valid or a missing claim is refused. Only a token Microsoft really signed is marked genuine. No refusal holds any part of the token. A tenant or app that is not an id (common, organizations, a domain) is refused.
+
+**Automated tests:** `test_entra_token.py::test_a_good_token_gives_the_person`, `test_entra_token.py::test_the_keys_come_from_the_one_tenant_over_https`, `test_entra_token.py::test_a_tenant_or_app_that_is_not_an_id_is_refused`, `test_entra_token.py::test_a_token_that_does_not_verify_is_refused_and_is_not_called_genuine`, `test_entra_token.py::test_a_genuine_token_that_breaks_a_rule_is_refused`, `test_entra_token.py::test_an_empty_nonce_never_matches`, `test_entra_token.py::test_keys_that_cannot_be_read_refuse_everyone_in_their_own_words`, `test_entra_token.py::test_unknown_key_ids_do_not_fetch_the_keys_again_and_again`, `test_entra_token.py::test_no_refusal_holds_any_part_of_the_token`, `test_entra_token.py::test_msal_still_sends_microsoft_the_hash_of_the_nonce`
 
 **Latest:** Owner: not recorded.
 

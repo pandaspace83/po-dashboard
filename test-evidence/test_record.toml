@@ -2706,6 +2706,18 @@ tests = []
 result = "05/12/2026, Claude: 149 commits in every ref (120 of them on GitHub, 30 only on this Mac, including the refs kept from before the real codes were swapped out). One finding, on GitHub: src/po_dashboard/auth/passwords.py line 20, the list of common weak passwords the app refuses; not a key, now in .gitleaksignore. Nothing in the commits that are only on this Mac. GitHub's secret scanning and push protection are on for new pushes."
 
 [[case]]
+id = "TC-SEC-10"
+area = "Security and data safety"
+title = "A Microsoft sign-in token is refused for each thing wrong with it"
+priority = "Critical"
+kind = "automated"
+refs = ["PT-B.2.1", "DEC-109", "ARCHITECTURE 19.3"]
+steps = ["uv run pytest tests/test_entra_token.py"]
+expected = "Only a token signed with RS256 by a key from the one tenant's address, from that tenant, for this app, in time, with the hashed nonce, mfa, a member (not a guest) and an object id gives a person. No signature, HS256, another key, an unknown key, changed claims, another issuer, a v1 token, another audience, expired, not yet valid or a missing claim is refused. Only a token Microsoft really signed is marked genuine. No refusal holds any part of the token. A tenant or app that is not an id (common, organizations, a domain) is refused."
+tests = ["test_entra_token.py::test_a_good_token_gives_the_person", "test_entra_token.py::test_the_keys_come_from_the_one_tenant_over_https", "test_entra_token.py::test_a_tenant_or_app_that_is_not_an_id_is_refused", "test_entra_token.py::test_a_token_that_does_not_verify_is_refused_and_is_not_called_genuine", "test_entra_token.py::test_a_genuine_token_that_breaks_a_rule_is_refused", "test_entra_token.py::test_an_empty_nonce_never_matches", "test_entra_token.py::test_keys_that_cannot_be_read_refuse_everyone_in_their_own_words", "test_entra_token.py::test_unknown_key_ids_do_not_fetch_the_keys_again_and_again", "test_entra_token.py::test_no_refusal_holds_any_part_of_the_token", "test_entra_token.py::test_msal_still_sends_microsoft_the_hash_of_the_nonce"]
+result = "18/12/2026, Claude: the tests pass with made-up keys and ids. That real Entra tokens carry amr and acct this way is for the rehearsal (PT-B.4)."
+
+[[case]]
 id = "TC-OPS-21"
 area = "Operations"
 title = "po-dashboard backup-now runs the nightly backup on demand and says in fixed words how it went"
