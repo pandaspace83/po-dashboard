@@ -2729,6 +2729,18 @@ expected = "PASS for 'WSL's account is not an administrator', 'Windows itself ca
 tests = ["test_release_gate.py::test_the_windows_side_keeps_wsl_to_one_account_and_off_windows_localhost"]
 
 [[case]]
+id = "TC-OPS-23"
+area = "Operations"
+title = "The cloud server's template lets in HTTPS only, gives the server no more than it needs and keeps its fences"
+priority = "Critical"
+kind = "automated"
+refs = ["GL-7", "PT-B.1", "DEC-107", "ARCHITECTURE 19"]
+steps = ["uv run pytest tests/test_azure_template.py (needs the Bicep command: ~/.local/bin/bicep, BICEP or the path; PO_REQUIRE_BICEP=1 makes a missing command a failure, as in CI).", "Break the template on purpose (open port 22, give the server Contributor, turn off purge protection, leave SSH on in cloud-init) and run it again."]
+expected = "main.bicep and backup.bicep and both example parameter files compile with no warning. Only TCP 443 is allowed in (and only when publicHttps is true) and there is no rule for 22 or 3389; a deny-all follows. What is let out is exactly: HTTPS, Tailscale's two UDP ports, Azure's DNS and VM agent address, and the metadata address. The VM has its own identity, no password, trusted launch and one static public address. Its only role is Key Vault Secrets User on the one vault (a person may be given Secrets Officer; Owner, Contributor, access administrators and the data-owner roles appear nowhere). The vault has RBAC, soft delete, purge protection and a deny-by-default network rule. The data disk has no network access and a delete lock. The first-start file turns SSH off, never formats a disk that holds data, uses https only, sends the vault token only to the vault's own address, puts secrets in memory in the pilot's layout, and carries Docker's key with Docker's published fingerprint. The backup storage has no public access, TLS 1.2, a deny-by-default firewall, versioning and soft delete, a lock, and gives the server write access to one container only. Each deliberate break fails a test."
+tests = ["test_azure_template.py::test_both_templates_and_their_examples_compile_without_a_warning", "test_azure_template.py::test_the_example_parameter_files_hold_only_placeholders", "test_azure_template.py::test_only_https_is_let_in_and_no_administration_port_is_open", "test_azure_template.py::test_what_is_let_out_is_a_short_fixed_list", "test_azure_template.py::test_the_server_has_no_password_no_ssh_key_it_can_use_and_one_address", "test_azure_template.py::test_the_server_may_only_read_the_key_vault_and_no_one_is_given_more", "test_azure_template.py::test_the_key_vault_cannot_be_purged_and_only_the_servers_subnet_reaches_it", "test_azure_template.py::test_the_data_disk_is_locked_and_has_no_network_access", "test_azure_template.py::test_the_alerts_and_the_budget_reach_the_people_named", "test_azure_template.py::test_the_first_start_file_keeps_its_fences", "test_azure_template.py::test_the_docker_key_in_the_first_start_file_is_dockers", "test_azure_template.py::test_the_backup_storage_cannot_be_reached_or_damaged_from_the_server", "test_azure_template.py::test_the_server_may_write_into_one_container_and_nothing_else_of_the_backups"]
+result = "18/12/2026, Claude: 13 tests pass with Bicep 0.49.2. Four deliberate breaks (port 22 open, Contributor given, purge protection off, SSH left on) each failed the right test. Nothing is deployed: that Azure accepts the templates and that the VM's first start works are for the rehearsal (PT-B.4)."
+
+[[case]]
 id = "TC-AI-07"
 area = "Reading documents (model)"
 title = "The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown"

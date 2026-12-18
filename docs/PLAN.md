@@ -633,8 +633,11 @@ and never touches what is installed.
   backups in a second subscription; the client told about Tailscale's plan before the visit (OPERATIONS 17 A7). **Timing:**
   the pilot runs on the PC first; after a couple of smooth weeks the client is expected to ask for auto-response, and the
   cloud is proposed then, with its price breakdown. OPEN-50 answered the same day. Still open: OPEN-53, which waits for the cloud proposal.
-- [ ] PT-B.1 An infrastructure-as-code template (Bicep, ARCHITECTURE §19.9) for one small server, a network that
-  opens only HTTPS, and a secret store.
+- [x] PT-B.1 (2026-12-18) An infrastructure-as-code template (Bicep, ARCHITECTURE §19.9) for one small server, a network that
+  opens only HTTPS, and a secret store. `deploy/azure/` (main, backup, cloud-init, examples, README); TC-OPS-23, 13 tests on
+  the compiled templates; Bicep in the macOS CI job. **Compiles and passes its tests; not deployed.** Found: Contributor
+  cannot make role assignments or locks, so someone who is Owner of the group runs the deployment: the client's
+  administrator (the owner, 2026-12-18; OPEN-55). PT-B.5's install notes must say so.
 - [ ] PT-B.2 Caddy in front of the app and Entra sign-in with MFA checked in the token, plus one local break-glass admin with a
   second factor (ARCHITECTURE 18.3, GL-7). The `production` profile's rules.
 - [ ] PT-B.3 Backups to a separate account; rate limits at the proxy; monitoring that reaches the owner (the app sends nothing).

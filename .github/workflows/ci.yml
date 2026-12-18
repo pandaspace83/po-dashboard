@@ -39,8 +39,16 @@ jobs:
         run: uv run mypy
       - name: Tesseract, which reads scans (about 50 MB)
         run: brew install tesseract
+      - name: Bicep, which compiles the cloud server's template (ARCHITECTURE 19.9; v0.49.2, its checksum checked)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/bicep" "https://github.com/Azure/bicep/releases/download/v0.49.2/bicep-osx-arm64"
+          echo "8ae74a6cf9cbba0cb220c40cf0e955f98d59df950afab07c21b7bcb78c9c5d68  $RUNNER_TEMP/bicep" | shasum -a 256 -c -
+          chmod +x "$RUNNER_TEMP/bicep"
+          echo "BICEP=$RUNNER_TEMP/bicep" >> "$GITHUB_ENV"
       - name: Tests
         run: uv run pytest
+        env:
+          PO_REQUIRE_BICEP: "1" # the template tests fail, not skip, if Bicep is missing
       - name: No real documents or secrets in the tree (DEC-13)
         run: git ls-files -z | xargs -0 python3 scripts/check_no_real_docs.py
       - name: The test record pages are up to date
