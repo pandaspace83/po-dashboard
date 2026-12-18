@@ -1659,8 +1659,9 @@ ghcr.io (image pulls at an update), Ubuntu's mirrors (over HTTPS), Let's Encrypt
   delete lock.
 - **Security updates:** Ubuntu's unattended upgrades, with a reboot at 03:30 client time when one is needed (after the
   02:30 backup). Docker comes from Docker's own repository, pinned; the image is pinned by digest as on the PC.
-- **Outbound rule:** the network security group allows out only TCP 443, Tailscale's UDP ports (P) and Azure's own
-  DNS. It cannot filter by name (only Azure Firewall can, at many times the server's price), so the allow-list above is
+- **Outbound rule:** the network security group allows out only TCP 443, Tailscale's two UDP ports and Azure's own
+  host addresses (168.63.129.16 for DNS and the VM agent that Run Command uses, 169.254.169.254 for the metadata service
+  where the VM's identity asks for its token). It cannot filter by name (only Azure Firewall can, at many times the server's price), so the allow-list above is
   the design; the rule removes everything else, such as mail sending on port 25.
 
 ### 19.2 Why Azure, against a cheaper host
@@ -1784,14 +1785,18 @@ The design is then the same except that the secrets are files on the disk and th
   Activity Log), for the day Tailscale or the app will not start. No local password account is made, so the serial
   console stays unused.
 - **The owner's rights in Azure** (OPEN-51, chosen by the owner 2026-12-15): a Contributor role on the app's resource
-  group for the install, removed afterwards, and no rights on the backup subscription at any time.
+  group for the install, removed afterwards, and no rights on the backup subscription at any time. **Found while
+  building PT-B.1:** the template makes role assignments and locks, which Contributor may not do, so someone who is Owner
+  of the resource group runs the two deployments: the client's administrator (the owner, 2026-12-18; OPEN-55).
 
 ### 19.8 Monitoring that reaches the owner (the app still sends nothing)
 
 - **Azure's own alerts, free at this size:** VM availability; CPU above 90 % for 30 minutes; Resource Health; and the
   Activity Log for changes to the network rule, the VM, the Key Vault and the locks. Each one emails an action group
   holding the owner and the client's administrator.
-- **A budget** on each subscription, emailing at 80 % and 100 % of the expected monthly cost.
+- **A budget** on each resource group, emailing at 50, 80 and 100 % of the expected monthly cost (the template's default
+  steps). A budget on a whole subscription needs a deployment at subscription level, so that one is a single step in the
+  portal, done once.
 - **The app's own health** (scan age, backup age, reader, disk) comes from `pilot_watch.sh` over the tailnet and the
   in-app banner, as in the pilot. No agent and no Log Analytics: logs stay on the server, so no log text leaves it.
 - **Optional, if the owner wants an alert without the Mac on:** an outside uptime check of `/health` in variant Q. It
@@ -1809,6 +1814,19 @@ The design is then the same except that the secrets are files on the disk and th
   the tenant id) live in the private deploy repository (DEC-97 (4)).
 - **Incremental mode only,** so a run never deletes something missing from the template. The data disk and the
   storage account carry delete locks.
+- **Built (PT-B.1, 2026-12-18; TC-OPS-23).** `main.bicep`, `backup.bicep`, `cloud-init.yaml` (the VM's first start:
+  updates, Docker from its own repository with its key checked, the data disk mounted and never formatted over, the
+  secrets copied from the vault into memory before Docker starts, SSH off), two example parameter files with
+  placeholders only, and a README with the order of deployment. Security-critical settings are written as plain values,
+  and 13 tests compile the templates with Bicep 0.49.2 and read the result: only 443 in and no administration port; a
+  fixed short list out; no password; the VM's identity may read the one vault and write one container, and nothing
+  else; purge protection, soft delete and locks; Docker's key matches its published fingerprint. CI installs Bicep with
+  its checksum checked and requires the tests there. Nothing has been deployed: Azure accepting the templates and the
+  VM's first start are PT-B.4's proof. Choices made while building, all inside the design: the subnet has no implicit
+  outbound access (the public address is the one way out); the backup storage allows only the server's address through
+  its firewall, and no shared key until PT-B.3 shows restic cannot sign in as the server's identity; disk encryption at
+  host needs a feature registered once per subscription (README); the vault is reached only from the server's subnet,
+  plus addresses listed for the minutes a secret is set.
 
 ### 19.10 Moving from the PC to the cloud, and back (the rollback for PT-B.5)
 
@@ -1836,8 +1854,11 @@ The design is then the same except that the secrets are files on the disk and th
 - **What it proves:** the template, twice from empty. The secrets reach `/run/secrets` and are on no disk. The reader's
   self-check and `container_check.sh` pass. From outside, a port scan finds only 443 (Q) or nothing (P). Variant Q: a
   test user with MFA gets in; one without MFA, a user missing from People, and a user from another tenant are refused.
-  A night's backup. A restore onto a fresh VM. A restart and an unattended-upgrade reboot. A budget alert and a
-  VM-down alert reach the owner. Peak memory and CPU credits are measured (§19.6).
+  A night's backup. A restore onto a fresh VM. The server's identity can write a backup but cannot delete an older
+  version or a soft-deleted copy, nor turn versioning off. A restart and an unattended-upgrade reboot. A budget alert
+  and a VM-down alert reach the owner. Azure accepts the templates (`what-if`, then the deployment), and the first start
+  works: the data disk is mounted, Docker runs, the secrets are in memory, SSH is off. Peak memory and CPU credits are
+  measured (§19.6).
 - **Kept cheap:** the VM is stopped (deallocated) whenever it is not being used; then only the disks and the address
   cost anything.
 - **Teardown:** both resource groups deleted, the Key Vault purged once its short retention ends (the rehearsal sets
@@ -1846,7 +1867,8 @@ The design is then the same except that the secrets are files on the disk and th
 
 ### 19.12 What the client does, if they say yes (for PT-B.5)
 
-Open an Azure subscription in their tenant, and a second one for backups. Give the owner the install role for the
+Open an Azure subscription in their tenant, and a second one for backups. Their administrator runs the two
+deployments, because they make role assignments and locks (OPEN-55). Give the owner the install role for the
 install (OPEN-51). In variant Q: consent to the sign-in registration, add the DNS name (a name under their own domain,
 or Azure's free name), and set the Conditional Access policy if their licence has it. Sign the client agreement
 (GL-7), which this design does not cover.
