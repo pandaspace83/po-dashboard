@@ -78,10 +78,13 @@ def create(
     request: Request, db: Db, admin: Admin, email: Annotated[str, Form()], role: Annotated[str, Form()]
 ) -> HTMLResponse | RedirectResponse:
     try:
-        user, temporary = service.create_user(db, email, role, actor=admin)
+        microsoft = request.app.state.settings.microsoft_sign_in
+        user, temporary = service.create_user(db, email, role, actor=admin, microsoft=microsoft)
     except (service.AuthError, passwords.PasswordRejected) as problem:
         return _render(request, db, admin, error=str(problem), status=400)
-    return _keep_once(admin, user.email, temporary or "")
+    if temporary is None:
+        return RedirectResponse("/admin/users", status_code=303)
+    return _keep_once(admin, user.email, temporary)
 
 
 @router.post("/users/{user_id}/{action}", response_class=HTMLResponse, response_model=None)
@@ -90,13 +93,20 @@ def act(
     role: Annotated[str | None, Form()] = None,
 ) -> HTMLResponse | RedirectResponse:  # fmt: skip
     target = _target(db, user_id)
-    if target is None or action not in {"reset", "unlock", "disable", "enable", "role"}:
+    offered = {"disable", "enable", "role"}
+    if request.app.state.settings.microsoft_sign_in:
+        offered |= {"unlink"}
+    else:
+        offered |= {"reset", "unlock"}
+    if target is None or action not in offered:
         return _render(request, db, admin, error="That person or action was not found.", status=404)
     try:
         if action == "reset":
             return _keep_once(admin, target.email, service.reset_password(db, target, actor=admin))
         if action == "unlock":
             service.unlock(db, target, actor=admin)
+        elif action == "unlink":
+            service.unlink(db, target, actor=admin)
         elif action == "disable":
             service.disable(db, target, actor=admin)
         elif action == "enable":

@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**276 cases:** 73 Critical, 176 High, 27 Medium; 14 terminal, 177 automated, 80 browser, 5 owner only.
+**279 cases:** 76 Critical, 176 High, 27 Medium; 14 terminal, 180 automated, 80 browser, 5 owner only.
 
 Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/browser_evidence.py, on commit 1a7e616 with uncommitted changes: **80 of 80** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -244,6 +244,9 @@ Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/b
 | [TC-SEC-08](#tc-sec-08) | No known vulnerability in the Python packages, and none with a published fix in the runtime image | High | Terminal | — | — |
 | [TC-SEC-09](#tc-sec-09) | No secret anywhere in the Git history, on GitHub or only on this Mac | Critical | Terminal | — | — |
 | [TC-SEC-10](#tc-sec-10) | A Microsoft sign-in token is refused for each thing wrong with it | Critical | Automated | Automated tests | — |
+| [TC-SEC-11](#tc-sec-11) | Only a person in People gets in with Microsoft, and is linked once | Critical | Automated | Automated tests | — |
+| [TC-SEC-12](#tc-sec-12) | The way back from Microsoft accepts only this browser's own, recent sign-in and leaks nothing | Critical | Automated | Automated tests | — |
+| [TC-SEC-13](#tc-sec-13) | In production no password route works; local and pilot sign in as before | Critical | Automated | Automated tests | — |
 | [TC-OPS-21](#tc-ops-21) | po-dashboard backup-now runs the nightly backup on demand and says in fixed words how it went | High | Automated | Automated tests | — |
 | [TC-OPS-22](#tc-ops-22) | On the client's PC, WSL belongs to an account kept for the app only, and Windows itself cannot open the app | Critical | Owner only | — | — |
 | [TC-OPS-23](#tc-ops-23) | The cloud server's template lets in HTTPS only, gives the server no more than it needs and keeps its fences | Critical | Automated | Automated tests | — |
@@ -4823,6 +4826,57 @@ Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/b
 **Expected:** Only a token signed with RS256 by a key from the one tenant's address, from that tenant, for this app, in time, with the hashed nonce, mfa, a member (not a guest) and an object id gives a person. No signature, HS256, another key, an unknown key, changed claims, another issuer, a v1 token, another audience, expired, not yet valid or a missing claim is refused. Only a token Microsoft really signed is marked genuine. No refusal holds any part of the token. A tenant or app that is not an id (common, organizations, a domain) is refused.
 
 **Automated tests:** `test_entra_token.py::test_a_good_token_gives_the_person`, `test_entra_token.py::test_the_keys_come_from_the_one_tenant_over_https`, `test_entra_token.py::test_a_tenant_or_app_that_is_not_an_id_is_refused`, `test_entra_token.py::test_a_token_that_does_not_verify_is_refused_and_is_not_called_genuine`, `test_entra_token.py::test_a_genuine_token_that_breaks_a_rule_is_refused`, `test_entra_token.py::test_an_empty_nonce_never_matches`, `test_entra_token.py::test_keys_that_cannot_be_read_refuse_everyone_in_their_own_words`, `test_entra_token.py::test_unknown_key_ids_do_not_fetch_the_keys_again_and_again`, `test_entra_token.py::test_no_refusal_holds_any_part_of_the_token`, `test_entra_token.py::test_msal_still_sends_microsoft_the_hash_of_the_nonce`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-sec-11"></a>
+
+### TC-SEC-11: Only a person in People gets in with Microsoft, and is linked once
+
+**Priority:** Critical · **How:** Automated · **Refs:** PT-B.2.2, DEC-109, ARCHITECTURE 19.3
+
+**Steps**
+
+1. uv run pytest tests/test_entra_signin.py
+
+**Expected:** The first sign-in links the person an admin added; after that only the Microsoft object id counts, so a changed or reused email gives nobody else access. A valid account not in People, a disabled person, a sign-in without mfa and a guest are refused; disabling someone ends their session. An admin can unlink an account that was made again, which ends its sessions and is audited.
+
+**Automated tests:** `test_entra_signin.py::test_an_admin_can_unlink_a_recreated_account`, `test_entra_signin.py::test_unlinking_is_for_admins_and_the_server_only`, `test_entra_signin.py::test_the_sign_in_page_offers_microsoft_and_no_password`, `test_entra_signin.py::test_what_is_asked_of_microsoft`, `test_entra_signin.py::test_a_person_in_people_gets_in_and_is_linked_once`, `test_entra_signin.py::test_after_the_link_only_the_object_id_counts`, `test_entra_signin.py::test_a_valid_account_that_is_not_in_people_is_refused`, `test_entra_signin.py::test_a_disabled_person_is_refused_and_not_linked`, `test_entra_signin.py::test_disabling_someone_ends_their_session_at_once`, `test_entra_signin.py::test_a_genuine_token_that_breaks_a_rule_is_audited`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-sec-12"></a>
+
+### TC-SEC-12: The way back from Microsoft accepts only this browser's own, recent sign-in and leaks nothing
+
+**Priority:** Critical · **How:** Automated · **Refs:** PT-B.2.2, DEC-109, ARCHITECTURE 19.3
+
+**Steps**
+
+1. uv run pytest tests/test_entra_signin.py
+
+**Expected:** A callback with no cookie, a forged one, another browser's, a wrong or missing state, or an old sign-in is refused with nothing sent to Microsoft and nothing written. Errors are answered in the app's words. No code, state or token is logged, stored or shown.
+
+**Automated tests:** `test_entra_signin.py::test_the_flow_cookie_is_locked_down_and_holds_nothing_readable`, `test_entra_signin.py::test_a_callback_without_this_browsers_own_sign_in_is_refused`, `test_entra_signin.py::test_a_wrong_or_missing_state_is_refused`, `test_entra_signin.py::test_an_old_sign_in_is_refused`, `test_entra_signin.py::test_an_error_from_microsoft_is_answered_in_our_words`, `test_entra_signin.py::test_a_refused_exchange_and_an_unreachable_microsoft`, `test_entra_signin.py::test_only_so_many_exchanges_run_at_once`, `test_entra_signin.py::test_no_code_state_or_token_is_logged_stored_or_shown`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-sec-13"></a>
+
+### TC-SEC-13: In production no password route works; local and pilot sign in as before
+
+**Priority:** Critical · **How:** Automated · **Refs:** PT-B.2.2, DEC-109, ARCHITECTURE 19.3
+
+**Steps**
+
+1. uv run pytest tests/test_entra_signin.py
+
+**Expected:** Password sign-in, change password, reset and unlock are off in production, new people get no password, and a password session brought from the pilot does not count. Production needs real tenant and app ids, one public name and the certificate. local and pilot keep the password page and have no Microsoft routes. The migration keeps every session and audit name.
+
+**Automated tests:** `test_entra_signin.py::test_no_password_route_works_in_production`, `test_entra_signin.py::test_signing_out_clears_the_production_cookie`, `test_entra_signin.py::test_a_password_session_brought_from_the_pilot_does_not_count`, `test_entra_signin.py::test_the_commands_on_the_server_make_no_passwords`, `test_entra_signin.py::test_production_needs_a_real_tenant_id`, `test_entra_signin.py::test_production_needs_exactly_one_public_name_and_the_certificate`, `test_entra_signin.py::test_local_and_pilot_sign_in_as_before`, `test_entra_signin.py::test_the_migration_keeps_every_session_and_who_did_what`
 
 **Latest:** Owner: not recorded.
 

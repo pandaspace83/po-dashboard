@@ -2718,6 +2718,42 @@ tests = ["test_entra_token.py::test_a_good_token_gives_the_person", "test_entra_
 result = "18/12/2026, Claude: the tests pass with made-up keys and ids. That real Entra tokens carry amr and acct this way is for the rehearsal (PT-B.4)."
 
 [[case]]
+id = "TC-SEC-11"
+area = "Security and data safety"
+title = "Only a person in People gets in with Microsoft, and is linked once"
+priority = "Critical"
+kind = "automated"
+refs = ["PT-B.2.2", "DEC-109", "ARCHITECTURE 19.3"]
+steps = ["uv run pytest tests/test_entra_signin.py"]
+expected = "The first sign-in links the person an admin added; after that only the Microsoft object id counts, so a changed or reused email gives nobody else access. A valid account not in People, a disabled person, a sign-in without mfa and a guest are refused; disabling someone ends their session. An admin can unlink an account that was made again, which ends its sessions and is audited."
+tests = ["test_entra_signin.py::test_an_admin_can_unlink_a_recreated_account", "test_entra_signin.py::test_unlinking_is_for_admins_and_the_server_only", "test_entra_signin.py::test_the_sign_in_page_offers_microsoft_and_no_password", "test_entra_signin.py::test_what_is_asked_of_microsoft", "test_entra_signin.py::test_a_person_in_people_gets_in_and_is_linked_once", "test_entra_signin.py::test_after_the_link_only_the_object_id_counts", "test_entra_signin.py::test_a_valid_account_that_is_not_in_people_is_refused", "test_entra_signin.py::test_a_disabled_person_is_refused_and_not_linked", "test_entra_signin.py::test_disabling_someone_ends_their_session_at_once", "test_entra_signin.py::test_a_genuine_token_that_breaks_a_rule_is_audited"]
+result = "18/12/2026, Claude: the tests pass, through the real app and MSAL against a pretend Microsoft. Not yet seen in a browser (PT-B.2.6); real Entra is for the rehearsal (PT-B.4)."
+
+[[case]]
+id = "TC-SEC-12"
+area = "Security and data safety"
+title = "The way back from Microsoft accepts only this browser's own, recent sign-in and leaks nothing"
+priority = "Critical"
+kind = "automated"
+refs = ["PT-B.2.2", "DEC-109", "ARCHITECTURE 19.3"]
+steps = ["uv run pytest tests/test_entra_signin.py"]
+expected = "A callback with no cookie, a forged one, another browser's, a wrong or missing state, or an old sign-in is refused with nothing sent to Microsoft and nothing written. Errors are answered in the app's words. No code, state or token is logged, stored or shown."
+tests = ["test_entra_signin.py::test_the_flow_cookie_is_locked_down_and_holds_nothing_readable", "test_entra_signin.py::test_a_callback_without_this_browsers_own_sign_in_is_refused", "test_entra_signin.py::test_a_wrong_or_missing_state_is_refused", "test_entra_signin.py::test_an_old_sign_in_is_refused", "test_entra_signin.py::test_an_error_from_microsoft_is_answered_in_our_words", "test_entra_signin.py::test_a_refused_exchange_and_an_unreachable_microsoft", "test_entra_signin.py::test_only_so_many_exchanges_run_at_once", "test_entra_signin.py::test_no_code_state_or_token_is_logged_stored_or_shown"]
+result = "18/12/2026, Claude: the tests pass, through the real app and MSAL against a pretend Microsoft. Not yet seen in a browser (PT-B.2.6); real Entra is for the rehearsal (PT-B.4)."
+
+[[case]]
+id = "TC-SEC-13"
+area = "Security and data safety"
+title = "In production no password route works; local and pilot sign in as before"
+priority = "Critical"
+kind = "automated"
+refs = ["PT-B.2.2", "DEC-109", "ARCHITECTURE 19.3"]
+steps = ["uv run pytest tests/test_entra_signin.py"]
+expected = "Password sign-in, change password, reset and unlock are off in production, new people get no password, and a password session brought from the pilot does not count. Production needs real tenant and app ids, one public name and the certificate. local and pilot keep the password page and have no Microsoft routes. The migration keeps every session and audit name."
+tests = ["test_entra_signin.py::test_no_password_route_works_in_production", "test_entra_signin.py::test_signing_out_clears_the_production_cookie", "test_entra_signin.py::test_a_password_session_brought_from_the_pilot_does_not_count", "test_entra_signin.py::test_the_commands_on_the_server_make_no_passwords", "test_entra_signin.py::test_production_needs_a_real_tenant_id", "test_entra_signin.py::test_production_needs_exactly_one_public_name_and_the_certificate", "test_entra_signin.py::test_local_and_pilot_sign_in_as_before", "test_entra_signin.py::test_the_migration_keeps_every_session_and_who_did_what"]
+result = "18/12/2026, Claude: the tests pass, through the real app and MSAL against a pretend Microsoft. Not yet seen in a browser (PT-B.2.6); real Entra is for the rehearsal (PT-B.4)."
+
+[[case]]
 id = "TC-OPS-21"
 area = "Operations"
 title = "po-dashboard backup-now runs the nightly backup on demand and says in fixed words how it went"

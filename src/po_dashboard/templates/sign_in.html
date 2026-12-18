@@ -9,10 +9,13 @@
     <p class="name">Internal Dashboard</p>
     <p class="sub">Purchase orders and vendor follow-up</p>
   </div>
+  {% if error %}<p class="error" role="alert">{{ icon("alert") }}<span>{{ error }}</span></p>{% endif %}
+  {% if microsoft_sign_in %}
+  <p class="form-actions"><a class="button primary wide" href="/sign-in/microsoft">{{ icon("login") }}Sign in with Microsoft</a></p>
+  {% else %}
   {% if no_accounts %}
   <p>No one has an account yet. At the office Mac, run <code>uv run po-dashboard user create-admin you@example.com</code>.</p>
   {% endif %}
-  {% if error %}<p class="error" role="alert">{{ icon("alert") }}<span>{{ error }}</span></p>{% endif %}
   <form method="post" action="/sign-in">
     <input type="hidden" name="csrf_token" value="{{ form_token }}">
     <label for="email">Email</label>
@@ -21,6 +24,7 @@
     <input id="password" name="password" type="password" autocomplete="current-password" required>
     <p class="form-actions"><button class="primary wide" type="submit">{{ icon("login") }}Sign in</button></p>
   </form>
+  {% endif %}
 </div>
 </div>
 {% endblock %}

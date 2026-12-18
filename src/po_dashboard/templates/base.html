@@ -41,7 +41,7 @@
       <a class="navlink" href="/admin/audit">{{ icon("clipboard") }}Audit trail</a>
       <a class="navlink" href="/admin/settings">{{ icon("clipboard") }}Settings</a>{% endif %}
       <a class="navlink" href="/system">{{ icon("chip") }}Health</a>
-      <a class="navlink" href="/change-password">{{ icon("key") }}Change password</a>
+      {% if not microsoft_sign_in %}<a class="navlink" href="/change-password">{{ icon("key") }}Change password</a>{% endif %}
       <form method="post" action="/sign-out" class="inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="quiet">{{ icon("logout") }}Sign out</button>

@@ -1731,6 +1731,9 @@ claims in the ID token: `amr` (how the person signed in) and `acct` (member or g
   `oid` is stored. From then on only `oid` counts: Microsoft says not to authorise by a name or an email, because both can change hands.
 - The server's `user create-admin <email>` makes the first admin, with no password. People brought from the pilot are linked the same way, and
   their old passwords are never accepted.
+- A Microsoft account that was deleted and made again has a new id and is refused. An admin presses "Unlink Microsoft account" in People
+  (on the server: `po-dashboard user unlink <email>`, for when it is the only admin's); the next sign-in links by user name again. It ends the person's
+  sessions and is audited.
 - Password sign-in, changing a password, resets and temporary passwords are off. A refusal says what to do in plain words. It is
   audited only when the token itself was genuine, so a stranger cannot fill the audit trail with made-up callbacks.
 

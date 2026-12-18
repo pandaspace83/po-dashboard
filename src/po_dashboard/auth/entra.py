@@ -29,6 +29,12 @@ REASONS = {
     "no_mfa": "This app needs multi-factor authentication, and this sign-in had none. Ask your administrator.",
     "guest": "Guest accounts cannot use this app.",
     "claim_missing": "Microsoft's sign-in answer is missing something this app needs. Ask your administrator.",
+    "expired": "That sign-in took too long or started somewhere else. Sign in again.",
+    "not_completed": "Microsoft did not complete the sign-in. Try again, or ask your administrator.",
+    "unreachable": "Microsoft could not be reached. Try again in a minute.",
+    "busy": "Too many sign-ins at once. Try again in a moment.",
+    "not_in_people": "You are not in this app's list of people. Ask an admin of this app to add you.",
+    "disabled": "Your account in this app is switched off. Ask an admin of this app.",
 }
 
 

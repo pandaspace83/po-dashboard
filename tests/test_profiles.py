@@ -27,7 +27,10 @@ def test_an_unknown_profile_is_refused() -> None:
 
 @pytest.mark.parametrize("profile", ["pilot", "production"])
 def test_pilot_and_production_need_https_and_a_public_name(profile: str) -> None:
-    assert Settings(**{**PILOT, "profile": profile}).profile == profile
+    ids = {"entra_tenant_id": "11111111-1111-1111-1111-111111111111",
+           "entra_client_id": "22222222-2222-2222-2222-222222222222"}  # fmt: skip
+    extra = ids if profile == "production" else {}
+    assert Settings(**{**PILOT, "profile": profile, **extra}).profile == profile
     with pytest.raises(ConfigError, match="HTTPS"):
         Settings(**{**PILOT, "profile": profile, "https": False})
     with pytest.raises(ConfigError, match="ALLOWED_HOSTS"):

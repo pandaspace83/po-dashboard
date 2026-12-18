@@ -26,6 +26,7 @@ PROFILES = ("local", "pilot", "production")
 # Providers the gateway can call (§18.6). Anthropic only outside the local profile, once the client approves it.
 KNOWN_PROVIDERS = frozenset({"ollama", "anthropic"})
 _PLAIN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]{0,99}")  # a tenant GUID or domain, an app GUID: safe in an address
+_GUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")  # Claude's effort levels; the bake-off picks one (GL-2)
 
 
@@ -68,6 +69,22 @@ class Settings:
     backup_time: str = "02:30"  # client time, 24-hour
     graph_tenant_id: str | None = None  # Microsoft 365 (§18.4, §18.5): plain settings; the certificate key is a secret
     graph_client_id: str | None = None
+    entra_tenant_id: str | None = None  # production's Microsoft sign-in (§19.3): its own app registration
+    entra_client_id: str | None = None
+
+    @property
+    def microsoft_sign_in(self) -> bool:
+        """People sign in with Microsoft and the app's passwords are off: the production profile only (DEC-109)."""
+        return self.profile == "production"
+
+    @property
+    def public_names(self) -> tuple[str, ...]:
+        return tuple(h.lower() for h in self.allowed_hosts if not is_loopback_host(h))
+
+    @property
+    def session_cookie(self) -> str:
+        """`__Host-`: a browser takes it only over HTTPS and only from this exact host."""
+        return "__Host-po_session" if self.microsoft_sign_in else "po_session"
 
     @property
     def accepted_hosts(self) -> frozenset[str]:
@@ -87,6 +104,7 @@ class Settings:
         if not 1 <= self.port <= 65535:
             raise ConfigError(f"port {self.port} is not valid")
         self._check_profile()
+        self._check_microsoft_sign_in()
         self._check_provider()
         if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", self.backup_time):
             raise ConfigError("PO_DASHBOARD_BACKUP_TIME must be a time like 02:30")
@@ -109,6 +127,17 @@ class Settings:
             raise ConfigError(
                 f"the {self.profile} profile needs the name people reach the app by (PO_DASHBOARD_ALLOWED_HOSTS)"
             )
+
+    def _check_microsoft_sign_in(self) -> None:
+        if not self.microsoft_sign_in:
+            return
+        for name, value in (("TENANT", self.entra_tenant_id), ("CLIENT", self.entra_client_id)):
+            if not value or not _GUID.fullmatch(value.lower()):
+                raise ConfigError(
+                    f"the production profile needs PO_DASHBOARD_ENTRA_{name}_ID: the 36-character id, not a name"
+                )
+        if len(self.public_names) != 1:  # Microsoft's return address is built from it
+            raise ConfigError("the production profile answers to exactly one public name (PO_DASHBOARD_ALLOWED_HOSTS)")
 
     def _check_provider(self) -> None:
         if self.provider not in KNOWN_PROVIDERS:
@@ -159,6 +188,8 @@ class Settings:
             backup_time=env.get("PO_DASHBOARD_BACKUP_TIME", "02:30"),
             graph_tenant_id=env.get("PO_DASHBOARD_GRAPH_TENANT_ID") or None,
             graph_client_id=env.get("PO_DASHBOARD_GRAPH_CLIENT_ID") or None,
+            entra_tenant_id=env.get("PO_DASHBOARD_ENTRA_TENANT_ID") or None,
+            entra_client_id=env.get("PO_DASHBOARD_ENTRA_CLIENT_ID") or None,
         )
 
 

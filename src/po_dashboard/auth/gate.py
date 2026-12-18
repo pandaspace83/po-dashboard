@@ -27,7 +27,6 @@ Scope = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[MutableMapping[str, Any]]]
 Send = Callable[[MutableMapping[str, Any]], Awaitable[None]]
 
-SESSION_COOKIE = "po_session"
 SIGN_IN_COOKIE = "po_csrf"  # double-submit token for the sign-in form, where no session exists yet
 # A host name or address, with an optional port, and nothing else (no user info, no path).
 HOST = re.compile(r"(?P<name>\[[0-9a-f:.]+\]|[a-z0-9]([a-z0-9.-]*[a-z0-9])?)(:[0-9]{1,5})?")
@@ -38,6 +37,7 @@ CACHEABLE = frozenset({"/static/app.css", HTMX_FILE})
 PUBLIC = frozenset(
     {
         "/sign-in", "/health", "/mailboxes/callback",
+        "/sign-in/microsoft", "/sign-in/microsoft/callback",  # they exist in the production profile only (§19.3)
         "/static/app.css", "/static/brand/logo.png", "/static/brand/favicon.png",
     }
 )  # fmt: skip
@@ -125,12 +125,13 @@ class Gate:
 
         method = scope["method"]
         state = scope.setdefault("state", {})
-        token = cookie_value(headers, SESSION_COOKIE)
+        token = cookie_value(headers, self.settings.session_cookie)
         user: AppUser | None = None
         if token:
             with Session(self.engine) as db:
                 background = headers.get(b"x-background") == b"1"
-                row = service.resolve_session(db, token, touch=not background)
+                only = self.settings.microsoft_sign_in
+                row = service.resolve_session(db, token, touch=not background, microsoft_only=only)
                 if row is not None:
                     user = db.get(AppUser, row.user_id)
                     state.update(session_id=row.id, user_id=row.user_id, stage=row.stage, csrf_token=row.csrf_token)
