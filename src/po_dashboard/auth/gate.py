@@ -37,7 +37,8 @@ CACHEABLE = frozenset({"/static/app.css", HTMX_FILE})
 PUBLIC = frozenset(
     {
         "/sign-in", "/health", "/mailboxes/callback",
-        "/sign-in/microsoft", "/sign-in/microsoft/callback",  # they exist in the production profile only (§19.3)
+        "/sign-in/microsoft", "/sign-in/microsoft/callback",  # these three exist in the production profile only (§19.3)
+        "/sign-in/emergency",  # and this one answers only while it has been opened on the server
         "/static/app.css", "/static/brand/logo.png", "/static/brand/favicon.png",
     }
 )  # fmt: skip

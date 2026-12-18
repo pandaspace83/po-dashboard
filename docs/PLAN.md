@@ -666,7 +666,8 @@ and never touches what is installed.
     in a short-lived encrypted cookie, so strangers cannot fill the server's memory. The return address comes from the
     settings, never from the request. People are added with no password and linked at first sign-in. Migration 0016 only
     adds columns. Password sign-in, resets and temporary passwords are off. The tenant id must be a real id, not `common`.
-  - [ ] PT-B.2.3 **The break-glass admin** (OPEN-56): one account, a password and a 6-digit code, each code accepted once. The
+  - [x] PT-B.2.3 (2026-12-18, TC-SEC-14; not yet seen in a browser; PT-B.5's install must also let the support user run
+    `support.sh break-glass-open` and `break-glass-close`) **The break-glass admin** (OPEN-56): one account, a password and a 6-digit code, each code accepted once. The
     code's secret is in the Key Vault and the password's hash in the database, so neither place holds both. No recovery
     codes: a lost phone means a new secret in the vault. Using it is audited and raises a banner.
   - [ ] PT-B.2.4 **Caddy:** a third container in a production compose file, pinned by digest, with a read-only root and as few rights as

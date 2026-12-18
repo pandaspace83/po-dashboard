@@ -25,6 +25,7 @@ ROUTES: dict[tuple[str, str], tuple[str, ...]] = {
     ("POST", "/admin/users/create"): ("user_created",),
     ("POST", "/admin/users/{user_id}/{action}"): (
         "user_disabled", "user_enabled", "password_reset", "account_unlocked", "role_changed",
+        "microsoft_account_unlinked",
     ),
     ("POST", "/admin/settings"): ("setting.update",),
     ("POST", "/admin/settings/domains"): ("setting.update",),

@@ -22,9 +22,15 @@ deployment is the rehearsal in the owner's own Azure account (PT-B.4), with made
    and locks, which Contributor may not do (OPEN-55).
 4. Deploy `backup.bicep` into the backup subscription's group, giving it main's `vmPrincipalId` and `publicIpAddress`.
 5. Someone with the Key Vault Secrets Officer role sets the secrets (`anthropic-api-key`, `graph-certificate-pem`,
-   `graph-certificate-thumbprint`, `backup-password`), typing each value at a hidden prompt. Add their address to
+   `graph-certificate-thumbprint`, `backup-password`, and for sign-in `entra-certificate-pem`,
+   `entra-certificate-thumbprint` and `break-glass-code-secret`), typing each value at a hidden prompt. Add their address to
    `adminIps` for those minutes, then take it out and deploy again; a new deployment replaces the list.
 6. Restart the secrets service on the VM (`po-secrets`) and bring the app up from the private deploy repository.
+
+**The break-glass code's secret** is made by the client's administrator on their own computer, never on the server and never
+sent to anyone: `python3 -c "import base64,secrets;print(base64.b32encode(secrets.token_bytes(20)).decode())"`. They put it in
+the vault as `break-glass-code-secret` and type the same value into the authenticator app on the phone that is kept for
+emergencies (as a time-based, 6-digit code). The emergency password is then set in the app, under People.
 
 ## Things to know
 

@@ -52,6 +52,9 @@
 </header>
 {% endif %}
 {% endblock %}
+{% if me and me.role == 'admin' %}{% set emergency_lines = break_glass_banner() %}{% if emergency_lines %}
+<div class="banner" role="alert">{{ icon("key") }}<div>{% for line in emergency_lines %}<div>{{ line }}</div>{% endfor %}</div></div>
+{% endif %}{% endif %}
 {% if me %}{% set unhealthy = health_banner() %}{% if unhealthy %}
 <div class="banner" role="alert">{{ icon("alert") }}<div><strong>Mail is not being read normally.</strong>
   {% for line in unhealthy %}<div>{{ line }}</div>{% endfor %}

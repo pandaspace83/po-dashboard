@@ -23,6 +23,22 @@
     </div>
   </form>
 </div>
+{% if emergency %}
+<div class="card">
+  <div class="card-head">{{ icon("key") }}<h2>Emergency sign-in</h2></div>
+  {% if emergency_saved %}<p class="notice" role="status">{{ icon("check-circle") }}<span>The emergency password is saved.</span></p>{% endif %}
+  <p>For the day Microsoft sign-in does not work. Its password is <strong>{{ emergency }}</strong>. Keep it with the phone that
+  shows the 6-digit code. The page stays closed until someone opens it on the server.</p>
+  <form method="post" action="/admin/break-glass/password">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="form-row">
+      <div><label for="new">New emergency password</label><input id="new" name="new" type="password" autocomplete="new-password" required></div>
+      <div><label for="again">The same again</label><input id="again" name="again" type="password" autocomplete="new-password" required></div>
+      <div class="shrink"><button type="submit">{{ icon("check") }}Save password</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}
 <div id="results">
 <div class="table-wrap table-scroll">
 <table>

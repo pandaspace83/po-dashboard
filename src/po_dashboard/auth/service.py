@@ -111,7 +111,7 @@ def sign_in(
         audit(db, "sign_in_refused_locked", user, client_address=client_address)
         db.commit()
         raise Locked(user.locked_until, now)
-    usable = user is not None and user.disabled_at is None
+    usable = user is not None and user.disabled_at is None and not user.break_glass  # it has its own page
     if usable and user is not None:
         ok = passwords.verify(user.password_hash, password)
     else:
@@ -187,7 +187,7 @@ def resolve_session(
         return None
     user = db.get(AppUser, row.user_id)
     expired = now >= row.expires_at or (row.stage == "full" and now >= row.last_seen_at + IDLE)
-    wrong_way = microsoft_only and row.began != "microsoft"  # a password session brought over from the pilot
+    wrong_way = microsoft_only and row.began == "password"  # a password session brought over from the pilot
     if expired or wrong_way or user is None or user.disabled_at is not None:
         db.delete(row)
         db.commit()
@@ -224,7 +224,11 @@ def purge_expired(db: Session, now: datetime | None = None) -> int:
 
 
 def _enabled_admins(db: Session) -> list[AppUser]:
-    return list(db.scalars(select(AppUser).where(AppUser.role == "admin", AppUser.disabled_at.is_(None))).all())
+    """People only: the break-glass account is not the "other admin" anyone can count on."""
+    admins = select(AppUser).where(
+        AppUser.role == "admin", AppUser.disabled_at.is_(None), AppUser.break_glass.is_(False)
+    )  # fmt: skip
+    return list(db.scalars(admins).all())
 
 
 def _require_another_admin(db: Session, user: AppUser) -> None:

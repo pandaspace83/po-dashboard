@@ -2754,6 +2754,18 @@ tests = ["test_entra_signin.py::test_no_password_route_works_in_production", "te
 result = "18/12/2026, Claude: the tests pass, through the real app and MSAL against a pretend Microsoft. Not yet seen in a browser (PT-B.2.6); real Entra is for the rehearsal (PT-B.4)."
 
 [[case]]
+id = "TC-SEC-14"
+area = "Security and data safety"
+title = "The emergency sign-in is closed until opened on the server, needs both factors and is seen by every admin"
+priority = "Critical"
+kind = "automated"
+refs = ["PT-B.2.3", "OPEN-56", "DEC-109", "ARCHITECTURE 19.3"]
+steps = ["uv run pytest tests/test_break_glass.py"]
+expected = "The page answers only for an hour after it is opened on the server. It needs the password and a current 6-digit code; a code works once. Five wrong tries lock it, and opening it again clears that. Closing it or changing the password ends its sessions. Only an admin signed in with Microsoft sets the password. It is not a person in People and not the last admin. Opening, each try and each sign-in are audited, and every admin sees a banner. Production does not start without a good code secret; local and pilot have none of it."
+tests = ["test_break_glass.py::test_the_codes_are_rfc_6238s", "test_break_glass.py::test_closed_until_opened_on_the_server", "test_break_glass.py::test_it_closes_by_itself_after_an_hour", "test_break_glass.py::test_both_factors_get_in_as_an_admin", "test_break_glass.py::test_one_factor_is_not_enough", "test_break_glass.py::test_a_code_works_once_and_a_phone_may_be_one_step_off", "test_break_glass.py::test_five_wrong_tries_lock_it_and_opening_again_clears_that", "test_break_glass.py::test_closing_ends_its_sessions_and_so_does_a_new_password", "test_break_glass.py::test_only_an_admin_signed_in_with_microsoft_sets_the_password", "test_break_glass.py::test_a_weak_or_mistyped_password_is_refused", "test_break_glass.py::test_it_is_not_a_person", "test_break_glass.py::test_every_admin_is_told_when_it_is_open_and_after_it_was_used", "test_break_glass.py::test_no_password_or_code_secret_is_stored_or_shown", "test_break_glass.py::test_production_does_not_start_without_a_good_code_secret", "test_break_glass.py::test_local_and_pilot_have_no_emergency_page_or_command"]
+result = "18/12/2026, Claude: the tests pass, with RFC 6238's published test values for the code. Not yet seen in a browser (PT-B.2.6)."
+
+[[case]]
 id = "TC-OPS-21"
 area = "Operations"
 title = "po-dashboard backup-now runs the nightly backup on demand and says in fixed words how it went"
