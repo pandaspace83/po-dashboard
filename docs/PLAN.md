@@ -662,7 +662,7 @@ and never touches what is installed.
   - [x] PT-B.2.0 (2026-12-18) Docs first (DEC-25): §19.3, §19.4 and the §18.3 table corrected, DEC-109, the test cases listed in §19.3.
   - [x] PT-B.2.1 (2026-12-18, `auth/entra.py`, TC-SEC-10; not yet used by any page) **The token check,** a module with no web code. Only RS256, with keys from the client's tenant address; issuer,
     audience, tenant, nonce and times; `amr` has `mfa`; `acct` is 0; `oid` present. One test for each way to be refused.
-  - [ ] PT-B.2.2 **Sign-in with Microsoft:** start and callback routes (code flow, PKCE, the app's certificate). The state travels
+  - [x] PT-B.2.2 (2026-12-18; TC-SEC-11 to 13; not yet seen in a browser, that is PT-B.2.6) **Sign-in with Microsoft:** start and callback routes (code flow, PKCE, the app's certificate). The state travels
     in a short-lived encrypted cookie, so strangers cannot fill the server's memory. The return address comes from the
     settings, never from the request. People are added with no password and linked at first sign-in. Migration 0016 only
     adds columns. Password sign-in, resets and temporary passwords are off. The tenant id must be a real id, not `common`.

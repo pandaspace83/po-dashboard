@@ -10,7 +10,6 @@ from fastapi.responses import HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
-from po_dashboard.auth.gate import SESSION_COOKIE
 from po_dashboard.config import Settings
 from po_dashboard.db.base import utcnow
 from po_dashboard.db.models import AppUser
@@ -63,4 +62,6 @@ def client_address(request: Request) -> str | None:
 
 
 def set_session_cookie(response: Response, settings: Settings, token: str) -> None:
-    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="strict", secure=settings.https, path="/")
+    response.set_cookie(
+        settings.session_cookie, token, httponly=True, samesite="strict", secure=settings.https, path="/"
+    )

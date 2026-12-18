@@ -16,6 +16,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from po_dashboard.auth import passwords
+from po_dashboard.auth.entra import EntraRefused, Person
 from po_dashboard.db.base import utcnow
 from po_dashboard.db.models import AppUser, AuditLog, SignInSession
 
@@ -27,6 +28,7 @@ ABSOLUTE = timedelta(hours=12)
 PENDING = timedelta(minutes=10)
 TEMP_PASSWORD_LIFETIME = timedelta(hours=72)
 ROLES = ("admin", "buyer")
+NO_PASSWORD = "!microsoft"  # noqa: S105  # the password column of a person who has none: nothing matches it
 
 
 class AuthError(Exception):
@@ -87,11 +89,11 @@ def find_user(db: Session, email: str) -> AppUser | None:
     return db.scalar(select(AppUser).where(AppUser.email == email.strip().lower()))
 
 
-def start_session(db: Session, user: AppUser, now: datetime) -> SignedIn:
-    stage = "pending" if user.must_change_password else "full"
+def start_session(db: Session, user: AppUser, now: datetime, began: str = "password") -> SignedIn:
+    stage = "pending" if user.must_change_password and began == "password" else "full"
     token = secrets.token_urlsafe(32)
     row = SignInSession(
-        user_id=user.id, token_hash=token_hash(token), stage=stage, csrf_token=secrets.token_urlsafe(32),
+        user_id=user.id, token_hash=token_hash(token), stage=stage, began=began, csrf_token=secrets.token_urlsafe(32),
         created_at=now, last_seen_at=now, expires_at=now + (PENDING if stage == "pending" else ABSOLUTE),
     )  # fmt: skip
     db.add(row)
@@ -145,8 +147,33 @@ def sign_in(
     return result
 
 
+def microsoft_sign_in(
+    db: Session, person: Person, *, client_address: str | None = None, now: datetime | None = None
+) -> SignedIn:
+    """A person whose token has passed the check. Being in the client's Microsoft is not enough: they must be in People.
+    The user name links them to the person an admin added, once; after that only the object id counts."""
+    now = now or utcnow()
+    user = db.scalar(select(AppUser).where(AppUser.entra_oid == person.oid))
+    link = False
+    if user is None and person.username:
+        found = find_user(db, person.username)
+        if found is not None and found.entra_oid is None and not found.break_glass:
+            user, link = found, True
+    if user is None or user.break_glass:
+        raise EntraRefused("not_in_people", genuine=True)
+    if user.disabled_at is not None:
+        raise EntraRefused("disabled", genuine=True)
+    if link:
+        user.entra_oid = person.oid
+        audit(db, "microsoft_account_linked", user, obj=user.email, client_address=client_address)
+    result = start_session(db, user, now, began="microsoft")
+    audit(db, "sign_in", user, client_address=client_address)
+    db.commit()
+    return result
+
+
 def resolve_session(
-    db: Session, token: str | None, *, now: datetime | None = None, touch: bool = True
+    db: Session, token: str | None, *, now: datetime | None = None, touch: bool = True, microsoft_only: bool = False
 ) -> SignInSession | None:
     """The live session for a browser's token, or None. Applies idle and absolute expiry and refreshes last_seen.
 
@@ -160,7 +187,8 @@ def resolve_session(
         return None
     user = db.get(AppUser, row.user_id)
     expired = now >= row.expires_at or (row.stage == "full" and now >= row.last_seen_at + IDLE)
-    if expired or user is None or user.disabled_at is not None:
+    wrong_way = microsoft_only and row.began != "microsoft"  # a password session brought over from the pilot
+    if expired or wrong_way or user is None or user.disabled_at is not None:
         db.delete(row)
         db.commit()
         return None
@@ -207,22 +235,26 @@ def _require_another_admin(db: Session, user: AppUser) -> None:
 
 def create_user(
     db: Session, email: str, role: str, *, password: str | None = None,
-    actor: AppUser | None = None, now: datetime | None = None,
+    actor: AppUser | None = None, now: datetime | None = None, microsoft: bool = False,
 ) -> tuple[AppUser, str | None]:  # fmt: skip
-    """Add a person. With no password, a temporary one is made, returned once, and must be changed at first use."""
+    """Add a person. With no password, a temporary one is made, returned once, and must be changed at first use.
+    `microsoft`: they sign in with Microsoft and have no password at all."""
     now = now or utcnow()
     email = normalise_email(email)
     if role not in ROLES:
         raise AuthError("The role must be admin or buyer.")
     if find_user(db, email) is not None:
         raise AuthError("That email already has an account.")
-    temporary = password is None
-    if password is None:
+    temporary = password is None and not microsoft
+    if microsoft:
+        password = None
+    elif password is None:
         password = passwords.new_temporary_password()
     else:
         passwords.check_rules(password, email)
     user = AppUser(
-        email=email, password_hash=passwords.hash_password(password), role=role, must_change_password=temporary,
+        email=email, password_hash=NO_PASSWORD if password is None else passwords.hash_password(password), role=role,
+        must_change_password=temporary,
         temp_password_expires_at=now + TEMP_PASSWORD_LIFETIME if temporary else None, created_at=now,
     )  # fmt: skip
     db.add(user)
@@ -285,6 +317,18 @@ def disable(db: Session, user: AppUser, *, actor: AppUser | None = None, now: da
 def enable(db: Session, user: AppUser, *, actor: AppUser | None = None) -> None:
     user.disabled_at = None
     audit(db, "user_enabled", actor, obj=user.email)
+    db.commit()
+
+
+def unlink(db: Session, user: AppUser, *, actor: AppUser | None = None) -> None:
+    """Forget a person's Microsoft account, for one that was deleted and made again: their next sign-in links them by
+    user name, as the first did. Ends their sessions."""
+    if user.entra_oid is None:
+        raise AuthError("That person has no Microsoft account linked.")
+    before = user.entra_oid
+    user.entra_oid = None
+    end_sessions(db, user)
+    audit(db, "microsoft_account_unlinked", actor, obj=user.email, before=before)
     db.commit()
 
 

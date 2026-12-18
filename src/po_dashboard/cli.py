@@ -51,7 +51,7 @@ def _user(db: Session, email: str) -> AppUser:
     return user
 
 
-def run_user_command(db: Session, args: argparse.Namespace) -> int:
+def run_user_command(db: Session, args: argparse.Namespace, *, microsoft: bool = False) -> int:
     """Actions at the Mac are recorded in the audit trail with no person attached."""
     if args.user_command == "create-admin":
         if db.scalar(select(AppUser.id).limit(1)) is not None:
@@ -59,8 +59,19 @@ def run_user_command(db: Session, args: argparse.Namespace) -> int:
                 "Accounts already exist. Use `user create` to add someone, or `user reset-password`."
             )
         email = service.normalise_email(args.email)
-        service.create_user(db, email, "admin", password=_ask_new_password(email))
-        print(f"Created the admin {email}. Start the app and sign in.")
+        password = None if microsoft else _ask_new_password(email)
+        service.create_user(db, email, "admin", password=password, microsoft=microsoft)
+        print(f"Created the admin {email}. Start the app and sign in{' with Microsoft' if microsoft else ''}.")
+    elif args.user_command == "create" and microsoft:
+        service.create_user(db, args.email, args.role, microsoft=True)
+        print(f"Created {args.email}. They sign in with Microsoft.")
+    elif args.user_command in ("reset-password", "unlock") and microsoft:
+        raise service.AuthError("People sign in with Microsoft here: there are no passwords to reset or unlock.")
+    elif args.user_command == "unlink":
+        if not microsoft:
+            raise service.AuthError("There are no Microsoft accounts to unlink here: people sign in with passwords.")
+        service.unlink(db, _user(db, args.email))
+        print(f"Unlinked {args.email}. Their next Microsoft sign-in links them again.")
     elif args.user_command == "create":
         _, temporary = service.create_user(db, args.email, args.role)
         print(f"Created {args.email}. Give them this temporary password; it is shown once, works for 72 hours "
@@ -99,6 +110,7 @@ def build_parser() -> argparse.ArgumentParser:
     create.add_argument("--role", choices=service.ROLES, default="buyer")
     actions.add_parser("reset-password", help="print a new temporary password").add_argument("email")
     actions.add_parser("unlock", help="clear a lockout").add_argument("email")
+    actions.add_parser("unlink", help="forget a person's Microsoft account (cloud server only)").add_argument("email")
     actions.add_parser("list", help="list accounts")
     assistant = commands.add_parser("assistant", help="try the assistant in Terminal")
     ask = assistant.add_subparsers(dest="assistant_command", required=True).add_parser("ask", help="ask one question")
@@ -274,7 +286,10 @@ def main(argv: list[str] | None = None) -> None:
         return
     try:
         with Session(engine) as db:
-            code = run_mailbox_command(db, args) if args.command == "mailbox" else run_user_command(db, args)
+            if args.command == "mailbox":
+                code = run_mailbox_command(db, args)
+            else:
+                code = run_user_command(db, args, microsoft=settings.microsoft_sign_in)
     except (service.AuthError, passwords.PasswordRejected) as problem:
         print(problem, file=sys.stderr)
         code = 1

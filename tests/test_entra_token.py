@@ -194,6 +194,7 @@ def test_no_refusal_holds_any_part_of_the_token() -> None:
     assert problem.__suppress_context__ or problem.__context__ is None
 
 
+@pytest.mark.filterwarnings("ignore:response_mode='form_post':UserWarning")
 def test_msal_still_sends_microsoft_the_hash_of_the_nonce() -> None:
     """The check compares that hash, so a change in MSAL must show up here and not at a client's first sign-in."""
     msal_client = MsalOidcClient(

@@ -19,7 +19,7 @@
       <div><label for="email">Email</label><input id="email" name="email" type="email" required autofocus></div>
       <div class="shrink"><label for="role">Role</label>
         <select id="role" name="role">{% for r in roles %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select></div>
-      <div class="shrink"><button class="primary" type="submit">{{ icon("user-plus") }}Add and show temporary password</button></div>
+      <div class="shrink"><button class="primary" type="submit">{{ icon("user-plus") }}{{ "Add" if microsoft_sign_in else "Add and show temporary password" }}</button></div>
     </div>
   </form>
 </div>
@@ -40,10 +40,10 @@
         <button type="submit" class="small">{{ icon("check") }}Save</button>
       </form>
     </td>
-    <td>{% if p.disabled_at %}<span class="pill bad">{{ icon("ban") }}disabled</span>{% elif p.locked_until %}<span class="pill bad">{{ icon("lock") }}locked</span>{% else %}<span class="pill ok">{{ icon("check-circle") }}active</span>{% endif %}</td>
+    <td>{% if p.disabled_at %}<span class="pill bad">{{ icon("ban") }}disabled</span>{% elif p.locked_until %}<span class="pill bad">{{ icon("lock") }}locked</span>{% elif microsoft_sign_in and not p.entra_oid %}<span class="pill">{{ icon("clock") }}not signed in yet</span>{% else %}<span class="pill ok">{{ icon("check-circle") }}active</span>{% endif %}</td>
     <td>
       <div class="actions">
-      {% for action, label, glyph in (('reset', 'Reset password', 'refresh'), ('unlock', 'Unlock', 'unlock'), ('disable' if not p.disabled_at else 'enable', 'Disable' if not p.disabled_at else 'Enable', 'ban' if not p.disabled_at else 'check-circle')) %}
+      {% for action, label, glyph in (([('unlink', 'Unlink Microsoft account', 'refresh')] if p.entra_oid else []) if microsoft_sign_in else [('reset', 'Reset password', 'refresh'), ('unlock', 'Unlock', 'unlock')]) + [('disable' if not p.disabled_at else 'enable', 'Disable' if not p.disabled_at else 'Enable', 'ban' if not p.disabled_at else 'check-circle')] %}
       <form method="post" action="/admin/users/{{ p.id }}/{{ action }}" class="inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="small">{{ icon(glyph) }}{{ label }}</button>

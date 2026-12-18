@@ -17,8 +17,9 @@ from sqlalchemy import Engine, text
 from starlette.exceptions import HTTPException
 
 from po_dashboard import __version__
+from po_dashboard.auth import microsoft
 from po_dashboard.auth.gate import Gate
-from po_dashboard.config import Settings
+from po_dashboard.config import ConfigError, Settings
 from po_dashboard.db.migrate import upgrade
 from po_dashboard.display import day, moment
 from po_dashboard.extraction import review as review_rules
@@ -34,6 +35,7 @@ from po_dashboard.pages import (
     customer_orders,
     customers,
     documents,
+    entra,
     entries,
     errors,
     followups,
@@ -96,6 +98,7 @@ def create_app(
         app_name=APP_NAME,
         has_logo=(HERE / "static" / "brand" / "logo.png").is_file(),
         with_query=with_query,
+        microsoft_sign_in=settings.microsoft_sign_in,
         report_reminder=lambda: report_reminder(engine),
         health_banner=lambda: [*health_banner(engine), *offsite.problems(settings, datetime.now().astimezone())],
     )
@@ -116,6 +119,14 @@ def create_app(
         return JSONResponse({"status": "ok"})
 
     app.include_router(account.router)
+    if settings.entra_tenant_id and settings.entra_client_id and settings.microsoft_sign_in:
+        app.state.microsoft = microsoft.Microsoft(
+            app.state.secrets, settings.entra_tenant_id, settings.entra_client_id,
+            f"https://{settings.public_names[0]}{microsoft.CALLBACK_PATH}",
+        )  # fmt: skip
+        if not app.state.microsoft.has_certificate():
+            raise ConfigError("the Microsoft sign-in's certificate is not in the secrets folder (ARCHITECTURE 19.4)")
+        app.include_router(entra.router)
     app.include_router(admin.router)
     app.include_router(documents.router)
     app.include_router(review.router)

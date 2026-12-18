@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Integer, LargeBinary, String, Text
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, LargeBinary, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from po_dashboard.db.base import Base, UTCDateTime, utcnow
@@ -12,7 +12,10 @@ from po_dashboard.db.base import Base, UTCDateTime, utcnow
 
 class AppUser(Base):
     __tablename__ = "app_user"
-    __table_args__ = (CheckConstraint("role in ('admin', 'buyer')", name="role_known"),)
+    __table_args__ = (
+        CheckConstraint("role in ('admin', 'buyer')", name="role_known"),
+        Index("uq_app_user_entra_oid", "entra_oid", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -23,6 +26,8 @@ class AppUser(Base):
     totp_confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     last_totp_step: Mapped[int | None] = mapped_column(Integer, default=None)
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    entra_oid: Mapped[str | None] = mapped_column(String(36), default=None)  # Microsoft's lasting id (§19.3)
+    break_glass: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     must_change_password: Mapped[bool] = mapped_column(default=False)
     temp_password_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
@@ -38,6 +43,7 @@ class SignInSession(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)  # SHA-256 hex; the token is never stored
     stage: Mapped[str] = mapped_column(String(8))
+    began: Mapped[str] = mapped_column(String(12), default="password", server_default="password")  # or "microsoft"
     csrf_token: Mapped[str] = mapped_column(String(64))
     last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime)

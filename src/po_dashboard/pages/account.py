@@ -6,7 +6,7 @@ import secrets
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from po_dashboard import __version__
 from po_dashboard.auth import passwords, service
-from po_dashboard.auth.gate import SESSION_COOKIE, SIGN_IN_COOKIE, cookie_value
+from po_dashboard.auth.gate import SIGN_IN_COOKIE, cookie_value
 from po_dashboard.db.base import utcnow
 from po_dashboard.db.models import AppUser, SignInSession
 from po_dashboard.extraction import queue, review
@@ -33,6 +33,11 @@ from po_dashboard.scheduler.scanner import last_scan
 router = APIRouter()
 
 
+def _passwords_only(request: Request) -> None:
+    if request.app.state.settings.microsoft_sign_in:
+        raise HTTPException(404)
+
+
 def _page(request: Request, name: str, status: int = 200, **extra: object) -> HTMLResponse:
     templates: Jinja2Templates = request.app.state.templates
     return templates.TemplateResponse(request, name, context(request, **extra), status_code=status)
@@ -43,6 +48,8 @@ def sign_in_page(request: Request, db: Db) -> Response:
     state = request.scope.get("state", {})
     if state.get("user_id"):
         return RedirectResponse("/change-password" if state.get("stage") == "pending" else "/", status_code=303)
+    if request.app.state.settings.microsoft_sign_in:
+        return _page(request, "sign_in.html", error=None)
     headers = {k.lower(): v for k, v in request.scope["headers"]}
     token = cookie_value(headers, SIGN_IN_COOKIE) or secrets.token_urlsafe(32)
     no_accounts = db.scalar(select(AppUser.id).limit(1)) is None
@@ -52,7 +59,7 @@ def sign_in_page(request: Request, db: Db) -> Response:
     return response
 
 
-@router.post("/sign-in")
+@router.post("/sign-in", dependencies=[Depends(_passwords_only)])
 def sign_in(request: Request, db: Db, email: Annotated[str, Form()], password: Annotated[str, Form()]) -> Response:
     settings = request.app.state.settings
     try:
@@ -76,16 +83,17 @@ def sign_out(request: Request, db: Db) -> Response:
         assistant.forget_sign_in(request)  # the sign-in's answers, kept in memory, go with it (DEF-029)
         service.sign_out(db, row, client_address=client_address(request))
     response = RedirectResponse("/sign-in", status_code=303)
-    response.delete_cookie(SESSION_COOKIE, path="/")
+    settings = request.app.state.settings
+    response.delete_cookie(settings.session_cookie, path="/", secure=settings.https)
     return response
 
 
-@router.get("/change-password", response_class=HTMLResponse)
+@router.get("/change-password", response_class=HTMLResponse, dependencies=[Depends(_passwords_only)])
 def change_password_page(request: Request, user: CurrentUser) -> HTMLResponse:
     return _page(request, "change_password.html", me=user, error=None)
 
 
-@router.post("/change-password")
+@router.post("/change-password", dependencies=[Depends(_passwords_only)])
 def change_password(
     request: Request, db: Db, user: CurrentUser,
     current: Annotated[str, Form()], new: Annotated[str, Form()], again: Annotated[str, Form()],
