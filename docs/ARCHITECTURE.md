@@ -1400,7 +1400,7 @@ profile's rules when it is built, and the app refuses to start on any mismatch, 
 | Listens on | 127.0.0.1 | 127.0.0.1, behind Tailscale on the same machine | 127.0.0.1, behind Caddy on the same machine |
 | HTTPS and Secure cookie | off (loopback only) | required (Tailscale's certificate) | required (Caddy) |
 | Host names it answers to | loopback | plus the PC's tailnet name | plus the public name |
-| Sign-in | the app's | the app's, behind Tailscale's sign-in with the client's Microsoft accounts and their MFA | Entra with MFA checked in the token; one local break-glass admin with a second factor (GL-7) |
+| Sign-in | the app's | the app's, behind Tailscale's sign-in with the client's Microsoft accounts and their MFA | Entra with MFA checked in the token; one break-glass admin with a password and a 6-digit code, closed until opened on the server (§19.3) |
 | Reader | the macOS sandbox | the reader container | the reader container |
 | Secrets | Keychain | read-only files (§18.4) | read-only files |
 | Mail | Gmail (test) or a folder | Graph, one mailbox (§18.5) | Graph, one mailbox |
@@ -1594,7 +1594,7 @@ and raises no alert.
 
 ### 18.11 Left for production or later
 
-Entra sign-in, Caddy, rate limits at the proxy, monitoring and separate-account backups (GL-7; designed in §19); Phase 10's designs
+Entra sign-in, Caddy, monitoring and separate-account backups (GL-7; designed in §19); Phase 10's designs
 (PD-10.0); the malware scan (still Open, §10); Litestream, only if the client wants a smaller recovery window than a
 night.
 
@@ -1702,27 +1702,88 @@ The design is then the same except that the secrets are files on the disk and th
   would decrypt every page, which the client has not approved); Microsoft Entra application proxy (its connector runs on
   Windows Server); Azure Bastion for admin access (its own monthly price is several times the server's).
 
-**Variant Q's sign-in (PT-B.2):**
-- **In the app,** through MSAL, which the Graph connector already uses: the authorization-code flow with PKCE, `state`
-  and `nonce`. It is a separate app registration from the Graph one: delegated `openid profile email` only, single
-  tenant (the client's tenant id only). It signs in to Entra with a certificate held in the Key Vault.
-- **The token is checked by code:** signature, issuer, audience, the tenant id, the nonce, and **`amr` contains `mfa`**.
-  Entra's v2 tokens carry `amr` only when the registration asks for it as an optional claim, so the template sets it
-  and a test proves that a token without `mfa` is refused.
-- **A valid account is not enough:** the person must already be in the app's People list. An admin enters their email;
-  the first sign-in binds the token's object id (`oid`), and later sign-ins match on `oid`, not on the email.
-- **No password-only route:** in the production profile only the one break-glass admin has a password, and that
-  sign-in also needs the 6-digit code (DEC-34's columns). Its use raises a banner and is audited. Everyone else signs in
-  only through Entra.
-- **The client's policy:** MFA for this app through Conditional Access if their licence includes it (Entra ID P1, in
-  Microsoft 365 Business Premium or E3/E5; OPEN-53), otherwise through Security Defaults. The app's `amr` check holds
-  either way.
-- **Rate limits:** passwords are typed at Microsoft, not at the app, so the attack surface left is the break-glass
-  sign-in and the callback. The app's existing failure count and lockout cover the first; `state` and `nonce` cover the
-  second. Standard Caddy has no rate-limit module, and a third-party plugin means a custom build. Recommended: no
-  plugin, the app's own limits on its two sign-in routes, and Caddy's size and time limits. Decided in PT-B.2.
-- The profile table (§18.3) gains: production listens behind Caddy (Q) or Tailscale (P); the public name or the
-  tailnet name is the only host it answers to.
+**Variant Q's sign-in (PT-B.2; corrected 2026-12-18, DEC-109).** Everything here applies in the `production` profile only.
+`local` and `pilot` keep today's sign-in, and a test holds that. Variant P runs with the `pilot` profile.
+
+*The registration.* Separate from the Graph one: one tenant, one return address, delegated `openid profile email` only, and
+a certificate from the Key Vault, never a client secret. "Assignment required" is on, so only people the client's
+administrator assigned get a token (Microsoft exempts Global Administrators; People stops them). It asks for two optional
+claims in the ID token: `amr` (how the person signed in) and `acct` (member or guest).
+
+*The flow.*
+1. `/sign-in` shows one link, "Sign in with Microsoft", to `/sign-in/microsoft`. That makes the `state`, the nonce and the PKCE
+   verifier through MSAL and puts them in a cookie: encrypted with a key made when the app starts, 10 minutes, `HttpOnly`,
+   `Secure`, `SameSite=Lax` (it must come back from Microsoft). Nothing is kept on the server, so strangers cannot fill its
+   memory. A restart only means starting again.
+2. Microsoft returns to `/sign-in/microsoft/callback` with a code. The app compares `state` with the cookie, deletes the cookie,
+   and exchanges the code through MSAL: at most four at once, 10 seconds each. The return address is built from the
+   configured public name, never from the request's `Host`.
+3. The token is checked (below) and the person found. The answer is a small page that moves on to `/` by itself, not a redirect:
+   the session cookie is `SameSite=Strict`, and a browser does not send it on a redirect that began at Microsoft.
+
+*The token check is the app's own.* MSAL does not validate ID tokens (since 1.38), so `auth/entra.py` does, with PyJWT:
+- signed with RS256 by a key from `login.microsoftonline.com/<tenant id>/discovery/v2.0/keys`; no other algorithm, host or key;
+- `iss` is that tenant's v2.0 issuer, `tid` the tenant, `aud` the registration; `exp` and `nbf` hold within two minutes; the nonce matches;
+- **`amr` contains `mfa`,** `acct` is 0 (not a guest) and `oid` is there. A missing claim is a refusal, never a pass.
+
+*Who gets in.* A valid Microsoft account is not enough: the person must be in People and not disabled.
+- An admin adds an email and a role, with no password. At the first sign-in the Microsoft user name is compared with that email once, and the
+  `oid` is stored. From then on only `oid` counts: Microsoft says not to authorise by a name or an email, because both can change hands.
+- The server's `user create-admin <email>` makes the first admin, with no password. People brought from the pilot are linked the same way, and
+  their old passwords are never accepted.
+- Password sign-in, changing a password, resets and temporary passwords are off. A refusal says what to do in plain words. It is
+  audited only when the token itself was genuine, so a stranger cannot fill the audit trail with made-up callbacks.
+
+*The client's MFA policy (OPEN-57).* The app refuses a sign-in without `mfa`. Security Defaults do not ask every time, so the client
+needs Conditional Access for this app (Entra ID P1, part of Microsoft 365 Business Premium), or per-user MFA. This is settled before go-live (OPEN-53 (e)).
+
+*The break-glass admin (OPEN-56),* for the day Microsoft sign-in fails:
+- **Closed by default.** `/sign-in/emergency` answers 404 until `po-dashboard break-glass open` is run on the server; it closes by itself after an hour,
+  or with `break-glass close`. The owner's support user gets that command (§18.12), because the Azure portal needs the same Microsoft sign-in that is down.
+- **One account,** with no email to guess: the page asks for a password (argon2id) and a 6-digit code (RFC 6238, one step of drift, each code once).
+  An admin signed in through Entra sets the password in People. The code's secret is in the Key Vault (`break-glass-code-secret`) and the password's
+  hash in the database, so neither place holds both. The client holds the password and the phone; the owner can open the page but not sign in.
+- **No recovery codes:** a lost phone means a new secret in the vault and a restart. It does not count as the "other admin" in the last-admin rule.
+- The lockout works as for any password; opening the page again clears it. Opening it, each try and each sign-in are audited, and every admin sees a
+  banner while the page is open and for 7 days after a break-glass sign-in.
+
+*Limits.* Standard Caddy has no rate limiter and a plugin means a custom build, so there is none. What a stranger can reach is the sign-in page, the
+two Microsoft routes and `/health`: while the break-glass page is closed, no password is checked and nothing is stored. Caddy caps size and time, and the app caps token exchanges.
+
+*Sessions* keep their rules (30 minutes idle, 12 hours at most). Someone removed in Entra can therefore keep an open session that long, unless an admin
+disables them in People, which ends it at once. Sign-out ends the app's session, not Microsoft's, and the next sign-in asks which account to use.
+In production the session cookie is named `__Host-po_session`, which a browser accepts only over HTTPS and only from this exact host.
+
+*Stored (migration 0016, columns added only):* on a person, the Microsoft object id (unique) and whether it is the break-glass account; on a session, how it
+began. The password column cannot be empty, so people without one hold a marker that no password matches.
+
+**Caddy (PT-B.2).** A third container, only in `deploy/compose.production.yaml`, on the host's network, pinned by digest, with a read-only root and the
+fewest rights it runs with.
+- Port 443 over TCP only, so HTTP/1.1 and HTTP/2; the certificate by the TLS-ALPN challenge. Its admin interface is off.
+- It passes on only the configured name, replaces any `X-Forwarded-For` a visitor sends (so the audit trail shows the real address), caps a request at 3 MB
+  (uploads are 2 MB) and limits slow requests. It serves no file. Its access log is off, because a callback's address holds a code.
+- **Its Go code must have the fixes of 2026-12-08** (Go 1.27.5 or 1.26.12). Caddy 2.11.9 is older than them, and here that code does face the internet, so
+  restic's reason for waiting (DEC-108) does not apply. If no release has them, the image is built from source with a fixed Go. It joins the weekly scan and Dependabot.
+- **The web name:** one under the client's own domain is recommended. Azure's free name is not on the Public Suffix List, so Let's Encrypt may count it in one
+  weekly limit with every other `azure.com` name (OPEN-53 (g)).
+
+**Settings (production):** `PO_DASHBOARD_ENTRA_TENANT_ID` and `PO_DASHBOARD_ENTRA_CLIENT_ID`, both real ids (`common` and `organizations` are refused), and exactly one
+public name. Without them, the two certificate secrets or the code secret, the app does not start.
+
+**Test cases for PT-B.2.** Each enters `test-evidence/test_record.toml` with its tests as its step is built, because the record refuses a case whose tests do not exist.
+
+| Case | What it proves | Step |
+|---|---|---|
+| TC-SEC-10 | A Microsoft token is refused for each thing wrong with it: signature, algorithm, key, issuer, tenant, audience, nonce, time, no `mfa`, a guest, a missing claim | PT-B.2.1 |
+| TC-SEC-11 | Only a person in People gets in. The first sign-in links them once; after that a changed or reused email gives nobody access | PT-B.2.2 |
+| TC-SEC-12 | A callback with no cookie, an old one, another browser's or a wrong `state` is refused; no code, token or state is in a log, the database or a page | PT-B.2.2 |
+| TC-SEC-13 | In production no password route works except break-glass; `local` and `pilot` sign in as before | PT-B.2.2 |
+| TC-SEC-14 | Break-glass is closed by default, opens for one hour, needs both factors, takes a code once, locks, is audited and shows a banner | PT-B.2.3 |
+| TC-OPS-24 | Caddy answers on 443 only, with no admin interface; a forged address header, an oversized request and a wrong host name get nowhere | PT-B.2.4 |
+| TC-OPS-25 | The registration file asks for one tenant, one return address, three scopes and the two claims, and nothing else | PT-B.2.5 |
+| TC-SIGN-nn | In Chrome, through the real Caddy with a pretend Microsoft: sign-in, each refusal in plain words, break-glass, sign-out | PT-B.2.6 |
+
+**Only the rehearsal can prove (PT-B.4), and checks first:** that real Entra ID tokens carry `amr` and `acct` as Microsoft documents, and that a real certificate is issued.
 
 ### 19.4 Secrets on Azure
 
@@ -1731,11 +1792,13 @@ The design is then the same except that the secrets are files on the disk and th
 - **The VM's managed identity** has the Key Vault Secrets User role on this one vault. At boot, a small systemd service
   (in the private deploy repository) asks the Azure metadata service for a token, reads each secret, and writes it into
   `/run/secrets` (memory only, mode 0400, the app's user) before Docker starts. `FileSecrets` (§18.4) does not change.
-  Nothing secret is on the disk, so a copied disk holds none.
+  Nothing secret is on the disk, so a copied disk holds none. **One exception (PT-B.2):** Caddy keeps its certificate's private
+  key on the data disk, in a folder the app cannot read, so that a restart does not ask for a new certificate each time.
+  It opens no data, is not in the backups, and can be revoked and replaced in minutes.
 - **Who sets them:** the client's administrator (Key Vault Secrets Officer), or the owner while installing if given the
   role (OPEN-51), typing each value at a hidden prompt. To rotate a secret: a new version in the vault, then a restart.
 - **The secrets:** as in the pilot (`anthropic-api-key`, `graph-certificate-pem`, `graph-certificate-thumbprint`,
-  `backup-password`), plus the sign-in registration's certificate in variant Q. The backup storage needs no secret: the
+  `backup-password`), plus in variant Q `entra-certificate-pem`, `entra-certificate-thumbprint` and `break-glass-code-secret`. The backup storage needs no secret: the
   VM's identity writes to it (§19.5).
 - **The metadata service** answers any process on the VM, including the app container on the host network. That gives
   the app nothing it does not already hold, beyond writing backups, which it does anyway. The reader has no network and
@@ -1870,5 +1933,6 @@ The design is then the same except that the secrets are files on the disk and th
 Open an Azure subscription in their tenant, and a second one for backups. Their administrator runs the two
 deployments, because they make role assignments and locks (OPEN-55). Give the owner the install role for the
 install (OPEN-51). In variant Q: consent to the sign-in registration, add the DNS name (a name under their own domain,
-or Azure's free name), and set the Conditional Access policy if their licence has it. Sign the client agreement
+or Azure's free name), and turn on a policy that asks for MFA at every sign-in to this app: Conditional Access, or per-user
+MFA without it (OPEN-57). Keep the break-glass password and phone somewhere safe. Sign the client agreement
 (GL-7), which this design does not cover.

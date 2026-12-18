@@ -120,7 +120,7 @@ What has changed since 2026-11-11, by theme, and what the repository's settings 
 | Supply chain and release | Actions pinned by commit and updated by Dependabot; the lock file checked in CI; images pinned by digest; a release workflow that needs a green CI on the commit; secret scanning and push protection are **on**; weekly scans of the workflows (zizmor) and of known vulnerabilities (OSV-Scanner); the whole history scanned once with Gitleaks (TC-SEC-07 to 09). The runtime image upgrades every Debian package at build and takes restic from its pinned release; any issue with a published fix fails the scan (one accepted until 2027-03-01, in `osv-scanner.toml`) (TC-SEC-08) | **Dependabot security updates are off** and the main branch has **no protection** (no required checks): the owner's call, see below |
 | Observability | One log with ids and counts only, a request id on every response, the health banner, the support bundle and the watch (§18) | An alert from the app to a phone (the app sends nothing, DEC-07) |
 | CI/CD | A macOS job and a Linux job (the whole suite through the reader container) on every push | A tagged image (first tag waits for the client visit) |
-| Rate limiting, caching, queues | Unchanged: not needed for a few people on one machine; the model queue is one call at a time | Rate limits at the proxy for production (GL-7) |
+| Rate limiting, caching, queues | Unchanged: not needed for a few people on one machine; the model queue is one call at a time | Production: the app limits its own sign-in routes, no plugin at the proxy (DEC-109) |
 
 **Two settings for the owner to decide** (neither is changed without a yes): (1) turn on *Dependabot security updates* for
 the repository, so GitHub opens a pull request when a dependency has a published vulnerability (the weekly version
@@ -188,7 +188,7 @@ says what proves it; nothing marked done is a promise about the PC itself, which
 7. **The tag `v0.1.0`**, which is the release workflow's first real run; it now waits for all four checks.
 
 **1. Traffic and edge.** Rate limiting: **done** for sign-in (failed attempts counted by the database, lockout); **L**
-at the proxy for production (GL-7). Load balancer, API gateway, CDN, edge caching, WAF, DDoS, HTTP/2 and 3, gRPC, TCP vs
+for production, in the app's own sign-in routes, not at the proxy (DEC-109). Load balancer, API gateway, CDN, edge caching, WAF, DDoS, HTTP/2 and 3, gRPC, TCP vs
 UDP: **NA** (one machine, no public address; Funnel is never used). Reverse proxy: **done** for the pilot (Tailscale
 `serve` on the same machine); Caddy is **L** (GL-7). DNS: **done**, the PC's tailnet name, checked by the install
 script's `--host` and by `tailscale-setup.sh`. CORS: **NA** (same origin; no CORS headers is the right setting).
