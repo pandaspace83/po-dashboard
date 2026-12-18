@@ -64,6 +64,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-056](#def-056) | 12/11/2026 | [TC-EVT-04](TEST_CASES.md#tc-evt-04) | Low | Five PO-page cases read the Shipments and tracking table instead of the lines table | Fixed and retested |
 | [DEF-057](#def-057) | 12/11/2026 | [TC-PIMP-06](TEST_CASES.md#tc-pimp-06) | Low | The made-up QuickBooks report closed the sample POs that later cases still use | Fixed and retested |
 | [DEF-058](#def-058) | 12/11/2026 | [TC-QB-13](TEST_CASES.md#tc-qb-13) | Medium | A line whose item name differs from QuickBooks' is closed while QuickBooks still lists it as open | Fixed and retested |
+| [DEF-059](#def-059) | 15/12/2026 | [TC-SEC-03](TEST_CASES.md#tc-sec-03) | Low | The huge-sheet test failed once on Linux because refusing the file took longer than its 5 seconds | Open |
 
 <a id="def-001"></a>
 
@@ -1426,3 +1427,25 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** A listed PO's lines are closed by name only when every item the report lists for it matches a line in the app; otherwise nothing on it is closed and it is named under 'Left open'. Full names are compared first (case and spacing ignored), and the name without QuickBooks' parent only when it is unambiguous. The old comparison also failed the other way: 'Bolts:M8', 'Nuts:M8' and 'Washers:M8' were all 'm8', so a Washers line QuickBooks had finished was never closed. DEC-104 (6) and ARCHITECTURE 4 updated. 3 new tests, each failing on the old code. Commit (this branch).
 
 **Retest:** 12/11/2026, Claude: test_quickbooks.py passes, including the 3 new tests; they fail on the code before the fix.
+
+
+<a id="def-059"></a>
+
+## DEF-059: The huge-sheet test failed once on Linux because refusing the file took longer than its 5 seconds
+
+**Found:** 15/12/2026 by GitHub Actions, the linux job on main (run 49577014369); logged by Claude on 18/12/2026 · **Case:** TC-SEC-03 · **Browser:** None: an automated test · **Severity:** Low · **Status:** Open
+
+**Steps to reproduce**
+
+1. Run the whole suite on Linux with documents read through the reader container (TC-OPS-16).
+2. test_sheets.py::test_a_sheet_that_claims_to_be_huge_is_cut_off_quickly.
+
+**Expected:** The workbook is refused with 'More than 5000 rows' in under 5 seconds.
+
+**Actual:** It was refused, but after about 7.7 seconds, so the time assertion failed.
+
+**Cause:** Not established. The same job passed on the next commit, which points to a slow shared runner.
+
+**Fix:** None yet. Not committed yet.
+
+**Retest:** Not yet: it passed in later runs, which does not show the cause.

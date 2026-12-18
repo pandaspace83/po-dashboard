@@ -669,7 +669,8 @@ tests passing is not the same as a rule being right (DEF-058), the pilot's code 
 owner's.
 
 **Order.** PT-B.0 and PT-C.0 first (docs, on Opus), then PT-B.1 to PT-B.4 (Sonnet), then PD-10.0. The owner's go-ahead is needed
-for each design before its code. Housekeeping that cannot wait: the accepted advisories end on 2026-12-25 (DEC-105).
+for each design before its code. Housekeeping with a date: the accepted restic advisories end on 2027-01-31 (DEC-108;
+the `orjson` ones went on 2026-12-18).
 
 ## The open PO report closes finished orders (owner, 2026-12-11; DEC-104)
 
