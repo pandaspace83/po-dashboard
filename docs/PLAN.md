@@ -639,8 +639,49 @@ and never touches what is installed.
   cannot make role assignments or locks, so someone who is Owner of the group runs the deployment: the client's
   administrator (the owner, 2026-12-18; OPEN-55). PT-B.5's install notes must say so.
 - [ ] PT-B.2 Caddy in front of the app and Entra sign-in with MFA checked in the token, plus one local break-glass admin with a
-  second factor (ARCHITECTURE 18.3, GL-7). The `production` profile's rules.
-- [ ] PT-B.3 Backups to a separate account; rate limits at the proxy; monitoring that reaches the owner (the app sends nothing).
+  second factor (ARCHITECTURE 18.3, GL-7). The `production` profile's rules. **Planned 2026-12-18 on Opus; the owner the same
+  day: go ahead, OPEN-56 and OPEN-57 as proposed (DEC-109).** Built on made-up accounts; nothing is deployed. All of it works in the
+  `production` profile only: `local` and `pilot` sign in as today, and a test holds that, because the pilot's tag is not made yet.
+
+  **What the planning found (it corrects ARCHITECTURE §19.3 in PT-B.2.0):**
+  1. MSAL does not check the sign-in token (from 1.38; 1.39.0 is installed, and its source says the app must). The app
+     checks it with PyJWT, which MSAL already brings in.
+  2. Microsoft documents `amr` as an optional claim for v2.0 sign-in tokens, so the design's MFA check stands. Under
+     Security Defaults, though, Microsoft decides when to ask for MFA, so a person can arrive without `mfa` and be
+     refused (OPEN-57).
+  3. Microsoft says never to authorise by email or user name. The email is used once, to link a person an admin already
+     added; after that only `oid` counts. Guest accounts are refused (`acct`).
+  4. The session cookie is `SameSite=Strict`, so it is not sent on the way back from Microsoft. The callback answers with
+     a page that moves on by itself, as the mailbox connection does.
+  5. A public password page would let anyone lock the emergency account or make the server compute argon2 hashes (OPEN-56).
+  6. Caddy 2.11.9 (2026-11-05) is older than Go's fixes of 2026-12-08, and some of those are in the web-server code a proxy
+     runs. restic's reason for accepting them does not hold here.
+  7. Azure's free web name is not on the Public Suffix List, so Let's Encrypt may count it with every other `azure.com`
+     name. A name under the client's own domain avoids that (OPEN-53 (g)).
+
+  - [x] PT-B.2.0 (2026-12-18) Docs first (DEC-25): §19.3, §19.4 and the §18.3 table corrected, DEC-109, the test cases listed in §19.3.
+  - [ ] PT-B.2.1 **The token check,** a module with no web code. Only RS256, with keys from the client's tenant address; issuer,
+    audience, tenant, nonce and times; `amr` has `mfa`; `acct` is 0; `oid` present. One test for each way to be refused.
+  - [ ] PT-B.2.2 **Sign-in with Microsoft:** start and callback routes (code flow, PKCE, the app's certificate). The state travels
+    in a short-lived encrypted cookie, so strangers cannot fill the server's memory. The return address comes from the
+    settings, never from the request. People are added with no password and linked at first sign-in. Migration 0016 only
+    adds columns. Password sign-in, resets and temporary passwords are off. The tenant id must be a real id, not `common`.
+  - [ ] PT-B.2.3 **The break-glass admin** (OPEN-56): one account, a password and a 6-digit code, each code accepted once. The
+    code's secret is in the Key Vault and the password's hash in the database, so neither place holds both. No recovery
+    codes: a lost phone means a new secret in the vault. Using it is audited and raises a banner.
+  - [ ] PT-B.2.4 **Caddy:** a third container in a production compose file, pinned by digest, with a read-only root and as few rights as
+    it can run with. Port 443 only, its admin interface off, size and time limits, and no access log (the address of a callback
+    holds a code). No rate-limit plugin: the app limits its own sign-in routes. The image joins the weekly scan; if no release
+    has the Go fixes, it is built from source with a fixed Go. Its certificate key sits on the data disk: an exception to §19.4, written down.
+  - [ ] PT-B.2.5 **The app registration,** as a file and steps for the client's administrator: one tenant, one return address, `openid profile
+    email` only, the `amr` and `acct` claims, and only assigned people may sign in. A test reads the file.
+  - [ ] PT-B.2.6 **Proof:** the app behind the real Caddy on the Mac, with a pretend Microsoft, in Chrome: sign-in, each refusal in plain words,
+    break-glass, sign-out, and a forged address header not believed. Then a security review on Opus. **Not provable before
+    PT-B.4:** that real Entra tokens carry the claims, and a real certificate. Those are the rehearsal's first two checks.
+
+  **Known limits:** someone removed in Entra keeps an open session for up to 30 idle minutes, 12 hours at most, unless an admin
+  disables them in People. Sign-out ends the app's session, not Microsoft's. **Models:** PT-B.2.0 and the review on Opus, the build on Sonnet.
+- [ ] PT-B.3 Backups to a separate account (rate limits were settled in PT-B.2: none at the proxy, DEC-109); monitoring that reaches the owner (the app sends nothing).
 - [ ] PT-B.4 **A rehearsal in the owner's own Azure account** with made-up data only: no client name, no real mail, no client
   key. Before it starts: a spending limit and a budget alert set by the owner, the resource group named, and the teardown
   written. A spending limit exists only on a credit subscription; pay-as-you-go has budgets that warn only. **The owner,
