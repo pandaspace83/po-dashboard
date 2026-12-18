@@ -183,8 +183,8 @@ says what proves it; nothing marked done is a promise about the PC itself, which
 4. **The first run of the pilot's scripts at the PC:** the install script was rehearsed in Ubuntu, and the three
    PowerShell scripts have never run (no PowerShell on the Mac); their first run is at the PC.
 5. **A restore drill and a restart test on the PC** (E, C5), then the 24-hour soak with a restart.
-6. **Renew or fix the accepted advisories by 2026-12-25** (`orjson` x4 through LangGraph; restic's Go parts x7): the
-   scan fails again on that date by design (DEC-105).
+6. **Accepted advisories: done 2026-12-18** (DEC-108). `orjson` went out with LangGraph 1.3.4; restic's Go parts x7 are
+   accepted until 2027-01-31, when the scan fails again by design.
 7. **The tag `v0.1.0`**, which is the release workflow's first real run; it now waits for all four checks.
 
 **1. Traffic and edge.** Rate limiting: **done** for sign-in (failed attempts counted by the database, lockout); **L**
@@ -245,7 +245,7 @@ container).
 **9. Data lifecycle and versioning.** Migrations and schema versioning: **done** (a safety copy first; a newer database
 is refused). Backups and disaster recovery: **done** and rehearsed on the Mac; the drill on the PC is **N**. API
 versioning: **NA**. Semantic versioning: **N**, the tag `v0.1.0`. Dependency hell: **done** (lock file, upper bounds,
-Dependabot, weekly scans, the base images pinned by digest) with the 2026-12-25 expiry above.
+Dependabot, weekly scans, the base images pinned by digest), with restic's advisories accepted until 2027-01-31.
 
 **Standard practices (themes 10 to 14), changes since 2026-12-05.** Branch protection on `main` and Dependabot security
 updates: **now on** (10.4). The release workflow waits for all four checks, and the base images are pinned by digest
