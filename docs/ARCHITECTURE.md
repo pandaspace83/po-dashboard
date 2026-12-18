@@ -1723,7 +1723,7 @@ claims in the ID token: `amr` (how the person signed in) and `acct` (member or g
 
 *The token check is the app's own.* MSAL does not validate ID tokens (since 1.38), so `auth/entra.py` does, with PyJWT:
 - signed with RS256 by a key from `login.microsoftonline.com/<tenant id>/discovery/v2.0/keys`; no other algorithm, host or key;
-- `iss` is that tenant's v2.0 issuer, `tid` the tenant, `aud` the registration; `exp` and `nbf` hold within two minutes; the nonce matches;
+- `iss` is that tenant's v2.0 issuer, `tid` the tenant, `aud` the registration; `exp` and `nbf` hold within two minutes; the nonce matches (MSAL sends Microsoft its SHA-256);
 - **`amr` contains `mfa`,** `acct` is 0 (not a guest) and `oid` is there. A missing claim is a refusal, never a pass.
 
 *Who gets in.* A valid Microsoft account is not enough: the person must be in People and not disabled.
