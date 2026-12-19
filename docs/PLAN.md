@@ -674,7 +674,7 @@ and never touches what is installed.
     it can run with. Port 443 only, its admin interface off, size and time limits, and no access log (the address of a callback
     holds a code). No rate-limit plugin: the app limits its own sign-in routes. The image joins the weekly scan; if no release
     has the Go fixes, it is built from source with a fixed Go. Its certificate key sits on the data disk: an exception to §19.4, written down.
-  - [ ] PT-B.2.5 **The app registration,** as a file and steps for the client's administrator: one tenant, one return address, `openid profile
+  - [x] PT-B.2.5 (done 2026-12-19; TC-OPS-25; not tried against a real tenant) **The app registration,** as a file and steps for the client's administrator: one tenant, one return address, `openid profile
     email` only, the `amr` and `acct` claims, and only assigned people may sign in. A test reads the file.
   - [ ] PT-B.2.6 **Proof:** the app behind the real Caddy on the Mac, with a pretend Microsoft, in Chrome: sign-in, each refusal in plain words,
     break-glass, sign-out, and a forged address header not believed. Then a security review on Opus. **Not provable before

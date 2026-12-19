@@ -65,6 +65,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-057](#def-057) | 12/11/2026 | [TC-PIMP-06](TEST_CASES.md#tc-pimp-06) | Low | The made-up QuickBooks report closed the sample POs that later cases still use | Fixed and retested |
 | [DEF-058](#def-058) | 12/11/2026 | [TC-QB-13](TEST_CASES.md#tc-qb-13) | Medium | A line whose item name differs from QuickBooks' is closed while QuickBooks still lists it as open | Fixed and retested |
 | [DEF-059](#def-059) | 15/12/2026 | [TC-SEC-03](TEST_CASES.md#tc-sec-03) | Low | The huge-sheet test failed once on Linux because refusing the file took longer than its 5 seconds | Open |
+| [DEF-060](#def-060) | 19/12/2026 | [TC-OPS-14](TEST_CASES.md#tc-ops-14) | Low | A reader test failed once on macOS: the app said the reader container had not passed its self-check | Open |
 
 <a id="def-001"></a>
 
@@ -1449,3 +1450,25 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** None yet. Not committed yet.
 
 **Retest:** Not yet: it passed in later runs, which does not show the cause.
+
+
+<a id="def-060"></a>
+
+## DEF-060: A reader test failed once on macOS: the app said the reader container had not passed its self-check
+
+**Found:** 19/12/2026 by GitHub Actions, the macOS job on PR #31 (run 50428177303); logged by Claude · **Case:** TC-OPS-14 · **Browser:** None: an automated test · **Severity:** Low · **Status:** Open
+
+**Steps to reproduce**
+
+1. Run the whole suite on macOS.
+2. test_reader_service.py::test_the_app_reads_through_the_reader_once_it_has_passed_its_probe.
+
+**Expected:** The app's probe of the stand-in reader passes and the document's text comes back.
+
+**Actual:** ReaderUnavailable: 'the reader container is missing or did not pass its self-check'. 2,185 tests passed, this one failed.
+
+**Cause:** Not established. The PR changed no reader code, the same commit passed on Linux, the rerun passed, and 40 local runs of the file passed. The test waits at most 10 seconds for the stand-in's socket and does not fail if it never answers, which is one thing to look at.
+
+**Fix:** None yet. Not committed yet.
+
+**Retest:** Not yet: the rerun passed, which does not show the cause.

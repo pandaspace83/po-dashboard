@@ -2813,6 +2813,18 @@ tests = ["test_front_door.py::test_the_front_door_has_no_admin_interface_no_acce
 result = "18/12/2026, Claude: the 4 tests pass, and every check of scripts/caddy_check.sh passed on the Mac (Docker, aarch64). Not proved: a real certificate, the host's network on Ubuntu, and the real app behind it (PT-B.2.6, PT-B.4)."
 
 [[case]]
+id = "TC-OPS-25"
+area = "Operations"
+title = "The sign-in registration asks for one tenant, one return address, three scopes and two claims, and nothing else"
+priority = "High"
+kind = "automated"
+refs = ["GL-7", "PT-B.2.5", "DEC-109", "ARCHITECTURE 19.3"]
+steps = ["uv run pytest tests/test_entra_registration.py"]
+expected = "deploy/azure/entra-app.json is for one tenant only, with one return address (the app's callback), the delegated openid, profile and email permissions, the acct and amr claims in the ID token, no token in an address and nothing else. The steps turn on assignment required, admin consent and a second factor, use a certificate and never a client secret, and name the secrets the app reads."
+tests = ["test_entra_registration.py::test_the_registration_is_for_one_tenant_and_one_return_address_the_app_answers", "test_entra_registration.py::test_the_registration_asks_to_sign_people_in_and_for_nothing_more", "test_entra_registration.py::test_the_registration_asks_for_the_two_claims_the_token_check_needs", "test_entra_registration.py::test_the_steps_turn_on_assignment_and_a_second_factor_and_name_the_secrets_the_app_reads"]
+result = "19/12/2026, Claude: the 4 tests pass. Not proved: that Microsoft accepts the file and the steps work in a real tenant (PT-B.4)."
+
+[[case]]
 id = "TC-AI-07"
 area = "Reading documents (model)"
 title = "The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown"
@@ -4566,3 +4578,21 @@ fix = "None yet."
 fix_commit = ""
 retest = "Not yet: it passed in later runs, which does not show the cause."
 status = "Open"
+
+[[defect]]
+id = "DEF-060"
+found = "19/12/2026"
+found_by = "GitHub Actions, the macOS job on PR #31 (run 50428177303); logged by Claude"
+case = "TC-OPS-14"
+browser = "None: an automated test"
+severity = "Low"
+title = "A reader test failed once on macOS: the app said the reader container had not passed its self-check"
+steps = ["Run the whole suite on macOS.", "test_reader_service.py::test_the_app_reads_through_the_reader_once_it_has_passed_its_probe."]
+expected = "The app's probe of the stand-in reader passes and the document's text comes back."
+actual = "ReaderUnavailable: 'the reader container is missing or did not pass its self-check'. 2,185 tests passed, this one failed."
+cause = "Not established. The PR changed no reader code, the same commit passed on Linux, the rerun passed, and 40 local runs of the file passed. The test waits at most 10 seconds for the stand-in's socket and does not fail if it never answers, which is one thing to look at."
+fix = "None yet."
+fix_commit = ""
+retest = "Not yet: the rerun passed, which does not show the cause."
+status = "Open"
+
