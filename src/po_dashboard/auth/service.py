@@ -27,7 +27,7 @@ TOUCH_EVERY = timedelta(seconds=60)  # last_seen is written at most this often
 ABSOLUTE = timedelta(hours=12)
 PENDING = timedelta(minutes=10)
 TEMP_PASSWORD_LIFETIME = timedelta(hours=72)
-ROLES = ("admin", "buyer")
+ROLES = ("buyer", "admin")  # fewest rights first: a form offers the first one (DEF-062)
 NO_PASSWORD = "!microsoft"  # noqa: S105  # the password column of a person who has none: nothing matches it
 
 

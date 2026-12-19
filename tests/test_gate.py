@@ -300,6 +300,15 @@ def test_admin_adds_a_person_and_sees_the_temporary_password_once(admin_client: 
     assert sign_in(new_client(env[0]), "new@example.com", secret).headers["location"] == "/change-password"
 
 
+def test_adding_a_person_offers_the_role_with_the_fewest_rights_first(admin_client: TestClient) -> None:
+    """DEF-062: an admin who types an email and presses Add must not make another admin by accident."""
+    page = admin_client.get("/admin/users").text
+    form = page.split('action="/admin/users/create"')[1].split("</form>")[0]
+    options = re.findall(r'<option value="(\w+)"([^>]*)>', form)
+    chosen = [value for value, rest in options if "selected" in rest] or [options[0][0]]  # what a browser sends
+    assert chosen == ["buyer"] and sorted(value for value, _ in options) == ["admin", "buyer"]
+
+
 def test_admin_screens_show_errors_not_crashes(admin_client: TestClient) -> None:
     dup = post(admin_client, "/admin/users/create", {"email": "buyer@example.com", "role": "buyer"})
     assert dup.status_code == 400 and "already has an account" in dup.text

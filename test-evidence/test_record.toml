@@ -135,9 +135,9 @@ title = "An admin adds a person and sees the temporary password once"
 priority = "Critical"
 kind = "browser"
 refs = ["PD-1.9b", "ARCHITECTURE §10.1"]
-steps = ["As boss, open People.", "Add buyer@example.com as a buyer.", "Click People again."]
-expected = "A 20-character temporary password is shown once. After clicking People again it is gone and cannot be shown again. Reload repeats nothing."
-tests = ["test_gate.py::test_admin_adds_a_person_and_sees_the_temporary_password_once", "test_gate.py::test_a_reload_after_adding_a_person_repeats_nothing", "test_gate.py::test_the_shown_password_expires_and_belongs_to_one_admin"]
+steps = ["As boss, open People.", "Type buyer@example.com and press Add without touching Role.", "Click People again."]
+expected = "The person is added as a buyer, not an admin. A 20-character temporary password is shown once. After clicking People again it is gone and cannot be shown again. Reload repeats nothing."
+tests = ["test_gate.py::test_adding_a_person_offers_the_role_with_the_fewest_rights_first", "test_gate.py::test_admin_adds_a_person_and_sees_the_temporary_password_once", "test_gate.py::test_a_reload_after_adding_a_person_repeats_nothing", "test_gate.py::test_the_shown_password_expires_and_belongs_to_one_admin"]
 was = "Sign-in check #6, #7"
 owner = "Pass 11/04/2026 (Safari, Chrome)"
 
@@ -4674,6 +4674,78 @@ steps = ["Signed in as an admin, open People, type an email and press Add withou
 expected = "The person gets the role with the least rights, buyer."
 actual = "The person is added as an admin."
 cause = "ROLES is ('admin', 'buyer') and the form's list selects its first entry. It is the same in every profile."
+fix = "The list of roles starts with the one with the fewest rights, buyer, so both the form and any later list offer it first. The browser cases TC-SIGN-04 and TC-SIGN-12 now add a person without touching the role."
+fix_commit = "(this branch)"
+retest = "19/12/2026, Claude: the new test fails on the old code and passes on the fix; TC-SIGN-04 and TC-SIGN-12 pass in Chrome."
+retest_evidence = "screenshots/TC-SIGN-04.png"
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-063"
+found = "19/12/2026"
+found_by = "Claude, security review of the cloud sign-in (on Opus)"
+case = "TC-SIGN-14"
+browser = "None: found by reading the code and by a script"
+severity = "High"
+title = "With Microsoft unreachable after a restart, presses of 'Sign in' stop the whole app, the emergency page included"
+steps = ["Production profile, the app just started, Microsoft not answering.", "60 people press 'Sign in with Microsoft'.", "Open /health, or the emergency page."]
+expected = "The sign-in says Microsoft could not be reached. Every other page answers as usual, above all the emergency page, which exists for this day."
+actual = "No page answered within 40 seconds. With a 1-second wait standing for the real 10, the emergency page took 20.6 seconds."
+cause = "auth/microsoft.py reads Microsoft's addresses when it is first used, with up to 10 seconds' wait and inside a lock. A failure is not remembered, so every press queues behind the lock and tries again, and together they hold all 40 of the app's worker threads. Once one call has worked after a start, this cannot happen until the next start."
+fix = "None yet: the owner decides."
+fix_commit = ""
+retest = "Not yet."
+status = "Open"
+
+
+[[defect]]
+id = "DEF-064"
+found = "19/12/2026"
+found_by = "Claude, security review of the cloud sign-in (on Opus)"
+case = "TC-OPS-24"
+browser = "None: found by reading the code and by a script"
+severity = "Medium"
+title = "On the cloud server, Caddy could read every secret in the Key Vault if it were taken over"
+steps = ["Read deploy/azure/cloud-init.yaml, main.bicep and compose.production.yaml. Not run on Azure."]
+expected = "The program that faces the internet can reach no secret of the app."
+actual = "Caddy is on the host's network and nothing stops it asking Azure's metadata service (169.254.169.254) for the server's identity, which may read every secret in the vault. Its own user and folder (ARCHITECTURE 19.4) do not help against that."
+cause = "ARCHITECTURE 19.4 accepts that any process can reach the metadata service, because the app already holds the secrets. That was written before Caddy, which holds none, was added."
+fix = "None yet: the owner decides."
+fix_commit = ""
+retest = "Not yet."
+status = "Open"
+
+
+[[defect]]
+id = "DEF-065"
+found = "19/12/2026"
+found_by = "Claude, security review of the cloud sign-in (on Opus)"
+case = "TC-OPS-04"
+browser = "None: found by reading the code and by a script"
+severity = "Medium"
+title = "An unexpected error writes its own text, and database values, to the container's log"
+steps = ["Make a page fail with an unexpected error whose message holds made-up document text, and a database statement with a made-up value.", "Read what the app writes to standard error, which Docker keeps and the support user's 'logs' shows."]
+expected = "Ids and counts only, never document text (OPERATIONS 18). The app's own log keeps to this."
+actual = "The made-up text and the database value are both in standard error, in the full error report. The pilot has this too."
+cause = "auth/gate.py records only the kind of error but passes the error on, and the web server (uvicorn) prints it in full. The database engine is not told to hide its values."
+fix = "None yet: the owner decides."
+fix_commit = ""
+retest = "Not yet."
+status = "Open"
+
+
+[[defect]]
+id = "DEF-066"
+found = "19/12/2026"
+found_by = "Claude, security review of the cloud sign-in (on Opus)"
+case = "TC-SIGN-12"
+browser = "None: found by reading the code and by a script"
+severity = "Low"
+title = "A stranger can keep people from signing in with Microsoft"
+steps = ["Production profile. Eight strangers send made-up codes to the return address without stopping, while a person signs in 20 times."]
+expected = "The person signs in."
+actual = "19 of the 20 sign-ins were refused with 'Too many sign-ins at once'. People already signed in were not affected."
+cause = "The four places for exchanging a code with Microsoft are shared by everyone. Nothing limits how many one address may take."
 fix = "None yet: the owner decides."
 fix_commit = ""
 retest = "Not yet."
