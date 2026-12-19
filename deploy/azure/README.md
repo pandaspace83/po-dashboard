@@ -8,6 +8,7 @@ deployment is the rehearsal in the owner's own Azure account (PT-B.4), with made
 | `main.bicep` | The app's resource group: network and rule, one public address, the VM with its two disks, Key Vault, alerts, budget |
 | `backup.bicep` | The backup storage, in a second subscription: versioning, soft delete, a lock, write access for the server's identity to one container |
 | `../compose.production.yaml`, `../caddy/` | The containers on the server: the app and reader of the pilot, and Caddy in front on 443 |
+| `entra-app.json`, `SIGN_IN.md` | The app registration for signing in, and the steps for the client's administrator |
 | `cloud-init.yaml` | The VM's first start: updates, Docker, the data disk, secrets from the Key Vault into memory, SSH off |
 | `*.example.bicepparam` | Placeholders only. The real parameter files live in the private deploy repository |
 
@@ -22,7 +23,7 @@ deployment is the rehearsal in the owner's own Azure account (PT-B.4), with made
    **The client's administrator runs it** (and step 4), as Owner of that group: the templates make role assignments
    and locks, which Contributor may not do (OPEN-55).
 4. Deploy `backup.bicep` into the backup subscription's group, giving it main's `vmPrincipalId` and `publicIpAddress`.
-5. Someone with the Key Vault Secrets Officer role sets the secrets (`anthropic-api-key`, `graph-certificate-pem`,
+5. The client's administrator registers the sign-in app ([SIGN_IN](SIGN_IN.md)). Someone with the Key Vault Secrets Officer role sets the secrets (`anthropic-api-key`, `graph-certificate-pem`,
    `graph-certificate-thumbprint`, `backup-password`, and for sign-in `entra-certificate-pem`,
    `entra-certificate-thumbprint` and `break-glass-code-secret`), typing each value at a hidden prompt. Add their address to
    `adminIps` for those minutes, then take it out and deploy again; a new deployment replaces the list.

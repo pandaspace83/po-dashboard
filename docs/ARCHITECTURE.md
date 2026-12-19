@@ -1708,7 +1708,8 @@ The design is then the same except that the secrets are files on the disk and th
 *The registration.* Separate from the Graph one: one tenant, one return address, delegated `openid profile email` only, and
 a certificate from the Key Vault, never a client secret. "Assignment required" is on, so only people the client's
 administrator assigned get a token (Microsoft exempts Global Administrators; People stops them). It asks for two optional
-claims in the ID token: `amr` (how the person signed in) and `acct` (member or guest).
+claims in the ID token: `amr` (how the person signed in) and `acct` (member or guest). The file is `deploy/azure/entra-app.json` and
+the administrator's steps `deploy/azure/SIGN_IN.md` (PT-B.2.5).
 
 *The flow.*
 1. `/sign-in` shows one link, "Sign in with Microsoft", to `/sign-in/microsoft`. That makes the `state`, the nonce and the PKCE
