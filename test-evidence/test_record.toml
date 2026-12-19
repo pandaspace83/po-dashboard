@@ -231,6 +231,54 @@ tests = ["test_gate.py::test_sign_out_ends_the_session", "test_gate.py::test_a_n
 was = "Design check #22"
 owner = "Pass 11/06/2026"
 
+[[case]]
+id = "TC-SIGN-12"
+area = "Sign-in and accounts"
+title = "Cloud setup: a person signs in with Microsoft, through Caddy"
+priority = "Critical"
+kind = "browser"
+refs = ["GL-7", "PT-B.2.6", "DEC-109", "ARCHITECTURE 19.3"]
+steps = ["Cloud setup (the app and Caddy images, a pretend Microsoft): open the app's address.", "Press 'Sign in with Microsoft' as the first admin, made on the server with 'user create-admin'.", "Add a buyer on People, then sign in as the buyer from a browser that sends a forged X-Forwarded-For.", "Read the Audit trail."]
+expected = "The sign-in page has no password box. The admin lands on Home with a Secure, HttpOnly, SameSite=Strict session cookie. The buyer is added with no temporary password and shows 'not signed in yet' until the first sign-in. The Audit trail shows the buyer's address as Caddy saw it, not the forged one."
+tests = ["test_entra_signin.py::test_a_person_in_people_gets_in_and_is_linked_once"]
+owner = "Not yet run"
+
+[[case]]
+id = "TC-SIGN-13"
+area = "Sign-in and accounts"
+title = "Cloud setup: each refused sign-in says why in plain words"
+priority = "Critical"
+kind = "browser"
+refs = ["GL-7", "PT-B.2.6", "DEC-109", "ARCHITECTURE 19.3"]
+steps = ["Try to sign in as: a person not in People; without multi-factor; a guest; with a missing claim; with a token for another app; pressing Cancel; a switched-off person; and by opening the return address directly."]
+expected = "Each time the sign-in page says why in plain words and nobody is signed in."
+tests = ["test_entra_signin.py::test_the_sign_in_page_offers_microsoft_and_no_password"]
+owner = "Not yet run"
+
+[[case]]
+id = "TC-SIGN-14"
+area = "Sign-in and accounts"
+title = "Cloud setup: the emergency sign-in opens only from the server and needs both the password and the code"
+priority = "Critical"
+kind = "browser"
+refs = ["GL-7", "PT-B.2.6", "DEC-109", "ARCHITECTURE 19.3"]
+steps = ["An admin sets the emergency password on People.", "Open /sign-in/emergency.", "Run 'po-dashboard break-glass open' on the server, try a wrong code, then the right one.", "Run 'break-glass close'."]
+expected = "The page does not exist until opened. A wrong code is refused. The right password and code sign in and a banner says so. Closing ends that session and the page is gone again."
+tests = ["test_break_glass.py::test_closed_until_opened_on_the_server", "test_break_glass.py::test_it_closes_by_itself_after_an_hour"]
+owner = "Not yet run"
+
+[[case]]
+id = "TC-SIGN-15"
+area = "Sign-in and accounts"
+title = "Cloud setup: signing out ends the app's session"
+priority = "Critical"
+kind = "browser"
+refs = ["GL-7", "PT-B.2.6", "DEC-109", "ARCHITECTURE 19.3"]
+steps = ["Signed in, sign out from the account menu.", "Press Back and reload; open a page of the app.", "Sign in again."]
+expected = "The sign-in page shows and no session cookie is left. Back does not show a working signed-in page. Signing in again asks Microsoft to show the account chooser."
+tests = ["test_entra_signin.py::test_a_person_in_people_gets_in_and_is_linked_once"]
+owner = "Not yet run"
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Vendor import
 
@@ -4594,5 +4642,40 @@ cause = "Not established. The PR changed no reader code, the same commit passed 
 fix = "None yet."
 fix_commit = ""
 retest = "Not yet: the rerun passed, which does not show the cause."
+status = "Open"
+
+[[defect]]
+id = "DEF-061"
+found = "19/12/2026"
+found_by = "Claude, building the browser cases for PT-B.2.6"
+case = "TC-SIGN-12"
+browser = "Google Chrome, screenshots/TC-SIGN-12-3.png (the audit trail)"
+severity = "Low"
+title = "An admin's account actions are recorded with no address in the audit trail"
+steps = ["Signed in as an admin, add a person on People.", "Read the Audit trail."]
+expected = "Like a sign-in, the row says where the action came from."
+actual = "The 'From' column is empty on 'user_created'. By reading the code, the same holds for password reset, unlock, disable, enable, unlink and role change. It is the same in every profile and older than the cloud work."
+cause = "auth/service.py records these without a client address, and pages/admin.py does not pass one to them."
+fix = "None yet: the owner decides."
+fix_commit = ""
+retest = "Not yet."
+status = "Open"
+
+
+[[defect]]
+id = "DEF-062"
+found = "19/12/2026"
+found_by = "Claude, building the browser cases for PT-B.2.6"
+case = "TC-SIGN-12"
+browser = "Google Chrome, screenshots/TC-SIGN-12-3.png (the audit trail)"
+severity = "Medium"
+title = "'Add a person' offers the admin role first"
+steps = ["Signed in as an admin, open People, type an email and press Add without touching Role."]
+expected = "The person gets the role with the least rights, buyer."
+actual = "The person is added as an admin."
+cause = "ROLES is ('admin', 'buyer') and the form's list selects its first entry. It is the same in every profile."
+fix = "None yet: the owner decides."
+fix_commit = ""
+retest = "Not yet."
 status = "Open"
 

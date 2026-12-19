@@ -1789,7 +1789,7 @@ public name. Without them, the two certificate secrets or the code secret, the a
 | TC-SEC-14 | Break-glass is closed by default, opens for one hour, needs both factors, takes a code once, locks, is audited and shows a banner | PT-B.2.3 |
 | TC-OPS-24 | Caddy answers on 443 only, with no admin interface; a forged address header, an oversized request and a wrong host name get nowhere | PT-B.2.4 |
 | TC-OPS-25 | The registration file asks for one tenant, one return address, three scopes and the two claims, and nothing else | PT-B.2.5 |
-| TC-SIGN-nn | In Chrome, through the real Caddy with a pretend Microsoft: sign-in, each refusal in plain words, break-glass, sign-out | PT-B.2.6 |
+| TC-SIGN-12 to 15 | In Chrome, through the real Caddy with a pretend Microsoft: sign-in, each refusal in plain words, break-glass, sign-out | PT-B.2.6 |
 
 **Only the rehearsal can prove (PT-B.4), and checks first:** that real Entra ID tokens carry `amr` and `acct` as Microsoft documents, and that a real certificate is issued.
 

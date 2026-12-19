@@ -7,7 +7,8 @@ scripts/test_record.py reads.
 
 It starts the app on a free port with a new, empty data folder in the system's temporary folder, and deletes that
 folder at the end: the real data folder is never opened. Made-up data only. It uses the Google Chrome installed on this
-Mac (no browser download). Cases run in the order of the test record, because later cases use what earlier ones made,
+Mac (no browser download). TC-SIGN-12 to 15 also need Docker running and port 443 free (scripts/cloud_world.py).
+Cases run in the order of the test record, because later cases use what earlier ones made,
 exactly as a person following the workbook would. A failed check is recorded with a screenshot of the moment
 (<ID>-fail.png) and the run goes on.
 """
@@ -38,6 +39,7 @@ import uvicorn
 from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
 from sqlalchemy.orm import Session
 
+import cloud_world
 from po_dashboard.auth import service
 from po_dashboard.config import Settings
 from po_dashboard.db.mail import Extraction, Mailbox, SourceDocument, SourceMessage
@@ -94,6 +96,20 @@ class Run:
         self.engine: Any = None  # the app's database, for cases that need a made-up row the app cannot yet make
         self.saved: dict[str, str] = {}  # urls of things made by earlier cases
         self.temporary = ""
+        self.playwright: Any = None
+        self.headed = False
+        self._cloud: cloud_world.CloudWorld | None = None
+        self.cloud_admin: Page | None = None
+
+    def cloud(self) -> cloud_world.CloudWorld:
+        """The cloud setup in Docker, started by the first case that needs it."""
+        if self._cloud is None:
+            self._cloud = cloud_world.CloudWorld(self.playwright, self.headed)
+        return self._cloud
+
+    def stop_cloud(self) -> None:
+        if self._cloud is not None:
+            self._cloud.stop()
 
     def context(self, **options: object) -> BrowserContext:
         ctx = self.browser.new_context(viewport={"width": 1280, "height": 800}, accept_downloads=True, **options)
@@ -2238,6 +2254,187 @@ class PretendKeychain:
         self.items.pop(name, None)
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# The cloud server's sign-in (PT-B.2.6): the real images behind the real Caddy, a pretend Microsoft (cloud_world.py)
+
+
+def microsoft_window(r: Run, **options: object) -> Page:
+    """A fresh window in the browser that knows the two made-up addresses."""
+    ctx = r.cloud().browser.new_context(viewport={"width": 1280, "height": 800}, ignore_https_errors=True, **options)
+    ctx.on("page", r.watch)
+    return ctx.new_page()
+
+
+def press_microsoft(r: Run, page: Page, who: dict[str, str], *, cancel: bool = False, **claims: object) -> None:
+    world = r.cloud()
+    world.claims, world.cancel = {**who, **claims}, cancel
+    page.goto(cloud_world.BASE + "/sign-in")
+    page.click("a:has-text('Sign in with Microsoft')")
+    r.settle(page, 1500)
+
+
+def signed_in(page: Page) -> bool:
+    return page.locator("details.account summary").count() == 1
+
+
+def session_cookies(page: Page) -> list[dict[str, Any]]:
+    return [dict(c) for c in page.context.cookies() if c["name"] == "__Host-po_session"]
+
+
+def cloud_admin(r: Run) -> Page:
+    if r.cloud_admin is None:
+        r.cloud_admin = microsoft_window(r)
+        press_microsoft(r, r.cloud_admin, cloud_world.ADMIN)
+    r.last = r.cloud_admin
+    return r.cloud_admin
+
+
+def person_row(page: Page, email: str) -> Any:
+    return page.locator(f"tbody tr:has(td:text-is('{email}'))")
+
+
+@case("TC-SIGN-12")
+def cloud_sign_in(r: Run) -> None:
+    visitor = microsoft_window(r)
+    r.last = visitor
+    visitor.goto(cloud_world.BASE + "/")
+    r.settle(visitor)
+    check(visitor.url == cloud_world.BASE + "/sign-in", f"the sign-in page opens ({visitor.url})")
+    check(visitor.locator("input[type=password]").count() == 0, "there is no password box")
+    r.shot(visitor)
+
+    a = cloud_admin(r)
+    check(signed_in(a) and a.url == cloud_world.BASE + "/", f"the admin lands on Home ({a.url})")
+    (cookie,) = session_cookies(a)
+    check(cookie["secure"] and cookie["httpOnly"] and cookie["sameSite"] == "Strict", f"the session cookie ({cookie})")
+    check(r.cloud().asked["prompt"] == "select_account", "Microsoft is asked to show the account chooser")
+
+    a.goto(cloud_world.BASE + "/admin/users")
+    a.fill("#email", cloud_world.BUYER["preferred_username"])
+    a.select_option("#role", "buyer")
+    a.click("button:has-text('Add')")
+    r.settle(a)
+    check(a.locator("code.secret").count() == 0, "no temporary password is made")
+    check("not signed in yet" in person_row(a, "buyer@example.com").inner_text(), "the new person is not linked yet")
+
+    # the buyer's browser claims to be another address: the record must show the one Caddy saw
+    forged = {"X-Forwarded-For": cloud_world.FORGED, "X-Real-IP": cloud_world.FORGED}
+    buyer = microsoft_window(r, extra_http_headers=forged)
+    press_microsoft(r, buyer, cloud_world.BUYER)
+    check(signed_in(buyer), f"the buyer is signed in ({buyer.url}: {r.main(buyer)[:200]})")
+    r.shot(buyer)
+    a.goto(cloud_world.BASE + "/admin/audit")
+    r.settle(a)
+    # what the buyer did (the Person column), not what was done to the buyer
+    rows = a.locator("tbody tr:has(td:nth-child(2):text-is('buyer@example.com'))")
+    froms = {rows.nth(i).locator("td").nth(2).inner_text().strip() for i in range(rows.count())}
+    check(rows.count() >= 2 and len(froms) == 1, f"the buyer's link and sign-in come from one address ({froms})")
+    (address,) = froms
+    check(address and address != cloud_world.FORGED and address != "127.0.0.1", f"the address Caddy saw ({address})")
+    r.shot(a)
+
+
+@case("TC-SIGN-13")
+def cloud_refusals(r: Run) -> None:
+    a = cloud_admin(r)
+    stranger = {"oid": "cccccccc-0000-0000-0000-000000000003", "preferred_username": "stranger@example.com"}
+    tries: list[tuple[str, dict[str, str], dict[str, object]]] = [
+        ("You are not in this app's list of people. Ask an admin of this app to add you.", stranger, {}),
+        ("This app needs multi-factor authentication, and this sign-in had none.", cloud_world.BUYER, {"amr": ["pwd"]}),
+        ("Guest accounts cannot use this app.", cloud_world.BUYER, {"acct": 1}),
+        ("Microsoft's sign-in answer is missing something this app needs.", cloud_world.BUYER, {"acct": None}),
+        ("Microsoft's sign-in answer could not be verified. Sign in again.", cloud_world.BUYER, {"aud": "another-app"}),
+        ("Microsoft did not complete the sign-in.", cloud_world.BUYER, {"cancel": True}),
+    ]
+
+    def refused(page: Page, words: str) -> None:
+        box = page.locator("p.error")
+        said = box.inner_text() if box.count() else page.inner_text("body")[:200]
+        check(words in said, f"'{words}' is said (got: {said})")
+        check(not signed_in(page) and not session_cookies(page), f"nobody is signed in after: {words}")
+        r.shot(page)
+
+    for words, who, claims in tries:
+        page = microsoft_window(r)
+        r.last = page
+        press_microsoft(r, page, who, **claims)  # type: ignore[arg-type]
+        refused(page, words)
+
+    a.goto(cloud_world.BASE + "/admin/users")
+    person_row(a, "buyer@example.com").locator("button:has-text('Disable')").click()
+    r.settle(a)
+    page = microsoft_window(r)
+    press_microsoft(r, page, cloud_world.BUYER)
+    refused(page, "Your account in this app is switched off.")
+    a.goto(cloud_world.BASE + "/admin/users")
+    person_row(a, "buyer@example.com").locator("button:has-text('Enable')").click()
+    r.settle(a)
+
+    page = microsoft_window(r)  # an answer this browser never asked for
+    page.goto(cloud_world.BASE + "/sign-in/microsoft/callback?code=made-up&state=made-up")
+    refused(page, "That sign-in took too long or started somewhere else. Sign in again.")
+
+
+@case("TC-SIGN-14")
+def cloud_break_glass(r: Run) -> None:
+    world = r.cloud()
+    a = cloud_admin(r)
+    a.goto(cloud_world.BASE + "/admin/users")
+    a.fill("#new", PASSWORD)
+    a.fill("#again", PASSWORD)
+    a.click("button:has-text('Save password')")
+    r.settle(a)
+    check("The emergency password is saved." in r.main(a), "the admin sets the emergency password")
+
+    page = microsoft_window(r)
+    r.last = page
+    answer = page.goto(cloud_world.BASE + "/sign-in/emergency")
+    check(answer is not None and answer.status == 404, "closed until opened on the server")
+    r.shot(page)
+    world.break_glass("open")
+    page.goto(cloud_world.BASE + "/sign-in/emergency")
+    right = world.emergency_code()
+    page.fill("#password", PASSWORD)
+    page.fill("#code", f"{(int(right) + 500000) % 1000000:06d}")
+    page.click("main button[type=submit]")
+    r.settle(page)
+    check(not signed_in(page) and page.locator("p.error").count() == 1, "a wrong code is refused")
+    r.shot(page)
+    page.fill("#password", PASSWORD)
+    page.fill("#code", world.emergency_code())
+    page.click("main button[type=submit]")
+    r.settle(page, 1200)
+    check(signed_in(page), f"the right password and code sign in ({r.main(page)[:200]})")
+    check("emergency sign-in" in page.locator("div.banner").first.inner_text(), "a banner says it was used")
+    r.shot(page)
+    world.break_glass("close")
+    page.goto(cloud_world.BASE + "/")
+    r.settle(page)
+    check(page.url.endswith("/sign-in") and not signed_in(page), f"closing ends the emergency session ({page.url})")
+    answer = page.goto(cloud_world.BASE + "/sign-in/emergency")
+    check(answer is not None and answer.status == 404, "and closes the page")
+
+
+@case("TC-SIGN-15")
+def cloud_sign_out(r: Run) -> None:
+    a = cloud_admin(r)
+    a.goto(cloud_world.BASE + "/")
+    r.sign_out(a)
+    check(a.url == cloud_world.BASE + "/sign-in" and not session_cookies(a), f"signed out ({a.url})")
+    a.go_back()
+    a.reload()
+    r.settle(a)
+    check(not signed_in(a), "Back does not bring the signed-in page to life")
+    a.goto(cloud_world.BASE + "/admin/users")
+    r.settle(a)
+    check(a.url.endswith("/sign-in"), f"a page of the app asks to sign in again ({a.url})")
+    r.shot(a)
+    world = r.cloud()
+    world.asked = {}
+    press_microsoft(r, a, cloud_world.ADMIN)
+    check(signed_in(a) and world.asked.get("prompt") == "select_account", "signing in again shows the account chooser")
+
+
 def pretend_google(request: httpx.Request) -> httpx.Response:
     """Just enough of Google for the Mailboxes round trip: the token endpoint and the Gmail profile."""
     if request.url.host == "oauth2.googleapis.com":
@@ -2308,6 +2505,7 @@ def main() -> int:
             browser = p.chromium.launch(channel="chrome", headless=not args.headed)
             run = Run(browser, f"http://127.0.0.1:{port}", work)
             run.engine = engine
+            run.playwright, run.headed = p, args.headed
             for cid in browser_cases:
                 run.current, run.shots = cid, []
                 began = time.monotonic()
@@ -2329,6 +2527,7 @@ def main() -> int:
                                 "seconds": round(time.monotonic() - began, 1)}  # fmt: skip
                 print(f"{outcome}  {cid}" + (f"  [{detail}]" if detail else ""), flush=True)
             version = browser.version
+            run.stop_cloud()
             browser.close()
     finally:
         server.should_exit = True
