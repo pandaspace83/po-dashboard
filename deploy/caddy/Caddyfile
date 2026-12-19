@@ -1,0 +1,49 @@
+# The cloud server's front door (ARCHITECTURE 19.3; PT-B.2.4). It answers one name on TCP 443, passes it to the app on
+# the same machine, and does nothing else: no file is served, no admin interface, no access log.
+{
+	admin off
+	persist_config off
+	# Nothing on port 80: it stays shut (variant Q), so there is no redirect to https and no HTTP challenge.
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+		# A request for another name on a connection made for this one gets nothing.
+		strict_sni_host on
+		max_header_size 16KB
+		timeouts {
+			read_header 10s
+			read_body 60s
+			write 5m
+			idle 2m
+		}
+	}
+	# There is no access log, but an error (the app restarting, say) is logged with its request. The address of a
+	# sign-in callback holds a code and the headers hold cookies, so neither is ever written.
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>uri delete
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+}
+
+{$PO_DASHBOARD_PUBLIC_NAME} {
+	# The certificate, in a file of its own so that the check can swap in a made-up one (scripts/caddy_check.sh).
+	import /etc/caddy/tls.caddy
+
+	# The app takes uploads of up to 2 MB.
+	request_body {
+		max_size 3MB
+	}
+	header -Server
+
+	# With no trusted proxy, Caddy throws away any X-Forwarded-For a visitor sends and writes the address it saw.
+	reverse_proxy 127.0.0.1:8000 {
+		header_up -Forwarded
+		header_up -X-Real-IP
+	}
+}

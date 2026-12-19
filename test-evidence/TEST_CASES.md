@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**280 cases:** 77 Critical, 176 High, 27 Medium; 14 terminal, 181 automated, 80 browser, 5 owner only.
+**281 cases:** 78 Critical, 176 High, 27 Medium; 14 terminal, 182 automated, 80 browser, 5 owner only.
 
 Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/browser_evidence.py, on commit 1a7e616 with uncommitted changes: **80 of 80** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -251,6 +251,7 @@ Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/b
 | [TC-OPS-21](#tc-ops-21) | po-dashboard backup-now runs the nightly backup on demand and says in fixed words how it went | High | Automated | Automated tests | — |
 | [TC-OPS-22](#tc-ops-22) | On the client's PC, WSL belongs to an account kept for the app only, and Windows itself cannot open the app | Critical | Owner only | — | — |
 | [TC-OPS-23](#tc-ops-23) | The cloud server's template lets in HTTPS only, gives the server no more than it needs and keeps its fences | Critical | Automated | Automated tests | — |
+| [TC-OPS-24](#tc-ops-24) | Caddy answers on 443 only, with no admin interface; a forged address header, an oversized request and a wrong host name get nowhere | Critical | Automated | Automated tests | — |
 | [TC-AI-07](#tc-ai-07) | The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown | High | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
@@ -4951,6 +4952,24 @@ Latest Chrome run: 12/11/2026, Google Chrome 159.0.8154.58, by Claude, scripts/b
 **Expected:** main.bicep and backup.bicep and both example parameter files compile with no warning. Only TCP 443 is allowed in (and only when publicHttps is true) and there is no rule for 22 or 3389; a deny-all follows. What is let out is exactly: HTTPS, Tailscale's two UDP ports, Azure's DNS and VM agent address, and the metadata address. The VM has its own identity, no password, trusted launch and one static public address. Its only role is Key Vault Secrets User on the one vault (a person may be given Secrets Officer; Owner, Contributor, access administrators and the data-owner roles appear nowhere). The vault has RBAC, soft delete, purge protection and a deny-by-default network rule. The data disk has no network access and a delete lock. The first-start file turns SSH off, never formats a disk that holds data, uses https only, sends the vault token only to the vault's own address, puts secrets in memory in the pilot's layout, and carries Docker's key with Docker's published fingerprint. The backup storage has no public access, TLS 1.2, a deny-by-default firewall, versioning and soft delete, a lock, and gives the server write access to one container only. Each deliberate break fails a test.
 
 **Automated tests:** `test_azure_template.py::test_both_templates_and_their_examples_compile_without_a_warning`, `test_azure_template.py::test_the_example_parameter_files_hold_only_placeholders`, `test_azure_template.py::test_only_https_is_let_in_and_no_administration_port_is_open`, `test_azure_template.py::test_what_is_let_out_is_a_short_fixed_list`, `test_azure_template.py::test_the_server_has_no_password_no_ssh_key_it_can_use_and_one_address`, `test_azure_template.py::test_the_server_may_only_read_the_key_vault_and_no_one_is_given_more`, `test_azure_template.py::test_the_key_vault_cannot_be_purged_and_only_the_servers_subnet_reaches_it`, `test_azure_template.py::test_the_data_disk_is_locked_and_has_no_network_access`, `test_azure_template.py::test_the_alerts_and_the_budget_reach_the_people_named`, `test_azure_template.py::test_the_first_start_file_keeps_its_fences`, `test_azure_template.py::test_the_docker_key_in_the_first_start_file_is_dockers`, `test_azure_template.py::test_the_backup_storage_cannot_be_reached_or_damaged_from_the_server`, `test_azure_template.py::test_the_server_may_write_into_one_container_and_nothing_else_of_the_backups`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-24"></a>
+
+### TC-OPS-24: Caddy answers on 443 only, with no admin interface; a forged address header, an oversized request and a wrong host name get nowhere
+
+**Priority:** Critical · **How:** Automated · **Refs:** GL-7, PT-B.2.4, DEC-109, DEC-110, ARCHITECTURE 19.3
+
+**Steps**
+
+1. uv run pytest tests/test_front_door.py
+2. With Docker running: scripts/caddy_check.sh (builds the image and attacks it beside a stand-in app).
+
+**Expected:** The image is built with Go 1.27.5 or later from pinned parts, holds no shell and runs as user 10002 with no capability. Only TCP 443 listens: no admin interface, no port 80, nothing on UDP. The certificate is asked from Let's Encrypt by TLS-ALPN only. Only the configured name gets an answer. A visitor's X-Forwarded-For, Forwarded and X-Real-IP do not reach the app. 2 MB uploads pass; 4 MB, too many headers and a request that never ends are refused. A callback's code, state and cookie are not in the log when the app is down. Without the server's port rule it cannot open 443.
+
+**Automated tests:** `test_front_door.py::test_the_front_door_has_no_admin_interface_no_access_log_and_opens_443_only`, `test_front_door.py::test_the_front_door_container_is_not_root_and_can_write_only_its_certificate`, `test_front_door.py::test_the_production_app_answers_to_the_one_name_caddy_answers_to`, `test_front_door.py::test_the_front_door_is_built_from_pinned_parts_and_has_no_shell`
 
 **Latest:** Owner: not recorded.
 

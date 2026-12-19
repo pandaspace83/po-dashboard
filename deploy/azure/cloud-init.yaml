@@ -9,7 +9,7 @@
 # 03:30 (after the 02:30 backup); puts the secrets from the Key Vault into memory before Docker starts; and turns the
 # SSH service off, because no administration port is ever open (the support user comes in over Tailscale, and the
 # client's administrator uses Azure's Run Command).
-# What it does not do: pull the image, write the compose override, install Tailscale or Caddy. Those are the install
+# What it does not do: pull the images, start the containers (compose.production.yaml has Caddy), install Tailscale. Those are the install
 # steps (PT-B.2, PT-B.5), run from the private deploy repository.
 timezone: __TIME_ZONE__
 ssh_pwauth: false
@@ -121,6 +121,12 @@ write_files:
       APT::Periodic::Update-Package-Lists "1";
       APT::Periodic::Unattended-Upgrade "1";
 
+  - path: /etc/sysctl.d/60-po-https.conf
+    permissions: "0644"
+    content: |
+      # Caddy opens port 443 without being root and without a capability (compose.production.yaml).
+      net.ipv4.ip_unprivileged_port_start = 443
+
   - path: /usr/local/sbin/po-fetch-secrets
     permissions: "0750"
     content: |
@@ -193,6 +199,9 @@ runcmd:
   - [ systemctl, daemon-reload ]
   - [ systemctl, enable, --now, po-secrets.service ]
   - [ systemctl, enable, --now, docker.service ]
-  - [ sh, -c, "mkdir -p /srv/po-data && chown 10001:10001 /srv/po-data && chmod 0750 /srv/po-data" ]
+  # The data disk: the app's folder, and beside it Caddy's (its certificate's key), which the app cannot read.
+  - [ sh, -c, "mkdir -p /srv/po-data/app /srv/po-data/caddy && chown root:root /srv/po-data && chmod 0755 /srv/po-data && chown 10001:10001 /srv/po-data/app && chmod 0750 /srv/po-data/app && chown 10002:10002 /srv/po-data/caddy && chmod 0700 /srv/po-data/caddy" ]
+  # Caddy runs as an ordinary user with no capability, so ports from 443 up are opened to ordinary users.
+  - [ sysctl, --system ]
   - [ systemctl, disable, --now, ssh.socket, ssh.service ]
   - [ systemctl, mask, ssh.socket, ssh.service ]

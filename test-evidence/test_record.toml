@@ -2801,6 +2801,18 @@ tests = ["test_azure_template.py::test_both_templates_and_their_examples_compile
 result = "18/12/2026, Claude: 13 tests pass with Bicep 0.49.2. Four deliberate breaks (port 22 open, Contributor given, purge protection off, SSH left on) each failed the right test. Nothing is deployed: that Azure accepts the templates and that the VM's first start works are for the rehearsal (PT-B.4)."
 
 [[case]]
+id = "TC-OPS-24"
+area = "Operations"
+title = "Caddy answers on 443 only, with no admin interface; a forged address header, an oversized request and a wrong host name get nowhere"
+priority = "Critical"
+kind = "automated"
+refs = ["GL-7", "PT-B.2.4", "DEC-109", "DEC-110", "ARCHITECTURE 19.3"]
+steps = ["uv run pytest tests/test_front_door.py", "With Docker running: scripts/caddy_check.sh (builds the image and attacks it beside a stand-in app)."]
+expected = "The image is built with Go 1.27.5 or later from pinned parts, holds no shell and runs as user 10002 with no capability. Only TCP 443 listens: no admin interface, no port 80, nothing on UDP. The certificate is asked from Let's Encrypt by TLS-ALPN only. Only the configured name gets an answer. A visitor's X-Forwarded-For, Forwarded and X-Real-IP do not reach the app. 2 MB uploads pass; 4 MB, too many headers and a request that never ends are refused. A callback's code, state and cookie are not in the log when the app is down. Without the server's port rule it cannot open 443."
+tests = ["test_front_door.py::test_the_front_door_has_no_admin_interface_no_access_log_and_opens_443_only", "test_front_door.py::test_the_front_door_container_is_not_root_and_can_write_only_its_certificate", "test_front_door.py::test_the_production_app_answers_to_the_one_name_caddy_answers_to", "test_front_door.py::test_the_front_door_is_built_from_pinned_parts_and_has_no_shell"]
+result = "18/12/2026, Claude: the 4 tests pass, and every check of scripts/caddy_check.sh passed on the Mac (Docker, aarch64). Not proved: a real certificate, the host's network on Ubuntu, and the real app behind it (PT-B.2.6, PT-B.4)."
+
+[[case]]
 id = "TC-AI-07"
 area = "Reading documents (model)"
 title = "The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown"

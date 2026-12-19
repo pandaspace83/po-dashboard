@@ -7,6 +7,7 @@ deployment is the rehearsal in the owner's own Azure account (PT-B.4), with made
 |---|---|
 | `main.bicep` | The app's resource group: network and rule, one public address, the VM with its two disks, Key Vault, alerts, budget |
 | `backup.bicep` | The backup storage, in a second subscription: versioning, soft delete, a lock, write access for the server's identity to one container |
+| `../compose.production.yaml`, `../caddy/` | The containers on the server: the app and reader of the pilot, and Caddy in front on 443 |
 | `cloud-init.yaml` | The VM's first start: updates, Docker, the data disk, secrets from the Key Vault into memory, SSH off |
 | `*.example.bicepparam` | Placeholders only. The real parameter files live in the private deploy repository |
 

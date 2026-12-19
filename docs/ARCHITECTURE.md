@@ -1760,13 +1760,17 @@ In production the session cookie is named `__Host-po_session`, which a browser a
 *Stored (migration 0016, columns added only):* on a person, the Microsoft object id (unique) and whether it is the break-glass account; on a session, how it
 began. The password column cannot be empty, so people without one hold a marker that no password matches.
 
-**Caddy (PT-B.2).** A third container, only in `deploy/compose.production.yaml`, on the host's network, pinned by digest, with a read-only root and the
-fewest rights it runs with.
-- Port 443 over TCP only, so HTTP/1.1 and HTTP/2; the certificate by the TLS-ALPN challenge. Its admin interface is off.
+**Caddy (PT-B.2; built in PT-B.2.4, `deploy/caddy/`).** A third container, only in `deploy/compose.production.yaml`, on the host's network, with a read-only
+root and no shell. It runs as an ordinary user (10002) with no capability; `cloud-init.yaml` opens ports from 443 up to ordinary users, which is what lets it.
+- Port 443 over TCP only, so HTTP/1.1 and HTTP/2; the certificate by the TLS-ALPN challenge from Let's Encrypt and no other authority. Its admin interface is off.
 - It passes on only the configured name, replaces any `X-Forwarded-For` a visitor sends (so the audit trail shows the real address), caps a request at 3 MB
-  (uploads are 2 MB) and limits slow requests. It serves no file. Its access log is off, because a callback's address holds a code.
-- **Its Go code must have the fixes of 2026-12-08** (Go 1.27.5 or 1.26.12). Caddy 2.11.9 is older than them, and here that code does face the internet, so
-  restic's reason for waiting (DEC-108) does not apply. If no release has them, the image is built from source with a fixed Go. It joins the weekly scan and Dependabot.
+  (uploads are 2 MB) and limits headers and slow requests. It serves no file. There is no access log, and an error is logged without the request's address or
+  headers, because a callback's address holds a code.
+- **Built from source (DEC-109 (6), DEC-110):** Caddy 2.11.9 is older than Go's fixes of 2026-12-08, and here that code does face the internet. It is built with
+  Go 1.27.5, with only the modules the settings file uses, from a pinned Go image and `go.sum`. The result goes into an empty image. It joins the weekly scan
+  and Dependabot. Four `go-jose` advisories with no fix are not accepted (DEC-110): another way to serve TLS is being looked for.
+- `scripts/caddy_check.sh` builds it and attacks it with the limits of the compose file, beside a stand-in for the app (CI's Linux job). Only the certificate
+  differs there.
 - **The web name:** one under the client's own domain is recommended. Azure's free name is not on the Public Suffix List, so Let's Encrypt may count it in one
   weekly limit with every other `azure.com` name (OPEN-53 (g)).
 
