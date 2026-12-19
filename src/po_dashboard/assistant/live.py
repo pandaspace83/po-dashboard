@@ -76,7 +76,7 @@ def read_only_engine(engine: Engine) -> Engine:
     database = engine.url.database
     if engine.url.get_backend_name() != "sqlite" or not database or database == ":memory:":
         raise ValueError("the live adapter reads the app's SQLite database file")
-    reader = create_engine(engine.url)
+    reader = create_engine(engine.url, hide_parameters=True)  # no values in an error's text (DEC-13)
     event.listen(reader, "connect", _refuse_writes)
     return reader
 

@@ -54,7 +54,7 @@ def callback(request: Request, db: Db, state: str = "", code: str = "", error: s
     headers = {k.lower(): v for k, v in request.scope["headers"]}
     try:
         person = request.app.state.microsoft.finish(
-            cookie_value(headers, FLOW_COOKIE), state[:200], code[:4000], error[:200]
+            cookie_value(headers, FLOW_COOKIE), state[:200], code[:4000], error[:200], client_address(request)
         )
         result = service.microsoft_sign_in(db, person, client_address=client_address(request))
     except EntraRefused as problem:

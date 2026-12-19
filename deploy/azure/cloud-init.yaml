@@ -97,6 +97,7 @@ packages:
   - docker-ce-cli
   - containerd.io
   - docker-compose-plugin
+  - nftables
 
 fs_setup:
   # The data disk (LUN 0). overwrite: false means a disk that already holds a filesystem is never formatted, so a
@@ -120,6 +121,44 @@ write_files:
       Unattended-Upgrade::Remove-Unused-Dependencies "true";
       APT::Periodic::Update-Package-Lists "1";
       APT::Periodic::Unattended-Upgrade "1";
+
+  - path: /etc/po-fence.nft
+    permissions: "0644"
+    content: |
+      # Who on this server may ask Azure who the server is (ARCHITECTURE 19.4, DEF-064): root only. The answer opens the
+      # whole Key Vault, and Caddy, which faces the internet, is on the host's network. po-fetch-secrets and Azure's own
+      # agent are root. Its own table, so Docker's rules are not touched; loading it again replaces it.
+      table inet po_fence
+      delete table inet po_fence
+      table inet po_fence {
+        chain out {
+          type filter hook output priority filter; policy accept;
+          ip daddr 169.254.169.254 meta skuid != 0 counter reject
+          ip daddr 168.63.129.16 tcp dport { 80, 32526 } meta skuid != 0 counter reject
+        }
+        # a container on a network of its own (none is today) is never asked who it is: it gets nothing
+        chain through {
+          type filter hook forward priority filter; policy accept;
+          ip daddr 169.254.169.254 counter reject
+          ip daddr 168.63.129.16 tcp dport { 80, 32526 } counter reject
+        }
+      }
+
+  - path: /etc/systemd/system/po-fence.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Only root may ask Azure for the server's identity (ARCHITECTURE 19.4)
+      Before=docker.service
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/sbin/nft -f /etc/po-fence.nft
+
+      [Install]
+      WantedBy=multi-user.target
+      RequiredBy=docker.service
 
   - path: /etc/sysctl.d/60-po-https.conf
     permissions: "0644"
@@ -197,6 +236,7 @@ write_files:
 
 runcmd:
   - [ systemctl, daemon-reload ]
+  - [ systemctl, enable, --now, po-fence.service ]
   - [ systemctl, enable, --now, po-secrets.service ]
   - [ systemctl, enable, --now, docker.service ]
   # The data disk: the app's folder, and beside it Caddy's (its certificate's key), which the app cannot read.

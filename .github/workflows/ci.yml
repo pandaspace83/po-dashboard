@@ -82,5 +82,7 @@ jobs:
         run: scripts/container_check.sh
       - name: The cloud server's front door, built and attacked (TC-OPS-24)
         run: scripts/caddy_check.sh
+      - name: The cloud server's fence around Azure's metadata service (TC-OPS-26)
+        run: scripts/fence_check.sh
       - name: The whole suite on Linux, every document read through the reader container (TC-OPS-16)
         run: scripts/linux_tests.sh

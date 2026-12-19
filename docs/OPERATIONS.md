@@ -364,7 +364,7 @@ writing (A6)**, it lasts to an end date, and it can do five things only.
 
 **What the owner can do (as the user `po-support`, over the client's tailnet):** `status` (which containers run),
 `bundle` (counts, times and fixed words about how the app is doing, no document text), `logs` (the last 300 lines of
-the app's and the reader's logs, which hold ids and counts, never document text), `restart`, and `rollback` (back to the
+the app's and the reader's logs, which hold ids, counts and the kind and place of an error, never its words or document text), `restart`, and `rollback` (back to the
 image that ran before the last install). Nothing else: no shell as root, no Docker, no files, no data. Each is one fixed
 line in `/etc/sudoers.d/po-dashboard-support`, run by `/opt/po-dashboard/support.sh`.
 

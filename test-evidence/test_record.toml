@@ -2489,8 +2489,8 @@ priority = "Critical"
 kind = "automated"
 refs = ["DEC-13", "engineering review: logging"]
 steps = ["Covered by the tests named. A wrong password, a search text, a record number and an exception message made of 'document text' are used as sentinels."]
-expected = "Each response has an X-Request-ID and Server-Timing header and exactly one log line with the method, the route with numbers masked, the status and the milliseconds. None of the sentinels appears in the log file or the captured log. An unhandled error logs its type and route only. The log folder is 700 and the file 600, and configuring twice adds no second handler."
-tests = ["test_logging.py::test_every_response_has_a_request_id_and_a_time_and_one_log_line", "test_logging.py::test_the_log_has_the_route_and_never_the_query_text_or_the_ids", "test_logging.py::test_no_password_or_token_reaches_the_log", "test_logging.py::test_an_unhandled_error_logs_its_type_and_route_but_not_its_message", "test_logging.py::test_the_log_files_are_private", "test_logging.py::test_configuring_twice_adds_no_second_handler"]
+expected = "Each response has an X-Request-ID and Server-Timing header and exactly one log line with the method, the route with numbers masked, the status and the milliseconds. None of the sentinels appears in the log file or the captured log. An unhandled error logs its type and route only, and what the web server prints about it (the container's log) has its type and place, never its words or a database value. The log folder is 700 and the file 600, and configuring twice adds no second handler."
+tests = ["test_logging.py::test_every_response_has_a_request_id_and_a_time_and_one_log_line", "test_logging.py::test_the_log_has_the_route_and_never_the_query_text_or_the_ids", "test_logging.py::test_no_password_or_token_reaches_the_log", "test_logging.py::test_an_unhandled_error_logs_its_type_and_route_but_not_its_message", "test_logging.py::test_what_the_web_server_prints_has_the_kind_of_error_and_the_place_but_not_its_words", "test_logging.py::test_a_database_error_never_quotes_the_values", "test_logging.py::test_the_log_files_are_private", "test_logging.py::test_configuring_twice_adds_no_second_handler"]
 
 [[case]]
 id = "TC-OPS-05"
@@ -2785,8 +2785,8 @@ priority = "Critical"
 kind = "automated"
 refs = ["PT-B.2.2", "DEC-109", "ARCHITECTURE 19.3"]
 steps = ["uv run pytest tests/test_entra_signin.py"]
-expected = "A callback with no cookie, a forged one, another browser's, a wrong or missing state, or an old sign-in is refused with nothing sent to Microsoft and nothing written. Errors are answered in the app's words. No code, state or token is logged, stored or shown."
-tests = ["test_entra_signin.py::test_the_flow_cookie_is_locked_down_and_holds_nothing_readable", "test_entra_signin.py::test_a_callback_without_this_browsers_own_sign_in_is_refused", "test_entra_signin.py::test_a_wrong_or_missing_state_is_refused", "test_entra_signin.py::test_an_old_sign_in_is_refused", "test_entra_signin.py::test_an_error_from_microsoft_is_answered_in_our_words", "test_entra_signin.py::test_a_refused_exchange_and_an_unreachable_microsoft", "test_entra_signin.py::test_only_so_many_exchanges_run_at_once", "test_entra_signin.py::test_no_code_state_or_token_is_logged_stored_or_shown"]
+expected = "A callback with no cookie, a forged one, another browser's, a wrong or missing state, or an old sign-in is refused with nothing sent to Microsoft and nothing written. Errors are answered in the app's words. No code, state or token is logged, stored or shown. At most eight exchanges run at once and two from one address. When Microsoft does not answer, one visitor waits and everyone else is answered at once."
+tests = ["test_entra_signin.py::test_the_flow_cookie_is_locked_down_and_holds_nothing_readable", "test_entra_signin.py::test_a_callback_without_this_browsers_own_sign_in_is_refused", "test_entra_signin.py::test_a_wrong_or_missing_state_is_refused", "test_entra_signin.py::test_an_old_sign_in_is_refused", "test_entra_signin.py::test_an_error_from_microsoft_is_answered_in_our_words", "test_entra_signin.py::test_a_refused_exchange_and_an_unreachable_microsoft", "test_entra_signin.py::test_one_address_cannot_take_every_place_and_there_is_a_limit_in_all", "test_entra_signin.py::test_one_press_waits_for_a_silent_microsoft_and_the_others_are_answered_at_once", "test_entra_signin.py::test_a_failure_to_reach_microsoft_is_remembered_for_a_while", "test_entra_signin.py::test_no_code_state_or_token_is_logged_stored_or_shown"]
 result = "18/12/2026, Claude: the tests pass, through the real app and MSAL against a pretend Microsoft. Not yet seen in a browser (PT-B.2.6); real Entra is for the rehearsal (PT-B.4)."
 
 [[case]]
@@ -2871,6 +2871,18 @@ steps = ["uv run pytest tests/test_entra_registration.py"]
 expected = "deploy/azure/entra-app.json is for one tenant only, with one return address (the app's callback), the delegated openid, profile and email permissions, the acct and amr claims in the ID token, no token in an address and nothing else. The steps turn on assignment required, admin consent and a second factor, use a certificate and never a client secret, and name the secrets the app reads."
 tests = ["test_entra_registration.py::test_the_registration_is_for_one_tenant_and_one_return_address_the_app_answers", "test_entra_registration.py::test_the_registration_asks_to_sign_people_in_and_for_nothing_more", "test_entra_registration.py::test_the_registration_asks_for_the_two_claims_the_token_check_needs", "test_entra_registration.py::test_the_steps_turn_on_assignment_and_a_second_factor_and_name_the_secrets_the_app_reads"]
 result = "19/12/2026, Claude: the 4 tests pass. Not proved: that Microsoft accepts the file and the steps work in a real tenant (PT-B.4)."
+
+[[case]]
+id = "TC-OPS-26"
+area = "Operations"
+title = "On the cloud server only root can ask Azure who the server is; Caddy's and the app's users are refused"
+priority = "Critical"
+kind = "automated"
+refs = ["GL-7", "PT-B.2", "DEF-064", "ARCHITECTURE 19.4"]
+steps = ["uv run pytest tests/test_azure_template.py", "With Docker running: scripts/fence_check.sh (takes the rules out of deploy/azure/cloud-init.yaml and loads them on Ubuntu 24.04, with a stand-in at Azure's two addresses).", "Let each of the two rules accept instead of refuse, and run the script again."]
+expected = "Caddy's user, the app's user and nobody get no answer from 169.254.169.254 or from 168.63.129.16 on port 80. Root, which fetches the secrets, does; so do name lookups and Caddy's calls to the app. The rules are loaded before the secrets are fetched, and Docker does not start without them. Each deliberate break fails the script."
+tests = ["test_azure_template.py::test_only_root_on_the_server_may_ask_azure_who_it_is"]
+result = "19/12/2026, Claude: the test passes and so does every check of scripts/fence_check.sh on the Mac (Docker, aarch64). Each of the two rules set to accept failed it. Not proved: the same on a real Azure server, with its own agent running (PT-B.4)."
 
 [[case]]
 id = "TC-AI-07"
@@ -3950,7 +3962,6 @@ retest = "11/12/2026, Claude in Chrome: pass (all 65 cases passed). Owner's rete
 retest_evidence = "screenshots/TC-REV-01.png"
 status = "Fixed and retested"
 
-
 [[defect]]
 id = "DEF-020"
 found = "11/12/2026"
@@ -3969,7 +3980,6 @@ retest = "11/12/2026, Claude in Chrome: pass (all 66 cases passed). Owner's rete
 retest_evidence = "screenshots/TC-ACC-01-2.png"
 status = "Fixed and retested"
 
-
 [[defect]]
 id = "DEF-021"
 found = "11/12/2026"
@@ -3987,7 +3997,6 @@ fix = "The script checks that the charge rows are listed as skipped, that nothin
 retest = "11/12/2026, Claude in Chrome: pass (all 67 cases passed). Owner's retest: not needed for the script."
 retest_evidence = "screenshots/TC-QB-10.png"
 status = "Fixed and retested"
-
 
 [[defect]]
 id = "DEF-022"
@@ -4072,7 +4081,6 @@ fix = "Planned as PD-4.9: a PO accepted from an email in Sent Items takes its da
 retest = "TC-ACC-07 passes (2026-11-13): the date is set from Sent Items, the flag appears after 2 business days, and a PO from elsewhere gets none with a note on the Review page. Not a browser case, so no screenshot."
 status = "Fixed and retested"
 
-
 [[defect]]
 id = "DEF-027"
 found = "11/16/2026"
@@ -4107,7 +4115,6 @@ retest = "11/16/2026, Claude in Chrome: pass. The second full run passed 73 of 7
 retest_evidence = "screenshots/TC-CO-08.png"
 status = "Fixed and retested"
 
-
 [[defect]]
 id = "DEF-029"
 found = "11/16/2026"
@@ -4123,7 +4130,6 @@ cause = "A row number is not unique over time: the session table has no AUTOINCR
 fix = "Conversations are kept under a SHA-256 digest of the sign-in's own random token (never its row number) and dropped at sign-out. A test signs out the admin, signs in the buyer, checks the session number really is the same, and finds no answers."
 retest = "11/16/2026: test_assistant_page.py::test_a_new_sign_in_never_sees_an_earlier_one_even_when_it_gets_the_same_session_number passes. Found before the page was ever used; not a browser case, so no screenshot."
 status = "Fixed and retested"
-
 
 [[defect]]
 id = "DEF-030"
@@ -4143,7 +4149,6 @@ retest = "11/18/2026, Claude in Chrome: pass. The full runs of 11/16 (the sixth)
 retest_evidence = "screenshots/TC-AS-15.png"
 status = "Fixed and retested"
 
-
 [[defect]]
 id = "DEF-031"
 found = "11/16/2026"
@@ -4162,7 +4167,6 @@ retest = "11/16/2026: test_assistant_page.py::test_a_question_that_needs_a_stopp
 retest_evidence = "screenshots/TC-AS-15-2.png"
 status = "Fixed and retested"
 
-
 [[defect]]
 id = "DEF-032"
 found = "11/23/2026"
@@ -4179,7 +4183,6 @@ fix = "Prompt v2 (extraction/prompts.py): general rules for each gap, none keyed
 retest = "11/24/2026, prompt v2, whole pipeline (09:53 to 14:08) then text only (to 20:26): T-1 100% (0 wrong), T-2 100% (met), T-4 0, no wrong-PO match, T-5 0 of 48, stability 1 answer changed. T-3 still not met: 90.9% (229 of 252) in both runs. All 23 lines are one pattern: on the 7 documents that print no line numbers, the model numbered the lines 1, 2, 3 itself (logged as DEF-033, because on inv-19 it paired a line with the wrong PO line). Every line date and every quantity T-3 counts was right except one OCR quantity (ack-22). Speed: 63 of 100 over 2 minutes in the pipeline (middle 132.5 s, slowest 298 s); text only middle 120 s, slowest 205 s. Reports: evals/reports/2026-11-24-pipeline-qwen2.5-14b-instruct.md and 2026-11-24-qwen2.5-14b-instruct.md. Final retest 11/27/2026, prompt v3 with the line-number check (DEF-033): whole pipeline T-1 100%, T-2 100%, T-3 100% (252 of 252), T-4 0, T-5 0 of 48, no wrong PO; NFR-11 met (1.5 hours a day, none over 10 minutes). Text only: T-3 99.6%. All targets met."
 status = "Fixed and retested"
 
-
 [[defect]]
 id = "DEF-033"
 found = "11/25/2026"
@@ -4195,7 +4198,6 @@ cause = "Two parts. (1) The model numbers the lines 1, 2, 3 when the document pr
 fix = "Approved by the owner 2026-11-25 (DEC-80) and built the same day: (1) extraction/matching.py: a stated number whose item is on other PO lines and not that one is never paired; the line gets line_unassigned with the field line_no, Review says the number and the part number point at different PO lines, and Accept refuses until a person types the line (TC-VAL-06, TC-ACC-08); (2) both score reports count lines paired with the wrong PO line, goal 0 (TC-AI-08); (3) prompt v3 clears numbering the document does not print. The v3 check on 18 documents (11/25) still showed made-up numbers on 6 of the 9 that print none, so (4), approved 11/26 (DEC-80 (5)): a line number counts only when the document prints one, checked in code before matching, the model's reply kept (TC-AI-09). On the stored v2 answers this gives T-3 100% and no wrong pairing. Retest: the whole run on prompt v3 with the check."
 retest = "11/27/2026, prompt v3 with the line-number check, whole pipeline then text only: T-3 100% (252 of 252) and 99.6% (251 of 252; one OCR quantity), lines paired with the wrong PO line 0 in both, T-1 100% with none wrong, T-2 100%, T-4 0, no wrong-PO match. The 4 lines the matcher left for a person (line_unassigned) are two OCR-misread part numbers (ack-22, ack-24) and two tariff charges read as goods lines (inv-15, inv-25), as designed."
 status = "Fixed and retested"
-
 
 [[defect]]
 id = "DEF-034"
@@ -4214,7 +4216,6 @@ fix = "scripts/browser_evidence.py: each answer is awaited by its question at th
 retest = "11/26/2026: the full Chrome run passed 75 of 75 with no script errors in the pages; TC-AS-20 passed, its six answers newest first after Reload and nothing asked again."
 retest_evidence = "screenshots/TC-AS-20.png"
 status = "Fixed and retested"
-
 
 [[defect]]
 id = "DEF-035"
@@ -4506,7 +4507,6 @@ fix = "The reader runs with an init in front (init: true), and the supervisor re
 retest = "12/03/2026: TC-OPS-14 passes; three stopped scans leave nothing behind, and a reader with no init serves nothing."
 status = "Fixed and retested"
 
-
 [[defect]]
 id = "DEF-053"
 found = "12/05/2026"
@@ -4692,11 +4692,10 @@ steps = ["Production profile, the app just started, Microsoft not answering.", "
 expected = "The sign-in says Microsoft could not be reached. Every other page answers as usual, above all the emergency page, which exists for this day."
 actual = "No page answered within 40 seconds. With a 1-second wait standing for the real 10, the emergency page took 20.6 seconds."
 cause = "auth/microsoft.py reads Microsoft's addresses when it is first used, with up to 10 seconds' wait and inside a lock. A failure is not remembered, so every press queues behind the lock and tries again, and together they hold all 40 of the app's worker threads. Once one call has worked after a start, this cannot happen until the next start."
-fix = "None yet: the owner decides."
-fix_commit = ""
-retest = "Not yet."
-status = "Open"
-
+fix = "One visitor waits for Microsoft's addresses and the others are told at once to try again. After a failure everyone is told so at once for 15 seconds."
+fix_commit = "(this branch)"
+retest = "19/12/2026, Claude: the same script, 60 presses with Microsoft silent: /health and the sign-in page answered in 0.0 seconds and one call went to Microsoft. Two new tests fail when either half of the fix is undone."
+status = "Fixed and retested"
 
 [[defect]]
 id = "DEF-064"
@@ -4710,11 +4709,10 @@ steps = ["Read deploy/azure/cloud-init.yaml, main.bicep and compose.production.y
 expected = "The program that faces the internet can reach no secret of the app."
 actual = "Caddy is on the host's network and nothing stops it asking Azure's metadata service (169.254.169.254) for the server's identity, which may read every secret in the vault. Its own user and folder (ARCHITECTURE 19.4) do not help against that."
 cause = "ARCHITECTURE 19.4 accepts that any process can reach the metadata service, because the app already holds the secrets. That was written before Caddy, which holds none, was added."
-fix = "None yet: the owner decides."
-fix_commit = ""
-retest = "Not yet."
-status = "Open"
-
+fix = "The server's own firewall rules let only root reach the metadata service and the Azure agent's address. They are loaded before the secrets are fetched, and Docker does not start without them."
+fix_commit = "(this branch)"
+retest = "19/12/2026, Claude: scripts/fence_check.sh (TC-OPS-26) on Ubuntu 24.04 in Docker: Caddy's user, the app's user and nobody are refused, root is not. Undoing either rule fails it. Not run on Azure (PT-B.4)."
+status = "Fixed and retested"
 
 [[defect]]
 id = "DEF-065"
@@ -4728,11 +4726,10 @@ steps = ["Make a page fail with an unexpected error whose message holds made-up 
 expected = "Ids and counts only, never document text (OPERATIONS 18). The app's own log keeps to this."
 actual = "The made-up text and the database value are both in standard error, in the full error report. The pilot has this too."
 cause = "auth/gate.py records only the kind of error but passes the error on, and the web server (uvicorn) prints it in full. The database engine is not told to hide its values."
-fix = "None yet: the owner decides."
-fix_commit = ""
-retest = "Not yet."
-status = "Open"
-
+fix = "What the web server prints now goes through a formatter that gives the kind of error and where it happened, never its words, and both database engines hide their values. It covers the pilot too."
+fix_commit = "(this branch)"
+retest = "19/12/2026, Claude: the same script through the app's own start: neither the made-up text nor the database value is in standard error; the kind of error and the place are. The new tests fail when each part of the fix is undone."
+status = "Fixed and retested"
 
 [[defect]]
 id = "DEF-066"
@@ -4746,8 +4743,8 @@ steps = ["Production profile. Eight strangers send made-up codes to the return a
 expected = "The person signs in."
 actual = "19 of the 20 sign-ins were refused with 'Too many sign-ins at once'. People already signed in were not affected."
 cause = "The four places for exchanging a code with Microsoft are shared by everyone. Nothing limits how many one address may take."
-fix = "None yet: the owner decides."
-fix_commit = ""
-retest = "Not yet."
-status = "Open"
+fix = "Eight places in all and at most two for one address. Left over: people who share the stranger's address, and a stranger with four addresses or more (ARCHITECTURE 19.3)."
+fix_commit = "(this branch)"
+retest = "19/12/2026, Claude: the same script, strangers at one address and the person at another: 20 of 20 sign-ins worked, the slowest in 0.4 seconds. From the strangers' own address all 20 were refused, as written down. The new test fails when either limit is undone."
+status = "Fixed and retested"
 

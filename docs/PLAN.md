@@ -676,13 +676,16 @@ and never touches what is installed.
     has the Go fixes, it is built from source with a fixed Go. Its certificate key sits on the data disk: an exception to §19.4, written down.
   - [x] PT-B.2.5 (done 2026-12-19; TC-OPS-25; not tried against a real tenant) **The app registration,** as a file and steps for the client's administrator: one tenant, one return address, `openid profile
     email` only, the `amr` and `acct` claims, and only assigned people may sign in. A test reads the file.
-  - [x] PT-B.2.6 (done 2026-12-19; TC-SIGN-12 to 15; the security review is still to do; DEF-061 and 062 found) **Proof:** the app behind the real Caddy on the Mac, with a pretend Microsoft, in Chrome: sign-in, each refusal in plain words,
+  - [x] PT-B.2.6 (done 2026-12-19; TC-SIGN-12 to 15; DEF-061 and 062 found) **Proof:** the app behind the real Caddy on the Mac, with a pretend Microsoft, in Chrome: sign-in, each refusal in plain words,
     break-glass, sign-out, and a forged address header not believed. Then a security review on Opus. **Not provable before
     PT-B.4:** that real Entra tokens carry the claims, and a real certificate. Those are the rehearsal's first two checks.
+  - [x] **The security review, on Opus** (done 2026-12-19): no way found to sign in without being entitled to. Four findings, all fixed: DEF-063 (Microsoft
+    not answering stopped the whole app), DEF-064 (Caddy could reach the Key Vault; TC-OPS-26), DEF-065 (an error's own words in the container's log, in the
+    pilot too) and DEF-066 (a stranger could block sign-ins). What remains of DEF-066 is in ARCHITECTURE §19.3.
 
   **Known limits:** someone removed in Entra keeps an open session for up to 30 idle minutes, 12 hours at most, unless an admin
   disables them in People. Sign-out ends the app's session, not Microsoft's. **Models:** PT-B.2.0 and the review on Opus, the build on Sonnet.
-- [ ] PT-B.3 Backups to a separate account (rate limits were settled in PT-B.2: none at the proxy, DEC-109); monitoring that reaches the owner (the app sends nothing).
+- [ ] PT-B.3 Backups to a separate account, with a decision on how the app's user gets the storage token now that only root may ask for it (§19.5) (rate limits were settled in PT-B.2: none at the proxy, DEC-109); monitoring that reaches the owner (the app sends nothing).
 - [ ] PT-B.4 **A rehearsal in the owner's own Azure account** with made-up data only: no client name, no real mail, no client
   key. Before it starts: a spending limit and a budget alert set by the owner, the resource group named, and the teardown
   written. A spending limit exists only on a credit subscription; pay-as-you-go has budgets that warn only. **The owner,

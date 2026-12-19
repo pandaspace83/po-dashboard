@@ -51,6 +51,7 @@ the owner is writing them); the Claude bake-off (GL-2) re-uses the extraction pr
 | 2026-12-03 | Security review of the document reader (GL-3): five defects found and fixed (DEF-045 to DEF-049) | Claude on Opus | BUILD_HISTORY, [test record](../test-evidence/DEFECTS.md) |
 | 2026-12-05 | Housekeeping review: plan against what was built, documents against the code, audit trail coverage, the prompts | Claude | this file, PLAN, AUDIT |
 | 2026-12-11 | Security review before the first tag: the reader, the secrets, the gate, the AI gateway, the install and support scripts, the Windows side and the release workflow; six findings fixed (WSL's Windows account, Windows localhost, release waits for all four checks, base images pinned, DEF-058, interop check) | Claude on Opus | OPERATIONS 17 item 8, PLAN GL-5, DEF-058, TC-OPS-22 |
+| 2026-12-19 | Security review of the cloud sign-in (PT-B.2): the Microsoft flow and token check, who gets in, break-glass, Caddy, the server's first-start file, the logs; no way in found, four findings fixed (DEF-063 to DEF-066) | Claude on Opus | PLAN PT-B.2, ARCHITECTURE §19.3 and §19.4, [test record](../test-evidence/DEFECTS.md), TC-OPS-26 |
 | **Still to do** | The first run of the pilot's set-up on the PC (GL-5); the sender-trust rule (PD-10.4); the first automatic decision (PD-10.9); the production server (GL-7) | Claude on Opus | PLAN |
 
 ## 4. The owner's own briefs

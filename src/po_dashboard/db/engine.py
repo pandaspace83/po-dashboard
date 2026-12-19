@@ -52,6 +52,6 @@ def make_engine(settings: Settings, **kwargs: Any) -> Engine:
     if not path.exists():
         # Create it with 600 from the first byte, so there is no moment when others can read it.
         os.close(os.open(path, os.O_WRONLY | os.O_CREAT, 0o600))
-    engine = create_engine(f"sqlite:///{path}", **kwargs)
+    engine = create_engine(f"sqlite:///{path}", hide_parameters=True, **kwargs)  # no values in errors (DEC-13)
     event.listen(engine, "connect", _on_connect)
     return engine

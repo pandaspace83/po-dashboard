@@ -4,9 +4,9 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**286 cases:** 82 Critical, 177 High, 27 Medium; 14 terminal, 183 automated, 84 browser, 5 owner only.
+**287 cases:** 83 Critical, 177 High, 27 Medium; 14 terminal, 184 automated, 84 browser, 5 owner only.
 
-Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/browser_evidence.py, on commit 24b647c with uncommitted changes: **84 of 84** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
+Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/browser_evidence.py, on commit 742e083 with uncommitted changes: **84 of 84** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
 **To run them by hand:**
 
@@ -257,6 +257,7 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 | [TC-OPS-23](#tc-ops-23) | The cloud server's template lets in HTTPS only, gives the server no more than it needs and keeps its fences | Critical | Automated | Automated tests | — |
 | [TC-OPS-24](#tc-ops-24) | Caddy answers on 443 only, with no admin interface; a forged address header, an oversized request and a wrong host name get nowhere | Critical | Automated | Automated tests | — |
 | [TC-OPS-25](#tc-ops-25) | The sign-in registration asks for one tenant, one return address, three scopes and two claims, and nothing else | High | Automated | Automated tests | — |
+| [TC-OPS-26](#tc-ops-26) | On the cloud server only root can ask Azure who the server is; Caddy's and the app's users are refused | Critical | Automated | Automated tests | — |
 | [TC-AI-07](#tc-ai-07) | The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown | High | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
@@ -4573,9 +4574,9 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 
 1. Covered by the tests named. A wrong password, a search text, a record number and an exception message made of 'document text' are used as sentinels.
 
-**Expected:** Each response has an X-Request-ID and Server-Timing header and exactly one log line with the method, the route with numbers masked, the status and the milliseconds. None of the sentinels appears in the log file or the captured log. An unhandled error logs its type and route only. The log folder is 700 and the file 600, and configuring twice adds no second handler.
+**Expected:** Each response has an X-Request-ID and Server-Timing header and exactly one log line with the method, the route with numbers masked, the status and the milliseconds. None of the sentinels appears in the log file or the captured log. An unhandled error logs its type and route only, and what the web server prints about it (the container's log) has its type and place, never its words or a database value. The log folder is 700 and the file 600, and configuring twice adds no second handler.
 
-**Automated tests:** `test_logging.py::test_every_response_has_a_request_id_and_a_time_and_one_log_line`, `test_logging.py::test_the_log_has_the_route_and_never_the_query_text_or_the_ids`, `test_logging.py::test_no_password_or_token_reaches_the_log`, `test_logging.py::test_an_unhandled_error_logs_its_type_and_route_but_not_its_message`, `test_logging.py::test_the_log_files_are_private`, `test_logging.py::test_configuring_twice_adds_no_second_handler`
+**Automated tests:** `test_logging.py::test_every_response_has_a_request_id_and_a_time_and_one_log_line`, `test_logging.py::test_the_log_has_the_route_and_never_the_query_text_or_the_ids`, `test_logging.py::test_no_password_or_token_reaches_the_log`, `test_logging.py::test_an_unhandled_error_logs_its_type_and_route_but_not_its_message`, `test_logging.py::test_what_the_web_server_prints_has_the_kind_of_error_and_the_place_but_not_its_words`, `test_logging.py::test_a_database_error_never_quotes_the_values`, `test_logging.py::test_the_log_files_are_private`, `test_logging.py::test_configuring_twice_adds_no_second_handler`
 
 **Latest:** Owner: not recorded.
 
@@ -5030,9 +5031,9 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 
 1. uv run pytest tests/test_entra_signin.py
 
-**Expected:** A callback with no cookie, a forged one, another browser's, a wrong or missing state, or an old sign-in is refused with nothing sent to Microsoft and nothing written. Errors are answered in the app's words. No code, state or token is logged, stored or shown.
+**Expected:** A callback with no cookie, a forged one, another browser's, a wrong or missing state, or an old sign-in is refused with nothing sent to Microsoft and nothing written. Errors are answered in the app's words. No code, state or token is logged, stored or shown. At most eight exchanges run at once and two from one address. When Microsoft does not answer, one visitor waits and everyone else is answered at once.
 
-**Automated tests:** `test_entra_signin.py::test_the_flow_cookie_is_locked_down_and_holds_nothing_readable`, `test_entra_signin.py::test_a_callback_without_this_browsers_own_sign_in_is_refused`, `test_entra_signin.py::test_a_wrong_or_missing_state_is_refused`, `test_entra_signin.py::test_an_old_sign_in_is_refused`, `test_entra_signin.py::test_an_error_from_microsoft_is_answered_in_our_words`, `test_entra_signin.py::test_a_refused_exchange_and_an_unreachable_microsoft`, `test_entra_signin.py::test_only_so_many_exchanges_run_at_once`, `test_entra_signin.py::test_no_code_state_or_token_is_logged_stored_or_shown`
+**Automated tests:** `test_entra_signin.py::test_the_flow_cookie_is_locked_down_and_holds_nothing_readable`, `test_entra_signin.py::test_a_callback_without_this_browsers_own_sign_in_is_refused`, `test_entra_signin.py::test_a_wrong_or_missing_state_is_refused`, `test_entra_signin.py::test_an_old_sign_in_is_refused`, `test_entra_signin.py::test_an_error_from_microsoft_is_answered_in_our_words`, `test_entra_signin.py::test_a_refused_exchange_and_an_unreachable_microsoft`, `test_entra_signin.py::test_one_address_cannot_take_every_place_and_there_is_a_limit_in_all`, `test_entra_signin.py::test_one_press_waits_for_a_silent_microsoft_and_the_others_are_answered_at_once`, `test_entra_signin.py::test_a_failure_to_reach_microsoft_is_remembered_for_a_while`, `test_entra_signin.py::test_no_code_state_or_token_is_logged_stored_or_shown`
 
 **Latest:** Owner: not recorded.
 
@@ -5158,6 +5159,25 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 **Expected:** deploy/azure/entra-app.json is for one tenant only, with one return address (the app's callback), the delegated openid, profile and email permissions, the acct and amr claims in the ID token, no token in an address and nothing else. The steps turn on assignment required, admin consent and a second factor, use a certificate and never a client secret, and name the secrets the app reads.
 
 **Automated tests:** `test_entra_registration.py::test_the_registration_is_for_one_tenant_and_one_return_address_the_app_answers`, `test_entra_registration.py::test_the_registration_asks_to_sign_people_in_and_for_nothing_more`, `test_entra_registration.py::test_the_registration_asks_for_the_two_claims_the_token_check_needs`, `test_entra_registration.py::test_the_steps_turn_on_assignment_and_a_second_factor_and_name_the_secrets_the_app_reads`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-26"></a>
+
+### TC-OPS-26: On the cloud server only root can ask Azure who the server is; Caddy's and the app's users are refused
+
+**Priority:** Critical · **How:** Automated · **Refs:** GL-7, PT-B.2, DEF-064, ARCHITECTURE 19.4
+
+**Steps**
+
+1. uv run pytest tests/test_azure_template.py
+2. With Docker running: scripts/fence_check.sh (takes the rules out of deploy/azure/cloud-init.yaml and loads them on Ubuntu 24.04, with a stand-in at Azure's two addresses).
+3. Let each of the two rules accept instead of refuse, and run the script again.
+
+**Expected:** Caddy's user, the app's user and nobody get no answer from 169.254.169.254 or from 168.63.129.16 on port 80. Root, which fetches the secrets, does; so do name lookups and Caddy's calls to the app. The rules are loaded before the secrets are fetched, and Docker does not start without them. Each deliberate break fails the script.
+
+**Automated tests:** `test_azure_template.py::test_only_root_on_the_server_may_ask_azure_who_it_is`
 
 **Latest:** Owner: not recorded.
 
