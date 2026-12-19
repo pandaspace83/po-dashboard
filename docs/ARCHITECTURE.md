@@ -1768,7 +1768,7 @@ root and no shell. It runs as an ordinary user (10002) with no capability; `clou
   headers, because a callback's address holds a code.
 - **Built from source (DEC-109 (6), DEC-110):** Caddy 2.11.9 is older than Go's fixes of 2026-12-08, and here that code does face the internet. It is built with
   Go 1.27.5, with only the modules the settings file uses, from a pinned Go image and `go.sum`. The result goes into an empty image. It joins the weekly scan
-  and Dependabot. Four `go-jose` advisories with no fix are not accepted (DEC-110): another way to serve TLS is being looked for.
+  and Dependabot. The certificate libraries inside it are newer than the ones Caddy 2.11.9 asks for, which keeps out `go-jose` v3 and its four advisories with no fix (DEC-110).
 - `scripts/caddy_check.sh` builds it and attacks it with the limits of the compose file, beside a stand-in for the app (CI's Linux job). Only the certificate
   differs there.
 - **The web name:** one under the client's own domain is recommended. Azure's free name is not on the Public Suffix List, so Let's Encrypt may count it in one

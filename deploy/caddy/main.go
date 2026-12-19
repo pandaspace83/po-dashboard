@@ -2,7 +2,7 @@
 // Built here, and not taken from Caddy's own image, for two reasons: its newest release is older than the Go fixes of
 // 2026-12-08 and this code faces the internet; and the standard set carries modules (templates, tracing, its own
 // certificate server, a file server) that are only more to go wrong. go.mod holds the exact versions, go.sum their
-// checksums. A new directive in the Caddyfile may need its module here: scripts/caddy_check.sh fails if one is missing.
+// checksums, and holds the certificate libraries newer than Caddy asks for (DEC-110). A new directive in the Caddyfile may need its module here: scripts/caddy_check.sh fails if one is missing.
 package main
 
 import (
