@@ -1,0 +1,35 @@
+# The cloud server (ARCHITECTURE 19; PT-B.2.4), laid over compose.yaml:
+#   docker compose -f compose.yaml -f compose.production.yaml up -d
+# The client's own values (the public name, the two Microsoft ids, the provider) come from the private deploy repository:
+# PO_DASHBOARD_PUBLIC_NAME in the environment compose is run with, the rest in the env file (PT-B.5).
+services:
+  app:
+    environment:
+      PO_DASHBOARD_PROFILE: production
+      # one name, written once: Caddy answers it and the app builds Microsoft's return address from it
+      PO_DASHBOARD_ALLOWED_HOSTS: ${PO_DASHBOARD_PUBLIC_NAME:?the name people reach the app by}
+    volumes:
+      - /srv/po-data/app:/data # the data disk
+      - /run/po-dashboard/secrets:/run/secrets:ro # memory only, filled from the Key Vault at boot (19.4)
+
+  # The front door (19.3). On the host's network so that it sees each visitor's real address and reaches the app on
+  # 127.0.0.1. It is not root and has no capability: the server lets an ordinary user open port 443 (cloud-init.yaml).
+  caddy:
+    image: ${PO_DASHBOARD_CADDY_IMAGE:-po-dashboard-caddy:${PO_DASHBOARD_VERSION:-dev}}
+    build: ./caddy
+    network_mode: host
+    user: "10002:10002"
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 256
+    environment:
+      PO_DASHBOARD_PUBLIC_NAME: ${PO_DASHBOARD_PUBLIC_NAME:?the name people reach the app by}
+    volumes:
+      - /srv/po-data/caddy:/data # the certificate and its key; the app cannot read this folder, no backup takes it
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "5"}

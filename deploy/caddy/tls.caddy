@@ -1,0 +1,6 @@
+# Let's Encrypt by the TLS-ALPN challenge, on 443 itself; no other certificate authority is asked.
+tls {
+	issuer acme {
+		disable_http_challenge
+	}
+}

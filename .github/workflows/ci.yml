@@ -80,5 +80,7 @@ jobs:
         run: uv run python scripts/test_record.py --check
       - name: The images' fences, the reader container, nightly backups with the real restic (TC-OPS-13, 14, 15)
         run: scripts/container_check.sh
+      - name: The cloud server's front door, built and attacked (TC-OPS-24)
+        run: scripts/caddy_check.sh
       - name: The whole suite on Linux, every document read through the reader container (TC-OPS-16)
         run: scripts/linux_tests.sh

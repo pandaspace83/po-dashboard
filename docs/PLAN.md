@@ -670,7 +670,7 @@ and never touches what is installed.
     `support.sh break-glass-open` and `break-glass-close`) **The break-glass admin** (OPEN-56): one account, a password and a 6-digit code, each code accepted once. The
     code's secret is in the Key Vault and the password's hash in the database, so neither place holds both. No recovery
     codes: a lost phone means a new secret in the vault. Using it is audited and raises a banner.
-  - [ ] PT-B.2.4 **Caddy:** a third container in a production compose file, pinned by digest, with a read-only root and as few rights as
+  - [x] PT-B.2.4 **Caddy** (done 2026-12-18; TC-OPS-24; DEC-110; releasing its image is PT-B.5): a third container in a production compose file, pinned by digest, with a read-only root and as few rights as
     it can run with. Port 443 only, its admin interface off, size and time limits, and no access log (the address of a callback
     holds a code). No rate-limit plugin: the app limits its own sign-in routes. The image joins the weekly scan; if no release
     has the Go fixes, it is built from source with a fixed Go. Its certificate key sits on the data disk: an exception to §19.4, written down.
