@@ -66,6 +66,8 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-058](#def-058) | 12/11/2026 | [TC-QB-13](TEST_CASES.md#tc-qb-13) | Medium | A line whose item name differs from QuickBooks' is closed while QuickBooks still lists it as open | Fixed and retested |
 | [DEF-059](#def-059) | 15/12/2026 | [TC-SEC-03](TEST_CASES.md#tc-sec-03) | Low | The huge-sheet test failed once on Linux because refusing the file took longer than its 5 seconds | Open |
 | [DEF-060](#def-060) | 19/12/2026 | [TC-OPS-14](TEST_CASES.md#tc-ops-14) | Low | A reader test failed once on macOS: the app said the reader container had not passed its self-check | Open |
+| [DEF-061](#def-061) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Low | An admin's account actions are recorded with no address in the audit trail | Open |
+| [DEF-062](#def-062) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Medium | 'Add a person' offers the admin role first | Open |
 
 <a id="def-001"></a>
 
@@ -1472,3 +1474,46 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** None yet. Not committed yet.
 
 **Retest:** Not yet: the rerun passed, which does not show the cause.
+
+
+<a id="def-061"></a>
+
+## DEF-061: An admin's account actions are recorded with no address in the audit trail
+
+**Found:** 19/12/2026 by Claude, building the browser cases for PT-B.2.6 · **Case:** TC-SIGN-12 · **Browser:** Google Chrome, screenshots/TC-SIGN-12-3.png (the audit trail) · **Severity:** Low · **Status:** Open
+
+**Steps to reproduce**
+
+1. Signed in as an admin, add a person on People.
+2. Read the Audit trail.
+
+**Expected:** Like a sign-in, the row says where the action came from.
+
+**Actual:** The 'From' column is empty on 'user_created'. By reading the code, the same holds for password reset, unlock, disable, enable, unlink and role change. It is the same in every profile and older than the cloud work.
+
+**Cause:** auth/service.py records these without a client address, and pages/admin.py does not pass one to them.
+
+**Fix:** None yet: the owner decides. Not committed yet.
+
+**Retest:** Not yet.
+
+
+<a id="def-062"></a>
+
+## DEF-062: 'Add a person' offers the admin role first
+
+**Found:** 19/12/2026 by Claude, building the browser cases for PT-B.2.6 · **Case:** TC-SIGN-12 · **Browser:** Google Chrome, screenshots/TC-SIGN-12-3.png (the audit trail) · **Severity:** Medium · **Status:** Open
+
+**Steps to reproduce**
+
+1. Signed in as an admin, open People, type an email and press Add without touching Role.
+
+**Expected:** The person gets the role with the least rights, buyer.
+
+**Actual:** The person is added as an admin.
+
+**Cause:** ROLES is ('admin', 'buyer') and the form's list selects its first entry. It is the same in every profile.
+
+**Fix:** None yet: the owner decides. Not committed yet.
+
+**Retest:** Not yet.
