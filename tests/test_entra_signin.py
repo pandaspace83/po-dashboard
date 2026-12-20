@@ -9,6 +9,8 @@ import hashlib
 import json
 import logging
 import re
+import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -344,12 +346,106 @@ def test_a_refused_exchange_and_an_unreachable_microsoft(world: World) -> None:
     assert answer.status_code == 503 and "could not be reached" in answer.text
 
 
-def test_only_so_many_exchanges_run_at_once(world: World) -> None:
-    client = world.browser()
-    state = world.start(client)
-    for _ in range(microsoft.AT_ONCE):
-        assert world.app.state.microsoft._exchanges.acquire(blocking=False)
-    assert client.get(CALLBACK, params={"code": "x", "state": state}).status_code == 503
+class Waiting:
+    """Holds every call to one of the pretend Microsoft's two doors until told to go on."""
+
+    def __init__(self, world: World, door: str) -> None:
+        self.go, self.calls, real = threading.Event(), 0, getattr(world.microsoft, door)
+
+        def held(url: str, *args: Any, **kwargs: Any) -> Answer:
+            self.calls += 1
+            assert self.go.wait(20)
+            return real(url, *args, **kwargs)
+
+        setattr(world.microsoft, door, held)
+
+    def until(self, calls: int) -> None:
+        for _ in range(1000):
+            if self.calls >= calls:
+                return
+            time.sleep(0.01)
+        raise AssertionError(f"{self.calls} of {calls} calls arrived")
+
+
+def just_started(world: World) -> None:
+    """The app after a restart: it has not read Microsoft's addresses yet."""
+    world.app.state.microsoft = microsoft.Microsoft(
+        world.app.state.secrets, TENANT, APP, f"{BASE}{CALLBACK}", http_client=world.microsoft
+    )
+
+
+def test_one_press_waits_for_a_silent_microsoft_and_the_others_are_answered_at_once(world: World) -> None:
+    """DEF-063: presses queued behind a lock until they held every worker thread, and no page answered."""
+    just_started(world)
+    silent = Waiting(world, "get")
+    first = threading.Thread(target=world.browser().get, args=("/sign-in/microsoft",))
+    first.start()
+    silent.until(1)
+    others = [threading.Thread(target=world.browser().get, args=("/sign-in/microsoft",)) for _ in range(5)]
+    for press in others:
+        press.start()
+    for press in others:
+        press.join(5)
+    stuck = sum(press.is_alive() for press in others)
+    silent.go.set()
+    for press in (first, *others):
+        press.join(20)
+    assert stuck == 0 and silent.calls == 1
+
+
+def test_a_failure_to_reach_microsoft_is_remembered_for_a_while(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    just_started(world)
+    calls, real = [], world.microsoft.get
+
+    def down(url: str, **kwargs: Any) -> Answer:
+        calls.append(url)
+        raise OSError("no network")
+
+    world.microsoft.get = down  # type: ignore[method-assign]
+    for _ in range(5):
+        answer = world.browser().get("/sign-in/microsoft")
+        assert answer.status_code == 503 and "could not be reached" in answer.text
+    assert len(calls) == 1
+    world.microsoft.get = real  # type: ignore[method-assign]
+    later = time.monotonic() + microsoft.REST_SECONDS + 1
+    monkeypatch.setattr(microsoft.time, "monotonic", lambda: later)
+    assert world.browser().get("/sign-in/microsoft").status_code == 303
+
+
+def test_one_address_cannot_take_every_place_and_there_is_a_limit_in_all(world: World) -> None:
+    """DEF-066: eight strangers' made-up codes kept 19 of 20 people from signing in."""
+
+    def arrive(address: str) -> tuple[TestClient, str]:
+        client = TestClient(world.app, base_url=BASE, follow_redirects=False, client=(address, 50000))
+        return client, world.start(client)
+
+    def give(visit: tuple[TestClient, str]) -> int:
+        return visit[0].get(CALLBACK, params={"code": "made-up", "state": visit[1]}).status_code
+
+    slow = Waiting(world, "post")
+    taking = []
+    for n in range(microsoft.AT_ONCE):  # as many as fit, from as few addresses as may hold them
+        visit = arrive(f"198.51.100.{n // microsoft.AT_ONCE_EACH}")
+        taking.append(threading.Thread(target=give, args=(visit,)))
+        if n == microsoft.AT_ONCE_EACH - 1:  # the first address has all it may have
+            stranger, person = arrive("198.51.100.0"), arrive("203.0.113.5")
+            for thread in taking:
+                thread.start()
+            slow.until(microsoft.AT_ONCE_EACH)
+            assert give(stranger) == 503 and slow.calls == microsoft.AT_ONCE_EACH
+            real = threading.Thread(target=give, args=(person,))
+            real.start()
+            slow.until(microsoft.AT_ONCE_EACH + 1)  # someone else's exchange goes through
+        elif n >= microsoft.AT_ONCE_EACH and n < microsoft.AT_ONCE - 1:
+            taking[-1].start()
+    slow.until(microsoft.AT_ONCE)
+    assert give(arrive("192.0.2.7")) == 503 and slow.calls == microsoft.AT_ONCE  # full, whoever asks
+    slow.go.set()
+    for thread in (*taking[:-1], real):
+        thread.join(20)
+    assert not world.app.state.microsoft._under_way  # every place is given back
 
 
 def test_no_code_state_or_token_is_logged_stored_or_shown(world: World, caplog: pytest.LogCaptureFixture) -> None:

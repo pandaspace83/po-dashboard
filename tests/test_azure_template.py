@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 AZURE = Path(__file__).resolve().parent.parent / "deploy" / "azure"
 
@@ -228,6 +229,22 @@ def test_the_first_start_file_keeps_its_fences() -> None:
     # The token goes only to the vault's own address.
     assert 'case "$id" in "https://$VAULT.vault.azure.net/secrets/"*)' in text
     assert "Before=docker.service" in text
+
+
+def test_only_root_on_the_server_may_ask_azure_who_it_is() -> None:
+    """DEF-064: Caddy faces the internet on the host's network, and the server's identity reads every secret. What the
+    rules do is checked for real by scripts/fence_check.sh (Linux, in CI)."""
+    first_start = yaml.safe_load((AZURE / "cloud-init.yaml").read_text())
+    files = {f["path"]: f["content"] for f in first_start["write_files"]}
+    rules = files["/etc/po-fence.nft"]
+    assert "ip daddr 169.254.169.254 meta skuid != 0 counter reject" in rules
+    assert "ip daddr 168.63.129.16 tcp dport { 80, 32526 } meta skuid != 0 counter reject" in rules
+    unit = files["/etc/systemd/system/po-fence.service"]
+    assert "ExecStart=/usr/sbin/nft -f /etc/po-fence.nft" in unit and "Before=docker.service" in unit
+    assert "RequiredBy=docker.service" in unit, "no fence, no containers"
+    assert "nftables" in first_start["packages"]
+    started = [line[-1] for line in first_start["runcmd"] if line[:3] == ["systemctl", "enable", "--now"]]
+    assert started.index("po-fence.service") < started.index("docker.service")
 
 
 def test_the_docker_key_in_the_first_start_file_is_dockers() -> None:

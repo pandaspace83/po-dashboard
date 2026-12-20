@@ -68,10 +68,10 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-060](#def-060) | 19/12/2026 | [TC-OPS-14](TEST_CASES.md#tc-ops-14) | Low | A reader test failed once on macOS: the app said the reader container had not passed its self-check | Open |
 | [DEF-061](#def-061) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Low | An admin's account actions are recorded with no address in the audit trail | Open |
 | [DEF-062](#def-062) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Medium | 'Add a person' offers the admin role first | Fixed and retested |
-| [DEF-063](#def-063) | 19/12/2026 | [TC-SIGN-14](TEST_CASES.md#tc-sign-14) | High | With Microsoft unreachable after a restart, presses of 'Sign in' stop the whole app, the emergency page included | Open |
-| [DEF-064](#def-064) | 19/12/2026 | [TC-OPS-24](TEST_CASES.md#tc-ops-24) | Medium | On the cloud server, Caddy could read every secret in the Key Vault if it were taken over | Open |
-| [DEF-065](#def-065) | 19/12/2026 | [TC-OPS-04](TEST_CASES.md#tc-ops-04) | Medium | An unexpected error writes its own text, and database values, to the container's log | Open |
-| [DEF-066](#def-066) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Low | A stranger can keep people from signing in with Microsoft | Open |
+| [DEF-063](#def-063) | 19/12/2026 | [TC-SIGN-14](TEST_CASES.md#tc-sign-14) | High | With Microsoft unreachable after a restart, presses of 'Sign in' stop the whole app, the emergency page included | Fixed and retested |
+| [DEF-064](#def-064) | 19/12/2026 | [TC-OPS-24](TEST_CASES.md#tc-ops-24) | Medium | On the cloud server, Caddy could read every secret in the Key Vault if it were taken over | Fixed and retested |
+| [DEF-065](#def-065) | 19/12/2026 | [TC-OPS-04](TEST_CASES.md#tc-ops-04) | Medium | An unexpected error writes its own text, and database values, to the container's log | Fixed and retested |
+| [DEF-066](#def-066) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Low | A stranger can keep people from signing in with Microsoft | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -1529,7 +1529,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-063: With Microsoft unreachable after a restart, presses of 'Sign in' stop the whole app, the emergency page included
 
-**Found:** 19/12/2026 by Claude, security review of the cloud sign-in (on Opus) · **Case:** TC-SIGN-14 · **Browser:** None: found by reading the code and by a script · **Severity:** High · **Status:** Open
+**Found:** 19/12/2026 by Claude, security review of the cloud sign-in (on Opus) · **Case:** TC-SIGN-14 · **Browser:** None: found by reading the code and by a script · **Severity:** High · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -1543,16 +1543,16 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** auth/microsoft.py reads Microsoft's addresses when it is first used, with up to 10 seconds' wait and inside a lock. A failure is not remembered, so every press queues behind the lock and tries again, and together they hold all 40 of the app's worker threads. Once one call has worked after a start, this cannot happen until the next start.
 
-**Fix:** None yet: the owner decides. Not committed yet.
+**Fix:** One visitor waits for Microsoft's addresses and the others are told at once to try again. After a failure everyone is told so at once for 15 seconds. Commit (this branch).
 
-**Retest:** Not yet.
+**Retest:** 19/12/2026, Claude: the same script, 60 presses with Microsoft silent: /health and the sign-in page answered in 0.0 seconds and one call went to Microsoft. Two new tests fail when either half of the fix is undone.
 
 
 <a id="def-064"></a>
 
 ## DEF-064: On the cloud server, Caddy could read every secret in the Key Vault if it were taken over
 
-**Found:** 19/12/2026 by Claude, security review of the cloud sign-in (on Opus) · **Case:** TC-OPS-24 · **Browser:** None: found by reading the code and by a script · **Severity:** Medium · **Status:** Open
+**Found:** 19/12/2026 by Claude, security review of the cloud sign-in (on Opus) · **Case:** TC-OPS-24 · **Browser:** None: found by reading the code and by a script · **Severity:** Medium · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -1564,16 +1564,16 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** ARCHITECTURE 19.4 accepts that any process can reach the metadata service, because the app already holds the secrets. That was written before Caddy, which holds none, was added.
 
-**Fix:** None yet: the owner decides. Not committed yet.
+**Fix:** The server's own firewall rules let only root reach the metadata service and the Azure agent's address. They are loaded before the secrets are fetched, and Docker does not start without them. Commit (this branch).
 
-**Retest:** Not yet.
+**Retest:** 19/12/2026, Claude: scripts/fence_check.sh (TC-OPS-26) on Ubuntu 24.04 in Docker: Caddy's user, the app's user and nobody are refused, root is not. Undoing either rule fails it. Not run on Azure (PT-B.4).
 
 
 <a id="def-065"></a>
 
 ## DEF-065: An unexpected error writes its own text, and database values, to the container's log
 
-**Found:** 19/12/2026 by Claude, security review of the cloud sign-in (on Opus) · **Case:** TC-OPS-04 · **Browser:** None: found by reading the code and by a script · **Severity:** Medium · **Status:** Open
+**Found:** 19/12/2026 by Claude, security review of the cloud sign-in (on Opus) · **Case:** TC-OPS-04 · **Browser:** None: found by reading the code and by a script · **Severity:** Medium · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -1586,16 +1586,16 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** auth/gate.py records only the kind of error but passes the error on, and the web server (uvicorn) prints it in full. The database engine is not told to hide its values.
 
-**Fix:** None yet: the owner decides. Not committed yet.
+**Fix:** What the web server prints now goes through a formatter that gives the kind of error and where it happened, never its words, and both database engines hide their values. It covers the pilot too. Commit (this branch).
 
-**Retest:** Not yet.
+**Retest:** 19/12/2026, Claude: the same script through the app's own start: neither the made-up text nor the database value is in standard error; the kind of error and the place are. The new tests fail when each part of the fix is undone.
 
 
 <a id="def-066"></a>
 
 ## DEF-066: A stranger can keep people from signing in with Microsoft
 
-**Found:** 19/12/2026 by Claude, security review of the cloud sign-in (on Opus) · **Case:** TC-SIGN-12 · **Browser:** None: found by reading the code and by a script · **Severity:** Low · **Status:** Open
+**Found:** 19/12/2026 by Claude, security review of the cloud sign-in (on Opus) · **Case:** TC-SIGN-12 · **Browser:** None: found by reading the code and by a script · **Severity:** Low · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -1607,6 +1607,6 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** The four places for exchanging a code with Microsoft are shared by everyone. Nothing limits how many one address may take.
 
-**Fix:** None yet: the owner decides. Not committed yet.
+**Fix:** Eight places in all and at most two for one address. Left over: people who share the stranger's address, and a stranger with four addresses or more (ARCHITECTURE 19.3). Commit (this branch).
 
-**Retest:** Not yet.
+**Retest:** 19/12/2026, Claude: the same script, strangers at one address and the person at another: 20 of 20 sign-ins worked, the slowest in 0.4 seconds. From the strangers' own address all 20 were refused, as written down. The new test fails when either limit is undone.

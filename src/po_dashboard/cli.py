@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 import uvicorn
+from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -269,6 +270,16 @@ def run_assistant_command(settings: Settings, args: argparse.Namespace) -> int:
     return 0
 
 
+def run_server(app: FastAPI, settings: Settings) -> None:
+    """The visitor's address is the one the proxy on this machine gives, and only that proxy is believed: the limit on
+    sign-ins and the audit trail rest on it, so it is written here and not left to uvicorn's default."""
+    logs.no_words_on_stderr()
+    uvicorn.run(
+        app, host=settings.host, port=settings.port, access_log=False, log_config=None,
+        proxy_headers=True, forwarded_allow_ips="127.0.0.1",
+    )  # fmt: skip
+
+
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     if args.command == "reader":  # the reader container: no settings, no database, no secrets (ARCHITECTURE §18.2)
@@ -296,7 +307,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "serve":
         logs.configure(settings.data_dir)
         app = create_app(settings, engine, start_scanner=True)
-        uvicorn.run(app, host=settings.host, port=settings.port, access_log=False, log_config=None)
+        run_server(app, settings)
         return
     try:
         with Session(engine) as db:

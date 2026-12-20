@@ -10,7 +10,11 @@ from __future__ import annotations
 import hmac
 import json
 import threading
+import time
 import warnings
+from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import jwt
@@ -24,8 +28,10 @@ CERT_KEY, THUMBPRINT_KEY = "entra-certificate-pem", "entra-certificate-thumbprin
 CALLBACK_PATH = "/sign-in/microsoft/callback"
 SCOPES = ["email"]  # MSAL adds `openid` and `profile` itself; `offline_access`, which it also adds, is left out
 FLOW_SECONDS = 600
-AT_ONCE = 4  # code exchanges with Microsoft at the same time
+AT_ONCE = 8  # code exchanges with Microsoft at the same time, of the app's 40 worker threads
+AT_ONCE_EACH = 2  # of those, from one address (an office shares one), so that a stranger cannot take them all (DEF-066)
 TIMEOUT_SECONDS = 10
+REST_SECONDS = 15  # after Microsoft could not be reached, everyone is told so at once for this long (DEF-063)
 
 # MSAL would rather have the code sent by a form post. That would need a `SameSite=None` cookie; with PKCE, the code in
 # the address is no use to anyone else, and the proxy keeps no log of addresses.
@@ -49,28 +55,63 @@ class Microsoft:
         self._secrets, self._http = secrets, http_client
         self._app: Any | None = None
         self._lock = threading.Lock()
-        self._exchanges = threading.BoundedSemaphore(AT_ONCE)
+        self._try_again = 0.0  # not before this time (time.monotonic)
+        self._under_way: Counter[str] = Counter()  # code exchanges now, by address
+        self._counting = threading.Lock()
         self._box = Fernet(Fernet.generate_key())
 
     def has_certificate(self) -> bool:
         return bool(self._secrets.get(CERT_KEY) and self._secrets.get(THUMBPRINT_KEY))
 
     def _application(self) -> Any:
-        with self._lock:
-            if self._app is None:
-                self._app = msal.ConfidentialClientApplication(
-                    self.token_check.client_id,
-                    authority=f"{AUTHORITY}/{self.token_check.tenant_id}",
-                    client_credential={
-                        "private_key": self._secrets.get(CERT_KEY),
-                        "thumbprint": self._secrets.get(THUMBPRINT_KEY),
-                    },
-                    token_cache=_KeepsNoTokens(),
-                    exclude_scopes=["offline_access"],
-                    http_client=self._http,
-                    timeout=TIMEOUT_SECONDS,
-                )
+        """MSAL's client. Making it reads Microsoft's addresses, which can take its whole time limit when Microsoft does
+        not answer. One visitor waits for that and nobody else does: waiting presses would hold every worker thread and
+        stop the whole app, the emergency page included (DEF-063)."""
+        if self._app is not None:
             return self._app
+        if time.monotonic() < self._try_again:
+            raise EntraRefused("unreachable")
+        if not self._lock.acquire(blocking=False):
+            raise EntraRefused("busy")
+        try:
+            if self._app is None:
+                self._app = self._make_application()
+            return self._app
+        except Exception:
+            self._try_again = time.monotonic() + REST_SECONDS
+            raise EntraRefused("unreachable") from None
+        finally:
+            self._lock.release()
+
+    def _make_application(self) -> Any:
+        return msal.ConfidentialClientApplication(
+            self.token_check.client_id,
+            authority=f"{AUTHORITY}/{self.token_check.tenant_id}",
+            client_credential={
+                "private_key": self._secrets.get(CERT_KEY),
+                "thumbprint": self._secrets.get(THUMBPRINT_KEY),
+            },
+            token_cache=_KeepsNoTokens(),
+            exclude_scopes=["offline_access"],
+            http_client=self._http,
+            timeout=TIMEOUT_SECONDS,
+        )
+
+    @contextmanager
+    def _a_place(self, address: str | None) -> Iterator[None]:
+        """One of the places for a code exchange, or a refusal at once when they or this address's share are taken."""
+        key = address or ""
+        with self._counting:
+            if self._under_way.total() >= AT_ONCE or self._under_way[key] >= AT_ONCE_EACH:
+                raise EntraRefused("busy")
+            self._under_way[key] += 1
+        try:
+            yield
+        finally:
+            with self._counting:
+                self._under_way[key] -= 1
+                if not self._under_way[key]:
+                    del self._under_way[key]
 
     def begin(self) -> tuple[str, str]:
         """Microsoft's address to send the browser to, and the cookie that must come back with it."""
@@ -79,25 +120,25 @@ class Microsoft:
                 SCOPES, redirect_uri=self.redirect_uri, prompt="select_account"
             )
             url = flow.pop("auth_uri")
+        except EntraRefused:
+            raise
         except Exception:
             raise EntraRefused("unreachable") from None
         return str(url), self._box.encrypt(json.dumps(flow).encode()).decode()
 
-    def finish(self, cookie: str | None, state: str, code: str, error: str) -> Person:
+    def finish(self, cookie: str | None, state: str, code: str, error: str, address: str | None = None) -> Person:
+        """`address` is the visitor's, as the proxy saw it: one address may only have a few exchanges under way."""
         flow = self._flow(cookie)
         if not state or not hmac.compare_digest(state.encode(), str(flow.get("state")).encode()):
             raise EntraRefused("expired")
         if error or not code:
             raise EntraRefused("not_completed")
-        if not self._exchanges.acquire(blocking=False):
-            raise EntraRefused("busy")
-        try:
-            result = self._application().acquire_token_by_auth_code_flow(flow, {"code": code, "state": state})
-            raw = result.get("id_token")
-        except Exception:
-            raise EntraRefused("not_completed") from None
-        finally:
-            self._exchanges.release()
+        with self._a_place(address):
+            try:
+                result = self._application().acquire_token_by_auth_code_flow(flow, {"code": code, "state": state})
+                raw = result.get("id_token")
+            except Exception:
+                raise EntraRefused("not_completed") from None
         if not raw:
             raise EntraRefused("not_completed")
         return self.token_check.check(raw, nonce=str(flow.get("nonce", "")))

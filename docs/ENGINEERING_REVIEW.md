@@ -250,7 +250,8 @@ Dependabot, weekly scans, the base images pinned by digest), with restic's advis
 **Standard practices (themes 10 to 14), changes since 2026-12-05.** Branch protection on `main` and Dependabot security
 updates: **now on** (10.4). The release workflow waits for all four checks, and the base images are pinned by digest
 (10.1, 10.2, 12.5; TC-OPS-17). A Chrome case for the report closing and tracking links, 80 of 80 in Chrome 159 (14.1).
-The strongest-model security review: **done 2026-12-11** for the reader and the pilot's set-up (14.4); the Cloudflare
+The strongest-model security review: **done 2026-12-11** for the reader and the pilot's set-up, and
+2026-12-19 for the cloud sign-in (14.4); the Cloudflare
 security-audit skill named in the checklist was **not available in this environment** and was not run, so it stays **L**
 for the production milestone (GL-7). Everything else in the 2026-12-05 table is unchanged.
 

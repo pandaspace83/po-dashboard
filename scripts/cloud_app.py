@@ -15,9 +15,9 @@ import warnings
 from typing import Any
 
 import jwt
-import uvicorn
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from po_dashboard import cli
 from po_dashboard.auth import microsoft
 from po_dashboard.config import Settings
 from po_dashboard.db.migrate import upgrade
@@ -93,7 +93,7 @@ def main() -> None:
         http_client=PretendMicrosoft(tenant, client),
         keys=Keys(f"https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys"),
     )  # fmt: skip
-    uvicorn.run(app, host=settings.host, port=settings.port, access_log=False, log_config=None)  # as `serve` does
+    cli.run_server(app, settings)  # as `serve` does
 
 
 if __name__ == "__main__":

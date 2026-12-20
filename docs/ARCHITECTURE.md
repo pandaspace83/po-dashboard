@@ -1717,8 +1717,8 @@ the administrator's steps `deploy/azure/SIGN_IN.md` (PT-B.2.5).
    `Secure`, `SameSite=Lax` (it must come back from Microsoft). Nothing is kept on the server, so strangers cannot fill its
    memory. A restart only means starting again.
 2. Microsoft returns to `/sign-in/microsoft/callback` with a code. The app compares `state` with the cookie, deletes the cookie,
-   and exchanges the code through MSAL: at most four at once, 10 seconds each. The return address is built from the
-   configured public name, never from the request's `Host`.
+   and exchanges the code through MSAL: at most eight at once and two from one address, 10 seconds a call. The return
+   address is built from the configured public name, never from the request's `Host`.
 3. The token is checked (below) and the person found. The answer is a small page that moves on to `/` by itself, not a redirect:
    the session cookie is `SameSite=Strict`, and a browser does not send it on a redirect that began at Microsoft.
 
@@ -1753,6 +1753,10 @@ needs Conditional Access for this app (Entra ID P1, part of Microsoft 365 Busine
 
 *Limits.* Standard Caddy has no rate limiter and a plugin means a custom build, so there is none. What a stranger can reach is the sign-in page, the
 two Microsoft routes and `/health`: while the break-glass page is closed, no password is checked and nothing is stored. Caddy caps size and time, and the app caps token exchanges.
+- **Microsoft not answering (DEF-063).** The first sign-in after a start reads Microsoft's addresses. One visitor waits for that and the others are
+  told at once to try again; after a failure everyone is told so at once for 15 seconds. So the rest of the app, above all the emergency page, keeps answering.
+- **What is left (DEF-066).** A stranger who sends made-up codes without stopping can block only people who share their internet address. One with
+  four addresses or more can still take all eight places. People already signed in, and the emergency page, are not affected.
 
 *Sessions* keep their rules (30 minutes idle, 12 hours at most). Someone removed in Entra can therefore keep an open session that long, unless an admin
 disables them in People, which ends it at once. Sign-out ends the app's session, not Microsoft's, and the next sign-in asks which account to use.
@@ -1789,6 +1793,7 @@ public name. Without them, the two certificate secrets or the code secret, the a
 | TC-SEC-14 | Break-glass is closed by default, opens for one hour, needs both factors, takes a code once, locks, is audited and shows a banner | PT-B.2.3 |
 | TC-OPS-24 | Caddy answers on 443 only, with no admin interface; a forged address header, an oversized request and a wrong host name get nowhere | PT-B.2.4 |
 | TC-OPS-25 | The registration file asks for one tenant, one return address, three scopes and the two claims, and nothing else | PT-B.2.5 |
+| TC-OPS-26 | On the cloud server only root can reach Azure's metadata service and agent; Caddy's and the app's users are refused, and Docker waits for the rules | DEF-064 |
 | TC-SIGN-12 to 15 | In Chrome, through the real Caddy with a pretend Microsoft: sign-in, each refusal in plain words, break-glass, sign-out | PT-B.2.6 |
 
 **Only the rehearsal can prove (PT-B.4), and checks first:** that real Entra ID tokens carry `amr` and `acct` as Microsoft documents, and that a real certificate is issued.
@@ -1808,10 +1813,12 @@ public name. Without them, the two certificate secrets or the code secret, the a
 - **The secrets:** as in the pilot (`anthropic-api-key`, `graph-certificate-pem`, `graph-certificate-thumbprint`,
   `backup-password`), plus in variant Q `entra-certificate-pem`, `entra-certificate-thumbprint` and `break-glass-code-secret`. The backup storage needs no secret: the
   VM's identity writes to it (§19.5).
-- **The metadata service** answers any process on the VM, including the app container on the host network. That gives
-  the app nothing it does not already hold, beyond writing backups, which it does anyway. The reader has no network and
-  cannot reach it. The service also refuses a request without its `Metadata: true` header, which a forged request from
-  a document cannot add (SSRF, §10).
+- **The metadata service answers root only (DEF-064).** It would otherwise answer any process on the VM, and its answer opens the
+  whole vault. Caddy faces the internet, is on the host's network and holds none of the app's secrets, so it must not be able to ask. The server's
+  own firewall rules (`/etc/po-fence.nft`, from `cloud-init.yaml`) refuse everyone but root at 169.254.169.254 and at the VM agent's address
+  168.63.129.16 (ports 80 and 32526; its name service stays open). `po-fetch-secrets` and Azure's agent are root. Docker does not start without the
+  rules. `scripts/fence_check.sh` tests them on the server's Ubuntu (TC-OPS-26, CI's Linux job). The reader has no network. The service also refuses
+  a request without its `Metadata: true` header, which a forged request from a document cannot add (SSRF, §10).
 - **Later, not now:** on Azure, the VM's identity can stand in for the certificates of both app registrations (a
   managed identity as a federated credential), leaving no secret to rotate. It needs a change in `graph_auth.py`;
   considered after go-live.
@@ -1829,7 +1836,8 @@ public name. Without them, the two certificate secrets or the code secret, the a
   restic, 35 daily copies, the `backup_stale` alert. Today `ops/offsite.py` refuses anything but a folder. PT-B.3
   allows an `azure:` repository **in the production profile only**, signed in with the VM's identity if restic's Azure
   support allows it (to confirm in PT-B.3), otherwise with a short-lived SAS token for that one container, held in the
-  Key Vault.
+  Key Vault. The app's user cannot ask for the VM's identity (§19.4), so a small root service has to fetch the storage token for it, or the
+  rules have to let that one user through: PT-B.3 decides, and Caddy stays refused either way.
 - **Not used:** OneDrive from a server, which needs a person's token that lapses; Azure Backup for the whole VM, because
   the server is rebuilt from the template and restic holds the data.
 - **Restore drill:** at the rehearsal, onto a fresh VM (which also proves the move from the PC, §19.10); then monthly, as
