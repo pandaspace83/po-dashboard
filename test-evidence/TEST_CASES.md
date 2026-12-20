@@ -6,7 +6,7 @@ PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in,
 
 **286 cases:** 82 Critical, 177 High, 27 Medium; 14 terminal, 183 automated, 84 browser, 5 owner only.
 
-Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/browser_evidence.py, on commit fb67059 with uncommitted changes: **84 of 84** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
+Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/browser_evidence.py, on commit 24b647c with uncommitted changes: **84 of 84** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
 **To run them by hand:**
 
@@ -480,12 +480,12 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 **Steps**
 
 1. As boss, open People.
-2. Add buyer@example.com as a buyer.
+2. Type buyer@example.com and press Add without touching Role.
 3. Click People again.
 
-**Expected:** A 20-character temporary password is shown once. After clicking People again it is gone and cannot be shown again. Reload repeats nothing.
+**Expected:** The person is added as a buyer, not an admin. A 20-character temporary password is shown once. After clicking People again it is gone and cannot be shown again. Reload repeats nothing.
 
-**Automated tests:** `test_gate.py::test_admin_adds_a_person_and_sees_the_temporary_password_once`, `test_gate.py::test_a_reload_after_adding_a_person_repeats_nothing`, `test_gate.py::test_the_shown_password_expires_and_belongs_to_one_admin`
+**Automated tests:** `test_gate.py::test_adding_a_person_offers_the_role_with_the_fewest_rights_first`, `test_gate.py::test_admin_adds_a_person_and_sees_the_temporary_password_once`, `test_gate.py::test_a_reload_after_adding_a_person_repeats_nothing`, `test_gate.py::test_the_shown_password_expires_and_belongs_to_one_admin`
 
 **Latest:** Claude, Chrome: Pass 12/19/2026. Owner: Pass 11/04/2026 (Safari, Chrome).
 

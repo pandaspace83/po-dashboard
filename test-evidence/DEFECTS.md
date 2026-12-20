@@ -67,7 +67,11 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-059](#def-059) | 15/12/2026 | [TC-SEC-03](TEST_CASES.md#tc-sec-03) | Low | The huge-sheet test failed once on Linux because refusing the file took longer than its 5 seconds | Open |
 | [DEF-060](#def-060) | 19/12/2026 | [TC-OPS-14](TEST_CASES.md#tc-ops-14) | Low | A reader test failed once on macOS: the app said the reader container had not passed its self-check | Open |
 | [DEF-061](#def-061) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Low | An admin's account actions are recorded with no address in the audit trail | Open |
-| [DEF-062](#def-062) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Medium | 'Add a person' offers the admin role first | Open |
+| [DEF-062](#def-062) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Medium | 'Add a person' offers the admin role first | Fixed and retested |
+| [DEF-063](#def-063) | 19/12/2026 | [TC-SIGN-14](TEST_CASES.md#tc-sign-14) | High | With Microsoft unreachable after a restart, presses of 'Sign in' stop the whole app, the emergency page included | Open |
+| [DEF-064](#def-064) | 19/12/2026 | [TC-OPS-24](TEST_CASES.md#tc-ops-24) | Medium | On the cloud server, Caddy could read every secret in the Key Vault if it were taken over | Open |
+| [DEF-065](#def-065) | 19/12/2026 | [TC-OPS-04](TEST_CASES.md#tc-ops-04) | Medium | An unexpected error writes its own text, and database values, to the container's log | Open |
+| [DEF-066](#def-066) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Low | A stranger can keep people from signing in with Microsoft | Open |
 
 <a id="def-001"></a>
 
@@ -1502,7 +1506,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-062: 'Add a person' offers the admin role first
 
-**Found:** 19/12/2026 by Claude, building the browser cases for PT-B.2.6 · **Case:** TC-SIGN-12 · **Browser:** Google Chrome, screenshots/TC-SIGN-12-3.png (the audit trail) · **Severity:** Medium · **Status:** Open
+**Found:** 19/12/2026 by Claude, building the browser cases for PT-B.2.6 · **Case:** TC-SIGN-12 · **Browser:** Google Chrome, screenshots/TC-SIGN-12-3.png (the audit trail) · **Severity:** Medium · **Status:** Fixed and retested
 
 **Steps to reproduce**
 
@@ -1513,6 +1517,95 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Actual:** The person is added as an admin.
 
 **Cause:** ROLES is ('admin', 'buyer') and the form's list selects its first entry. It is the same in every profile.
+
+**Fix:** The list of roles starts with the one with the fewest rights, buyer, so both the form and any later list offer it first. The browser cases TC-SIGN-04 and TC-SIGN-12 now add a person without touching the role. Commit (this branch).
+
+**Retest:** 19/12/2026, Claude: the new test fails on the old code and passes on the fix; TC-SIGN-04 and TC-SIGN-12 pass in Chrome.
+
+![DEF-062 retested](screenshots/TC-SIGN-04.png)
+
+
+<a id="def-063"></a>
+
+## DEF-063: With Microsoft unreachable after a restart, presses of 'Sign in' stop the whole app, the emergency page included
+
+**Found:** 19/12/2026 by Claude, security review of the cloud sign-in (on Opus) · **Case:** TC-SIGN-14 · **Browser:** None: found by reading the code and by a script · **Severity:** High · **Status:** Open
+
+**Steps to reproduce**
+
+1. Production profile, the app just started, Microsoft not answering.
+2. 60 people press 'Sign in with Microsoft'.
+3. Open /health, or the emergency page.
+
+**Expected:** The sign-in says Microsoft could not be reached. Every other page answers as usual, above all the emergency page, which exists for this day.
+
+**Actual:** No page answered within 40 seconds. With a 1-second wait standing for the real 10, the emergency page took 20.6 seconds.
+
+**Cause:** auth/microsoft.py reads Microsoft's addresses when it is first used, with up to 10 seconds' wait and inside a lock. A failure is not remembered, so every press queues behind the lock and tries again, and together they hold all 40 of the app's worker threads. Once one call has worked after a start, this cannot happen until the next start.
+
+**Fix:** None yet: the owner decides. Not committed yet.
+
+**Retest:** Not yet.
+
+
+<a id="def-064"></a>
+
+## DEF-064: On the cloud server, Caddy could read every secret in the Key Vault if it were taken over
+
+**Found:** 19/12/2026 by Claude, security review of the cloud sign-in (on Opus) · **Case:** TC-OPS-24 · **Browser:** None: found by reading the code and by a script · **Severity:** Medium · **Status:** Open
+
+**Steps to reproduce**
+
+1. Read deploy/azure/cloud-init.yaml, main.bicep and compose.production.yaml. Not run on Azure.
+
+**Expected:** The program that faces the internet can reach no secret of the app.
+
+**Actual:** Caddy is on the host's network and nothing stops it asking Azure's metadata service (169.254.169.254) for the server's identity, which may read every secret in the vault. Its own user and folder (ARCHITECTURE 19.4) do not help against that.
+
+**Cause:** ARCHITECTURE 19.4 accepts that any process can reach the metadata service, because the app already holds the secrets. That was written before Caddy, which holds none, was added.
+
+**Fix:** None yet: the owner decides. Not committed yet.
+
+**Retest:** Not yet.
+
+
+<a id="def-065"></a>
+
+## DEF-065: An unexpected error writes its own text, and database values, to the container's log
+
+**Found:** 19/12/2026 by Claude, security review of the cloud sign-in (on Opus) · **Case:** TC-OPS-04 · **Browser:** None: found by reading the code and by a script · **Severity:** Medium · **Status:** Open
+
+**Steps to reproduce**
+
+1. Make a page fail with an unexpected error whose message holds made-up document text, and a database statement with a made-up value.
+2. Read what the app writes to standard error, which Docker keeps and the support user's 'logs' shows.
+
+**Expected:** Ids and counts only, never document text (OPERATIONS 18). The app's own log keeps to this.
+
+**Actual:** The made-up text and the database value are both in standard error, in the full error report. The pilot has this too.
+
+**Cause:** auth/gate.py records only the kind of error but passes the error on, and the web server (uvicorn) prints it in full. The database engine is not told to hide its values.
+
+**Fix:** None yet: the owner decides. Not committed yet.
+
+**Retest:** Not yet.
+
+
+<a id="def-066"></a>
+
+## DEF-066: A stranger can keep people from signing in with Microsoft
+
+**Found:** 19/12/2026 by Claude, security review of the cloud sign-in (on Opus) · **Case:** TC-SIGN-12 · **Browser:** None: found by reading the code and by a script · **Severity:** Low · **Status:** Open
+
+**Steps to reproduce**
+
+1. Production profile. Eight strangers send made-up codes to the return address without stopping, while a person signs in 20 times.
+
+**Expected:** The person signs in.
+
+**Actual:** 19 of the 20 sign-ins were refused with 'Too many sign-ins at once'. People already signed in were not affected.
+
+**Cause:** The four places for exchanging a code with Microsoft are shared by everyone. Nothing limits how many one address may take.
 
 **Fix:** None yet: the owner decides. Not committed yet.
 
