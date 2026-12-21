@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Known vulnerabilities in what the app ships (TC-SEC-08, ARCHITECTURE 18.9), with Google's OSV-Scanner:
-#   1. the Python packages in uv.lock and the Go modules of the cloud server's Caddy (deploy/caddy/go.mod): any known
-#      vulnerability FAILS (exit 1);
+#   1. the Python packages in uv.lock and the Go modules of the cloud server's Caddy (deploy/caddy/go.mod) and of restic
+#      (deploy/restic/go.mod): any known vulnerability FAILS (exit 1);
 #   2. with --image: the two images that ship (the app's and Caddy's), their Debian packages and binaries, reported by severity and by whether a fix is
 #      published; with --image-strict (what CI uses, owner 2026-12-05) any issue with a published fix FAILS (exit 1).
 # Accepted issues, each with a reason and an end date, are in osv-scanner.toml.
@@ -36,6 +36,10 @@ echo "== The Python packages in uv.lock"
 echo "== The Go modules in the cloud server's Caddy"
 "$OSV" scan source --config osv-scanner.toml --lockfile deploy/caddy/go.mod --format table --verbosity warn && echo "ok: no known vulnerability in deploy/caddy/go.mod" \
   || { echo "FAIL: Caddy has a module with a known vulnerability (above). Update go.mod, or record why not in osv-scanner.toml."; exit 1; }
+
+echo "== The Go modules restic is built with"
+"$OSV" scan source --config osv-scanner.toml --lockfile deploy/restic/go.mod --format table --verbosity warn && echo "ok: no known vulnerability in deploy/restic/go.mod" \
+  || { echo "FAIL: restic has a module with a known vulnerability (above). Update deploy/restic/go.mod, or record why not in osv-scanner.toml."; exit 1; }
 
 [ "$IMAGE_SCAN" = 1 ] || exit 0
 # scan_image <name> <folder to build>

@@ -72,6 +72,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-064](#def-064) | 19/12/2026 | [TC-OPS-24](TEST_CASES.md#tc-ops-24) | Medium | On the cloud server, Caddy could read every secret in the Key Vault if it were taken over | Fixed and retested |
 | [DEF-065](#def-065) | 19/12/2026 | [TC-OPS-04](TEST_CASES.md#tc-ops-04) | Medium | An unexpected error writes its own text, and database values, to the container's log | Fixed and retested |
 | [DEF-066](#def-066) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Low | A stranger can keep people from signing in with Microsoft | Fixed and retested |
+| [DEF-067](#def-067) | 21/12/2026 | [TC-OPS-17](TEST_CASES.md#tc-ops-17) | Medium | A release built on a Mac with an old Docker cache ships Debian packages older than the ones CI scanned | Open |
 
 <a id="def-001"></a>
 
@@ -1518,7 +1519,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** ROLES is ('admin', 'buyer') and the form's list selects its first entry. It is the same in every profile.
 
-**Fix:** The list of roles starts with the one with the fewest rights, buyer, so both the form and any later list offer it first. The browser cases TC-SIGN-04 and TC-SIGN-12 now add a person without touching the role. Commit (this branch).
+**Fix:** The list of roles starts with the one with the fewest rights, buyer, so both the form and any later list offer it first. The browser cases TC-SIGN-04 and TC-SIGN-12 now add a person without touching the role. Commit 33c4b23.
 
 **Retest:** 19/12/2026, Claude: the new test fails on the old code and passes on the fix; TC-SIGN-04 and TC-SIGN-12 pass in Chrome.
 
@@ -1543,7 +1544,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** auth/microsoft.py reads Microsoft's addresses when it is first used, with up to 10 seconds' wait and inside a lock. A failure is not remembered, so every press queues behind the lock and tries again, and together they hold all 40 of the app's worker threads. Once one call has worked after a start, this cannot happen until the next start.
 
-**Fix:** One visitor waits for Microsoft's addresses and the others are told at once to try again. After a failure everyone is told so at once for 15 seconds. Commit (this branch).
+**Fix:** One visitor waits for Microsoft's addresses and the others are told at once to try again. After a failure everyone is told so at once for 15 seconds. Commit de10534.
 
 **Retest:** 19/12/2026, Claude: the same script, 60 presses with Microsoft silent: /health and the sign-in page answered in 0.0 seconds and one call went to Microsoft. Two new tests fail when either half of the fix is undone.
 
@@ -1564,7 +1565,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** ARCHITECTURE 19.4 accepts that any process can reach the metadata service, because the app already holds the secrets. That was written before Caddy, which holds none, was added.
 
-**Fix:** The server's own firewall rules let only root reach the metadata service and the Azure agent's address. They are loaded before the secrets are fetched, and Docker does not start without them. Commit (this branch).
+**Fix:** The server's own firewall rules let only root reach the metadata service and the Azure agent's address. They are loaded before the secrets are fetched, and Docker does not start without them. Commit de10534.
 
 **Retest:** 19/12/2026, Claude: scripts/fence_check.sh (TC-OPS-26) on Ubuntu 24.04 in Docker: Caddy's user, the app's user and nobody are refused, root is not. Undoing either rule fails it. Not run on Azure (PT-B.4).
 
@@ -1586,7 +1587,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** auth/gate.py records only the kind of error but passes the error on, and the web server (uvicorn) prints it in full. The database engine is not told to hide its values.
 
-**Fix:** What the web server prints now goes through a formatter that gives the kind of error and where it happened, never its words, and both database engines hide their values. It covers the pilot too. Commit (this branch).
+**Fix:** What the web server prints now goes through a formatter that gives the kind of error and where it happened, never its words, and both database engines hide their values. It covers the pilot too. Commit de10534.
 
 **Retest:** 19/12/2026, Claude: the same script through the app's own start: neither the made-up text nor the database value is in standard error; the kind of error and the place are. The new tests fail when each part of the fix is undone.
 
@@ -1607,6 +1608,28 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** The four places for exchanging a code with Microsoft are shared by everyone. Nothing limits how many one address may take.
 
-**Fix:** Eight places in all and at most two for one address. Left over: people who share the stranger's address, and a stranger with four addresses or more (ARCHITECTURE 19.3). Commit (this branch).
+**Fix:** Eight places in all and at most two for one address. Left over: people who share the stranger's address, and a stranger with four addresses or more (ARCHITECTURE 19.3). Commit de10534.
 
 **Retest:** 19/12/2026, Claude: the same script, strangers at one address and the person at another: 20 of 20 sign-ins worked, the slowest in 0.4 seconds. From the strangers' own address all 20 were refused, as written down. The new test fails when either limit is undone.
+
+
+<a id="def-067"></a>
+
+## DEF-067: A release built on a Mac with an old Docker cache ships Debian packages older than the ones CI scanned
+
+**Found:** 21/12/2026 by Claude, building PT-B.3.1 (the strict image scan) · **Case:** TC-OPS-17 · **Browser:** None: found by a script · **Severity:** Medium · **Status:** Open
+
+**Steps to reproduce**
+
+1. Build the image once, wait until Debian publishes a security update for one of its packages (expat, 2.5.0-1+deb12u6, was the case on 21/12/2026), then build it again with the same Dockerfile, as scripts/release_image.sh does.
+2. Look at the package's version in the new image, and run scripts/osv_scan.sh --image-strict.
+
+**Expected:** Each release has every Debian security update published when it is built, as the Dockerfile's `apt-get upgrade` intends, and as CI's fresh build has when it is scanned.
+
+**Actual:** Docker reuses the cached `apt-get upgrade` layer, so the image keeps expat 2.5.0-1+deb12u5 and the strict scan reports a published fix for it. CI's scan, on a fresh build, would pass; the release is built on the Mac and is not the image CI scanned.
+
+**Cause:** scripts/release_image.sh runs `docker build` with the Mac's cache, and the upgrade layer changes only when a line above it in the Dockerfile changes.
+
+**Fix:** None yet: the owner decides. Proposed: build the release with `--pull --no-cache` and run the strict image scan on the very image that is pushed. A no-cache build here had expat 2.5.0-1+deb12u6 and passed the strict rule; `--no-cache-filter base` did not refresh the layer here. Not committed yet.
+
+**Retest:** Not yet.

@@ -40,3 +40,26 @@ def test_the_windows_side_keeps_wsl_to_one_account_and_off_windows_localhost() -
     assert "Test-IsAdministrator" in register and "Test-IsAdministrator" in check
     assert "PortOpen 8000" in check and "wslinterop" in check
     assert "command -v cmd.exe" not in check, "a PATH without Windows programs proves nothing about interop"
+
+
+def test_restic_is_built_from_its_checked_source_with_the_fixed_parts_and_cannot_update_itself() -> None:
+    """TC-SEC-08, DEC-111 (5): restic talks to Azure, so it is built with Go's fixes and not taken as restic's binary.
+    The source is the release, checked by the checksum restic publishes; self-update is left out."""
+    dockerfile = (ROOT / "Dockerfile").read_text()
+    stage = dockerfile[dockerfile.index("AS restic") : dockerfile.index("AS base")]
+    go = re.search(r"^FROM golang:1\.27\.(\d+)-alpine@sha256:[0-9a-f]{64} AS restic$", dockerfile, re.MULTILINE)
+    assert go and int(go.group(1)) >= 5, "Go's fixes of 2026-12-08 are in 1.27.5"
+    assert "ARG RESTIC_SOURCE_SHA256=7def5bbe05e62640f7b030b865b6f304701fd876f7836f5a6a603b56e1f4e30a" in stage
+    assert "sha256sum -c -" in stage and "releases/download/v${RESTIC_VERSION}/restic-${RESTIC_VERSION}.tar.gz" in stage
+    assert "GOFLAGS=-mod=readonly" in stage and "go mod verify" in stage
+    assert "COPY deploy/restic/go.mod deploy/restic/go.sum ./" in stage
+    assert "-tags disable_grpc_modules " in stage and "selfupdate" not in stage
+    gomod = (ROOT / "deploy" / "restic" / "go.mod").read_text()
+    parts = dict(re.findall(r"^\s+(\S+) v(\d+\.\d+\.\d+)", gomod, re.MULTILINE))
+
+    def at_least(name: str, version: str) -> bool:
+        return tuple(map(int, parts[name].split("."))) >= tuple(map(int, version.split(".")))
+
+    assert at_least("golang.org/x/net", "0.64.0") and at_least("github.com/pkg/sftp", "1.13.13")
+    assert "directory: /deploy/restic" in (ROOT / ".github" / "dependabot.yml").read_text()
+    assert "--lockfile deploy/restic/go.mod" in (ROOT / "scripts" / "osv_scan.sh").read_text()

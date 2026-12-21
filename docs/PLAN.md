@@ -705,7 +705,7 @@ and never touches what is installed.
   6. Three of restic's seven accepted Go advisories are in code it would now use as a client (OPEN-60). No newer restic exists.
 
   - [x] PT-B.3.0 (2026-12-21) Docs first (DEC-25): §19.5 and §19.8 rewritten, DEC-111, OPEN-58 to 61, the test cases (§19.5).
-  - [ ] PT-B.3.1 restic and the fence (OPEN-60, OPEN-58): restic built in the image's restic stage, its source and Go pinned;
+  - [x] PT-B.3.1 (done 2026-12-21; TC-SEC-08, TC-OPS-26; DEF-067 found) restic and the fence (OPEN-60, OPEN-58): restic built in the image's restic stage, its source and Go pinned;
     the advisories it removes taken out of `osv-scanner.toml`; the fence lets the app's user reach the metadata service; `fence_check.sh`
     updated (TC-SEC-08, TC-OPS-26).
   - [ ] PT-B.3.2 The app backs up to Azure: `azure:` accepted in production only, `PO_DASHBOARD_BACKUP_ACCOUNT`, restic's
@@ -751,8 +751,8 @@ tests passing is not the same as a rule being right (DEF-058), the pilot's code 
 owner's.
 
 **Order.** PT-B.0 and PT-C.0 first (docs, on Opus), then PT-B.1 to PT-B.4 (Sonnet), then PD-10.0. The owner's go-ahead is needed
-for each design before its code. Housekeeping with a date: the accepted restic advisories end on 2027-01-31 (DEC-108;
-the `orjson` ones went on 2026-12-18).
+for each design before its code. Housekeeping: no advisory is accepted any more (restic's went in PT-B.3.1, 2026-12-21; the `orjson`
+ones on 2026-12-18). Look by 2027-01-20 for a Caddy release with the newer certificate libraries (DEC-110).
 
 ## The open PO report closes finished orders (owner, 2026-12-11; DEC-104)
 

@@ -18,6 +18,12 @@ fail() { echo "FAIL: $1"; exit 1; }
 
 docker build -q -t "$IMAGE" . >/dev/null
 echo "Image size: $(docker image ls "$IMAGE" --format '{{.Size}}')"
+# restic is the one built from source with the Dockerfile's Go, and cannot replace itself (TC-SEC-08, DEC-111)
+go=$(sed -n 's/^FROM golang:\([0-9.]*\)-alpine@.* AS restic$/\1/p' Dockerfile)
+version=$(docker run --rm --entrypoint restic "$IMAGE" version)
+case "$version" in "restic 0.20.0 compiled with go$go on linux/"*) echo "ok: $version" ;; *) fail "restic is not the one built here: $version" ;; esac
+docker run --rm --entrypoint restic "$IMAGE" self-update >/dev/null 2>&1 && fail "restic can replace itself"
+echo "ok: restic has no self-update"
 
 # the reader container, as deploy/compose.yaml runs it
 READER_FLAGS=(--no-healthcheck --init --user 0:10001 --network none --ipc none --read-only --cap-drop ALL --cap-add SETUID

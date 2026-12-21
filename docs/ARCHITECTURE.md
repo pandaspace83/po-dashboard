@@ -1527,7 +1527,7 @@ Anthropic.
 - From Linux only the backup folder is visible, never the rest of OneDrive or C:.
 - **Built (GL-4, 2026-12-03; TC-OPS-15):** `ops/offsite.py`, `scheduler/loop.run_backups`, settings
   `PO_DASHBOARD_BACKUP_REPO` and `PO_DASHBOARD_BACKUP_TIME`, restic in the image, the backup folder mounted into the
-  app container only. restic is its own pinned release (0.20.0, checksums in the Dockerfile), not Debian 12's (TC-SEC-08). The staging folder is the existing backup (`ops/backup.py`) made inside the data folder and
+  app container only. restic 0.20.0 is built from its released source with Go 1.27.5 and fixed parts, without self-update (PT-B.3.1, DEC-111), not Debian 12's (TC-SEC-08). The staging folder is the existing backup (`ops/backup.py`) made inside the data folder and
   removed after each run, so a night needs free disk of about one copy. The password file is `backup-password`; restic
   is given its file name, not its contents, with a cleared environment, and its own output is never kept (it can hold a
   path). The repository must be a folder: network addresses are refused. If the folder's parent is not there (OneDrive
@@ -1813,12 +1813,12 @@ public name. Without them, the two certificate secrets or the code secret, the a
 - **The secrets:** as in the pilot (`anthropic-api-key`, `graph-certificate-pem`, `graph-certificate-thumbprint`,
   `backup-password`), plus in variant Q `entra-certificate-pem`, `entra-certificate-thumbprint` and `break-glass-code-secret`. The backup storage needs no secret: the
   VM's identity writes to it (§19.5).
-- **The metadata service answers root only (DEF-064).** It would otherwise answer any process on the VM, and its answer opens the
+- **The metadata service answers root and the app's user only (DEF-064, DEC-111).** It would otherwise answer any process on the VM, and its answer opens the
   whole vault. Caddy faces the internet, is on the host's network and holds none of the app's secrets, so it must not be able to ask. The server's
-  own firewall rules (`/etc/po-fence.nft`, from `cloud-init.yaml`) refuse everyone but root at 169.254.169.254 and at the VM agent's address
-  168.63.129.16 (ports 80 and 32526; its name service stays open). `po-fetch-secrets` and Azure's agent are root. Docker does not start without the
-  rules. `scripts/fence_check.sh` tests them on the server's Ubuntu (TC-OPS-26, CI's Linux job). PT-B.3 lets the app's user through to
-  the metadata service too, for restic's sign-in (OPEN-58, §19.5). The reader has no network. The service also refuses
+  own firewall rules (`/etc/po-fence.nft`, from `cloud-init.yaml`) refuse everyone but root and the app's user (10001) at 169.254.169.254, and
+  everyone but root at the VM agent's address 168.63.129.16 (ports 80 and 32526; its name service stays open). `po-fetch-secrets` and Azure's agent are root. Docker does not start without the
+  rules. `scripts/fence_check.sh` tests them on the server's Ubuntu (TC-OPS-26, CI's Linux job). The app's user is let through for
+  restic's sign-in to the backups (PT-B.3.1, OPEN-58, §19.5): it already holds every secret the answer opens. The reader has no network. The service also refuses
   a request without its `Metadata: true` header, which a forged request from a document cannot add (SSRF, §10).
 - **Later, not now:** on Azure, the VM's identity can stand in for the certificates of both app registrations (a
   managed identity as a federated credential), leaving no secret to rotate. It needs a change in `graph_auth.py`;
@@ -1876,7 +1876,10 @@ public name. Without them, the two certificate secrets or the code secret, the a
   from its source with Go 1.27.5, `golang.org/x/net` 0.64.0 and `github.com/pkg/sftp` 1.13.13, which removes the
   seven, and without the `selfupdate` build tag, which leaves self-update and its OpenPGP code out. The build shows
   whether GO-2026-5932, matched to the `x/crypto` module, goes too. The pilot gets the same binary: there is one
-  image.
+  image. **Built 2026-12-21 (PT-B.3.1):** `deploy/restic/go.mod` is restic's own with those parts raised; Go's
+  vulnerability checker and OSV-Scanner find nothing, GO-2026-5932 included, so `osv-scanner.toml` accepts nothing.
+  restic's own tests pass with the raised parts, but four that need FUSE, Python or an ordinary user, which fail the
+  same way with restic's own parts in that container.
 - **Restoring:** onto a rebuilt or fresh server, which has a new identity: the administrator deploys `backup.bicep`
   again with the new `vmPrincipalId` and address, then `po-dashboard restore --from-restic azure:restic:/`. From the
   administrator's own computer: restic with the Azure CLI credential, with their address added to the firewall for the

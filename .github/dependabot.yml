@@ -23,3 +23,7 @@ updates:
     directory: /deploy/caddy
     schedule:
       interval: weekly
+  - package-ecosystem: gomod # the parts restic is built with (deploy/restic; its Go image is in the Dockerfile above)
+    directory: /deploy/restic
+    schedule:
+      interval: weekly

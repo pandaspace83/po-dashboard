@@ -2737,9 +2737,9 @@ priority = "High"
 kind = "terminal"
 refs = ["ARCHITECTURE 18.9", "NFR-08"]
 steps = ["scripts/osv_scan.sh --image (needs Docker), or the 'dependencies' job of .github/workflows/security.yml, which runs on every push and every Monday."]
-expected = "OSV-Scanner, an exact release checked against its pinned checksum, reads the 93 packages of uv.lock and finds no known vulnerability, and builds the runtime image and finds no issue with a published fix (--image-strict, as CI runs it). Debian 12 issues with no fix in Debian 12 are listed by severity, not failed. An issue accepted for a reason is in osv-scanner.toml with an end date, after which the scan fails again."
-tests = []
-result = "05/12/2026, Claude: first run: uv.lock none; the image had a fix published for libzstd, pam, tiff and zlib (newer Debian 12 updates) and for restic (Debian 12's, built with Go 1.19: 95 Go issues). Fixed the same day on the owner's go-ahead: the image upgrades every Debian package at build, and restic comes from its own pinned release (0.20.0, built with Go 1.27). One issue left, GO-2026-5932 (the deprecated OpenPGP package inside restic, used only by restic's self-update, which the app never runs): accepted in osv-scanner.toml until 2027-03-01. The strict scan now passes. 18/12/2026, Claude: LangGraph 1.3.4 took orjson out of uv.lock, so its four accepted entries are gone; the seven for restic's Go parts are renewed to 2027-01-31 (DEC-108). The uv.lock scan finds no issues."
+expected = "OSV-Scanner, an exact release checked against its pinned checksum, reads the 93 packages of uv.lock and finds no known vulnerability, and builds the runtime image and finds no issue with a published fix (--image-strict, as CI runs it). Debian 12 issues with no fix in Debian 12 are listed by severity, not failed. An issue accepted for a reason is in osv-scanner.toml with an end date, after which the scan fails again. restic is built from its released source, checked against restic's published checksum, with the Go and parts the Dockerfile and deploy/restic/go.mod name, and without self-update; its modules are scanned like Caddy's."
+tests = ["test_release_gate.py::test_restic_is_built_from_its_checked_source_with_the_fixed_parts_and_cannot_update_itself"]
+result = "05/12/2026, Claude: first run: uv.lock none; the image had a fix published for libzstd, pam, tiff and zlib (newer Debian 12 updates) and for restic (Debian 12's, built with Go 1.19: 95 Go issues). Fixed the same day on the owner's go-ahead: the image upgrades every Debian package at build, and restic comes from its own pinned release (0.20.0, built with Go 1.27). One issue left, GO-2026-5932 (the deprecated OpenPGP package inside restic, used only by restic's self-update, which the app never runs): accepted in osv-scanner.toml until 2027-03-01. The strict scan now passes. 18/12/2026, Claude: LangGraph 1.3.4 took orjson out of uv.lock, so its four accepted entries are gone; the seven for restic's Go parts are renewed to 2027-01-31 (DEC-108). The uv.lock scan finds no issues. 21/12/2026, Claude (PT-B.3.1, DEC-111): restic is built from its released source (checksum 7def5bbe...) with Go 1.27.5, x/net 0.64.0 and pkg/sftp 1.13.13, without self-update. Go's vulnerability checker (govulncheck 1.1.4) finds nothing in the binary, and OSV-Scanner finds nothing in deploy/restic/go.mod, so all eight accepted entries are gone and osv-scanner.toml accepts nothing. The strict scan of a no-cache build of the app image finds no issue with a published fix (576 known Debian 12 issues without one); a build reusing the Mac's cache had an older expat (DEF-067). The new test passes, and scripts/container_check.sh shows restic 0.20.0 compiled with go1.27.5, no self-update, and the nightly backups and restore working with it."
 
 [[case]]
 id = "TC-SEC-09"
@@ -2875,14 +2875,14 @@ result = "19/12/2026, Claude: the 4 tests pass. Not proved: that Microsoft accep
 [[case]]
 id = "TC-OPS-26"
 area = "Operations"
-title = "On the cloud server only root can ask Azure who the server is; Caddy's and the app's users are refused"
+title = "On the cloud server only root and the app can ask Azure who the server is; Caddy and everyone else are refused"
 priority = "Critical"
 kind = "automated"
-refs = ["GL-7", "PT-B.2", "DEF-064", "ARCHITECTURE 19.4"]
+refs = ["GL-7", "PT-B.2", "PT-B.3.1", "DEF-064", "DEC-111", "ARCHITECTURE 19.4"]
 steps = ["uv run pytest tests/test_azure_template.py", "With Docker running: scripts/fence_check.sh (takes the rules out of deploy/azure/cloud-init.yaml and loads them on Ubuntu 24.04, with a stand-in at Azure's two addresses).", "Let each of the two rules accept instead of refuse, and run the script again."]
-expected = "Caddy's user, the app's user and nobody get no answer from 169.254.169.254 or from 168.63.129.16 on port 80. Root, which fetches the secrets, does; so do name lookups and Caddy's calls to the app. The rules are loaded before the secrets are fetched, and Docker does not start without them. Each deliberate break fails the script."
-tests = ["test_azure_template.py::test_only_root_on_the_server_may_ask_azure_who_it_is"]
-result = "19/12/2026, Claude: the test passes and so does every check of scripts/fence_check.sh on the Mac (Docker, aarch64). Each of the two rules set to accept failed it. Not proved: the same on a real Azure server, with its own agent running (PT-B.4)."
+expected = "Caddy's user and nobody get no answer from 169.254.169.254 or from 168.63.129.16 on port 80. The app's user gets one from 169.254.169.254 (restic's sign-in to the backups) and none from 168.63.129.16. Root, which fetches the secrets, gets both; so do name lookups and Caddy's calls to the app. The rules are loaded before the secrets are fetched, and Docker does not start without them. Each deliberate break fails the script."
+tests = ["test_azure_template.py::test_only_root_and_the_app_may_ask_azure_who_the_server_is"]
+result = "19/12/2026, Claude: the test passes and so does every check of scripts/fence_check.sh on the Mac (Docker, aarch64). Each of the two rules set to accept failed it. Not proved: the same on a real Azure server, with its own agent running (PT-B.4). 21/12/2026, Claude (PT-B.3.1, the app's user let through, OPEN-58): the renamed test passes and every check of scripts/fence_check.sh passes on the Mac: the app's user reaches the metadata service and not the agent address; Caddy's user and nobody are still refused at both."
 
 [[case]]
 id = "TC-AI-07"
@@ -4675,7 +4675,7 @@ expected = "The person gets the role with the least rights, buyer."
 actual = "The person is added as an admin."
 cause = "ROLES is ('admin', 'buyer') and the form's list selects its first entry. It is the same in every profile."
 fix = "The list of roles starts with the one with the fewest rights, buyer, so both the form and any later list offer it first. The browser cases TC-SIGN-04 and TC-SIGN-12 now add a person without touching the role."
-fix_commit = "(this branch)"
+fix_commit = "33c4b23"
 retest = "19/12/2026, Claude: the new test fails on the old code and passes on the fix; TC-SIGN-04 and TC-SIGN-12 pass in Chrome."
 retest_evidence = "screenshots/TC-SIGN-04.png"
 status = "Fixed and retested"
@@ -4693,7 +4693,7 @@ expected = "The sign-in says Microsoft could not be reached. Every other page an
 actual = "No page answered within 40 seconds. With a 1-second wait standing for the real 10, the emergency page took 20.6 seconds."
 cause = "auth/microsoft.py reads Microsoft's addresses when it is first used, with up to 10 seconds' wait and inside a lock. A failure is not remembered, so every press queues behind the lock and tries again, and together they hold all 40 of the app's worker threads. Once one call has worked after a start, this cannot happen until the next start."
 fix = "One visitor waits for Microsoft's addresses and the others are told at once to try again. After a failure everyone is told so at once for 15 seconds."
-fix_commit = "(this branch)"
+fix_commit = "de10534"
 retest = "19/12/2026, Claude: the same script, 60 presses with Microsoft silent: /health and the sign-in page answered in 0.0 seconds and one call went to Microsoft. Two new tests fail when either half of the fix is undone."
 status = "Fixed and retested"
 
@@ -4710,7 +4710,7 @@ expected = "The program that faces the internet can reach no secret of the app."
 actual = "Caddy is on the host's network and nothing stops it asking Azure's metadata service (169.254.169.254) for the server's identity, which may read every secret in the vault. Its own user and folder (ARCHITECTURE 19.4) do not help against that."
 cause = "ARCHITECTURE 19.4 accepts that any process can reach the metadata service, because the app already holds the secrets. That was written before Caddy, which holds none, was added."
 fix = "The server's own firewall rules let only root reach the metadata service and the Azure agent's address. They are loaded before the secrets are fetched, and Docker does not start without them."
-fix_commit = "(this branch)"
+fix_commit = "de10534"
 retest = "19/12/2026, Claude: scripts/fence_check.sh (TC-OPS-26) on Ubuntu 24.04 in Docker: Caddy's user, the app's user and nobody are refused, root is not. Undoing either rule fails it. Not run on Azure (PT-B.4)."
 status = "Fixed and retested"
 
@@ -4727,7 +4727,7 @@ expected = "Ids and counts only, never document text (OPERATIONS 18). The app's 
 actual = "The made-up text and the database value are both in standard error, in the full error report. The pilot has this too."
 cause = "auth/gate.py records only the kind of error but passes the error on, and the web server (uvicorn) prints it in full. The database engine is not told to hide its values."
 fix = "What the web server prints now goes through a formatter that gives the kind of error and where it happened, never its words, and both database engines hide their values. It covers the pilot too."
-fix_commit = "(this branch)"
+fix_commit = "de10534"
 retest = "19/12/2026, Claude: the same script through the app's own start: neither the made-up text nor the database value is in standard error; the kind of error and the place are. The new tests fail when each part of the fix is undone."
 status = "Fixed and retested"
 
@@ -4744,7 +4744,23 @@ expected = "The person signs in."
 actual = "19 of the 20 sign-ins were refused with 'Too many sign-ins at once'. People already signed in were not affected."
 cause = "The four places for exchanging a code with Microsoft are shared by everyone. Nothing limits how many one address may take."
 fix = "Eight places in all and at most two for one address. Left over: people who share the stranger's address, and a stranger with four addresses or more (ARCHITECTURE 19.3)."
-fix_commit = "(this branch)"
+fix_commit = "de10534"
 retest = "19/12/2026, Claude: the same script, strangers at one address and the person at another: 20 of 20 sign-ins worked, the slowest in 0.4 seconds. From the strangers' own address all 20 were refused, as written down. The new test fails when either limit is undone."
 status = "Fixed and retested"
 
+[[defect]]
+id = "DEF-067"
+found = "21/12/2026"
+found_by = "Claude, building PT-B.3.1 (the strict image scan)"
+case = "TC-OPS-17"
+browser = "None: found by a script"
+severity = "Medium"
+title = "A release built on a Mac with an old Docker cache ships Debian packages older than the ones CI scanned"
+steps = ["Build the image once, wait until Debian publishes a security update for one of its packages (expat, 2.5.0-1+deb12u6, was the case on 21/12/2026), then build it again with the same Dockerfile, as scripts/release_image.sh does.", "Look at the package's version in the new image, and run scripts/osv_scan.sh --image-strict."]
+expected = "Each release has every Debian security update published when it is built, as the Dockerfile's `apt-get upgrade` intends, and as CI's fresh build has when it is scanned."
+actual = "Docker reuses the cached `apt-get upgrade` layer, so the image keeps expat 2.5.0-1+deb12u5 and the strict scan reports a published fix for it. CI's scan, on a fresh build, would pass; the release is built on the Mac and is not the image CI scanned."
+cause = "scripts/release_image.sh runs `docker build` with the Mac's cache, and the upgrade layer changes only when a line above it in the Dockerfile changes."
+fix = "None yet: the owner decides. Proposed: build the release with `--pull --no-cache` and run the strict image scan on the very image that is pushed. A no-cache build here had expat 2.5.0-1+deb12u6 and passed the strict rule; `--no-cache-filter base` did not refresh the layer here."
+fix_commit = ""
+retest = "Not yet."
+status = "Open"
