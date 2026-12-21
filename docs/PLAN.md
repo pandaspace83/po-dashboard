@@ -685,7 +685,44 @@ and never touches what is installed.
 
   **Known limits:** someone removed in Entra keeps an open session for up to 30 idle minutes, 12 hours at most, unless an admin
   disables them in People. Sign-out ends the app's session, not Microsoft's. **Models:** PT-B.2.0 and the review on Opus, the build on Sonnet.
-- [ ] PT-B.3 Backups to a separate account, with a decision on how the app's user gets the storage token now that only root may ask for it (§19.5) (rate limits were settled in PT-B.2: none at the proxy, DEC-109); monitoring that reaches the owner (the app sends nothing).
+- [ ] PT-B.3 Backups to the separate account, and monitoring that reaches the owner (ARCHITECTURE §19.5, §19.8; DEC-111
+  proposed). **Planned 2026-12-21 on Opus. The owner answered OPEN-58 to 61 the same day: the app's
+  user may reach the metadata service, the same region with a subnet rule, restic built from source, the missed-backup alert
+  only. The owner gave the go-ahead the same day.** Built and proved on made-up
+  data on the Mac and in CI. Azure itself is PT-B.4's proof. (Rate limits were settled in PT-B.2: none at the proxy, DEC-109.)
+
+  **What the planning found:**
+  1. Azure ignores storage address rules for requests from the same region (Microsoft's page, read 2026-12-21). PT-B.1's backup
+     firewall lets in only the server's address, so it would refuse the server in the same region. The owner chose the same region,
+     so the server's subnet is let in instead (OPEN-59). Nothing is deployed, so nothing is broken.
+  2. restic 0.20 signs in as the VM's identity by itself (Microsoft's own library: no key, no SAS), so shared keys stay off.
+     But since DEF-064 only root reaches the metadata service (OPEN-58).
+  3. The server's role may delete the container as well as current blobs. Container soft delete keeps it for 35 days, and the
+     role cannot delete versions or soft-deleted copies (Microsoft's role definition, read 2026-12-21).
+  4. Bringing back a wiped restic repository blob by blob means thousands of files. Point-in-time restore does it in one
+     operation, and needs change feed, which the template does not turn on yet.
+  5. A metric alert cannot say "nothing was written": Azure sends no metric when nothing happens. A log search alert can (OPEN-61).
+  6. Three of restic's seven accepted Go advisories are in code it would now use as a client (OPEN-60). No newer restic exists.
+
+  - [x] PT-B.3.0 (2026-12-21) Docs first (DEC-25): §19.5 and §19.8 rewritten, DEC-111, OPEN-58 to 61, the test cases (§19.5).
+  - [ ] PT-B.3.1 restic and the fence (OPEN-60, OPEN-58): restic built in the image's restic stage, its source and Go pinned;
+    the advisories it removes taken out of `osv-scanner.toml`; the fence lets the app's user reach the metadata service; `fence_check.sh`
+    updated (TC-SEC-08, TC-OPS-26).
+  - [ ] PT-B.3.2 The app backs up to Azure: `azure:` accepted in production only, `PO_DASHBOARD_BACKUP_ACCOUNT`, restic's
+    environment (the account name, the VM's identity only), the repository's existence asked of restic, the cache on the
+    data disk, a thirtieth of the data read back each night, restore and `backup-now` from `azure:`. Proved in a container:
+    restic signs in through a stand-in metadata service, past the fence, and writes to Azurite (TC-OPS-27).
+  - [ ] PT-B.3.3 The templates (OPEN-59, OPEN-61): a `Microsoft.Storage` service endpoint on the server's subnet and its id as
+    an output of `main.bicep`; in `backup.bicep` that subnet let in, the address list empty by default, change feed,
+    point-in-time restore for 34 days, the change alerts in the backup subscription, the storage log and the missed-backup
+    alert. Tests on the compiled templates (TC-OPS-28).
+  - [ ] PT-B.3.4 The runbook (OPERATIONS): what each alert means and what to do; restoring onto a rebuilt server (its new
+    identity needs the role, so `backup.bicep` is deployed again); bringing back a wiped container; the monthly drill.
+  - [ ] PT-B.3.5 A security review on Opus of what PT-B.3 changed: the fence, restic's sign-in, the template's rights.
+
+  **Proved only at the rehearsal (PT-B.4):** the server's identity writes a backup and cannot delete a version; a wiped
+  container comes back by point-in-time restore; a skipped night raises the missed-backup alert; what it all costs.
+  **Models:** PT-B.3.0 and 3.5 on Opus, the build on Sonnet.
 - [ ] PT-B.4 **A rehearsal in the owner's own Azure account** with made-up data only: no client name, no real mail, no client
   key. Before it starts: a spending limit and a budget alert set by the owner, the resource group named, and the teardown
   written. A spending limit exists only on a credit subscription; pay-as-you-go has budgets that warn only. **The owner,

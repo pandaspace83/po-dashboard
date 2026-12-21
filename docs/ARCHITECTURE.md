@@ -1817,31 +1817,88 @@ public name. Without them, the two certificate secrets or the code secret, the a
   whole vault. Caddy faces the internet, is on the host's network and holds none of the app's secrets, so it must not be able to ask. The server's
   own firewall rules (`/etc/po-fence.nft`, from `cloud-init.yaml`) refuse everyone but root at 169.254.169.254 and at the VM agent's address
   168.63.129.16 (ports 80 and 32526; its name service stays open). `po-fetch-secrets` and Azure's agent are root. Docker does not start without the
-  rules. `scripts/fence_check.sh` tests them on the server's Ubuntu (TC-OPS-26, CI's Linux job). The reader has no network. The service also refuses
+  rules. `scripts/fence_check.sh` tests them on the server's Ubuntu (TC-OPS-26, CI's Linux job). PT-B.3 lets the app's user through to
+  the metadata service too, for restic's sign-in (OPEN-58, §19.5). The reader has no network. The service also refuses
   a request without its `Metadata: true` header, which a forged request from a document cannot add (SSRF, §10).
 - **Later, not now:** on Azure, the VM's identity can stand in for the certificates of both app registrations (a
   managed identity as a federated credential), leaving no secret to rotate. It needs a change in `graph_auth.py`;
   considered after go-live.
 
-### 19.5 Backups to a separate account (PT-B.3; OPEN-52, chosen by the owner 2026-12-15)
+### 19.5 Backups to a separate account (PT-B.3; OPEN-52, chosen by the owner 2026-12-15; planned and approved 2026-12-21, DEC-111)
 
-- **Where:** a storage account in a second subscription of the client's tenant, used for nothing else. Blob
-  versioning, 35 days of blob and container soft delete, no public access, TLS 1.2 or later, and a delete lock on the
-  account. A lifecycle rule removes versions older than 35 days, so the cost does not creep.
-- **Who can write:** the VM's identity has Storage Blob Data Contributor on the one container only. It can write and
-  delete current blobs (restic's pruning needs that), but it cannot reach the versions or the soft-deleted copies, nor
-  turn either off: that needs rights on the backup subscription, which the VM does not have. A compromised server can
-  spoil at most the newest copies, and for 35 days each earlier one can be brought back.
-- **How:** restic straight to the container (an `azure:` repository), every night as in §18.7: the staging copy, then
-  restic, 35 daily copies, the `backup_stale` alert. Today `ops/offsite.py` refuses anything but a folder. PT-B.3
-  allows an `azure:` repository **in the production profile only**, signed in with the VM's identity if restic's Azure
-  support allows it (to confirm in PT-B.3), otherwise with a short-lived SAS token for that one container, held in the
-  Key Vault. The app's user cannot ask for the VM's identity (§19.4), so a small root service has to fetch the storage token for it, or the
-  rules have to let that one user through: PT-B.3 decides, and Caddy stays refused either way.
-- **Not used:** OneDrive from a server, which needs a person's token that lapses; Azure Backup for the whole VM, because
-  the server is rebuilt from the template and restic holds the data.
-- **Restore drill:** at the rehearsal, onto a fresh VM (which also proves the move from the PC, §19.10); then monthly, as
-  in OPERATIONS.
+- **Where:** a storage account in a second subscription of the client's tenant, used for nothing else, in the same
+  region as the server (OPEN-59, the owner, 2026-12-21). Blob versioning, 35 days of blob and container soft delete,
+  change feed with point-in-time restore for 34 days, no public access, TLS 1.2 or later, no shared key, and a delete
+  lock on the account. A lifecycle rule removes versions older than 35 days, so the cost does not creep. A disaster
+  that destroyed the region's storage would reach the server and the copies alike; the owner accepted that rather than
+  a second region.
+- **The firewall (found while planning PT-B.3).** Azure ignores address rules for requests from the same region: "IP
+  network rules have no effect on requests that originate from the same Azure region as the storage account"
+  (Microsoft's network-security limitations page, read 2026-12-21). PT-B.1's template lets in only the server's
+  address, so the server would have been refused. The rule becomes the server's subnet: `main.bicep` adds a
+  `Microsoft.Storage` service endpoint to the subnet beside the Key Vault's and gives its id as an output, and
+  `backup.bicep` lets in that subnet (a virtual network rule, which Microsoft allows across subscriptions). The
+  address list stays, empty by default, for an administrator who restores from their own computer. A rebuilt server in
+  the same subnet needs no change; one in a new network needs the rule changed. The rehearsal checks that the network
+  rule's HTTPS allowance carries the traffic.
+- **Who can write:** the VM's identity has Storage Blob Data Contributor on the one container only. Microsoft's role
+  definition (read 2026-12-21) lets it read, write and delete current blobs (restic's pruning needs that) and delete
+  the container itself. It has no `deleteBlobVersion` and no `permanentDelete`: only Storage Blob Data Owner has
+  those. So a stolen server can spoil the current copies, or delete the container, but each overwritten or deleted
+  blob stays as a version for 35 days and a deleted container stays in soft delete for 35 days. Turning any of that
+  off needs rights on the backup subscription, which the server does not have.
+- **Bringing the copies back after damage:** the client's administrator (Owner of the backup subscription) restores a
+  deleted container, then runs point-in-time restore to the last good night: one operation for the whole container,
+  where undeleting restic's files one by one would mean thousands. Point-in-time restore needs versioning, change feed
+  and soft delete, and its window must be at least a day shorter than soft delete: 34 days. The steps go in
+  OPERATIONS, and the rehearsal does it once (§19.11).
+- **How restic signs in (OPEN-58, the owner, 2026-12-21: (a)):** restic 0.20 uses Microsoft's own library. Given no
+  key and no SAS, it asks the metadata service for the VM's identity, renews the token itself during a long first
+  upload, and needs no secret. Since DEF-064 only root may ask, so the fence now also lets the app's user (10001)
+  reach 169.254.169.254, and nothing else changes: Caddy and every other user stay refused, and Azure's agent address
+  stays root only. What the app's user gains is a token for the Key Vault, whose every secret it already holds in
+  `/run/secrets`, and one for the backup container, which it writes each night anyway. Not chosen: a root service that
+  hands the app a storage-only pass (a user-delegation SAS, which needs Storage Blob Delegator on the whole account, a
+  timer and a file, and lapses during a long first upload), and backups run by root outside the app (more parts, and
+  the banner needs the result back).
+- **How the app uses it:** `PO_DASHBOARD_BACKUP_REPO=azure:restic:/` and `PO_DASHBOARD_BACKUP_ACCOUNT=<the storage
+  account's name>`. A network address is still refused, except `azure:` in the production profile. restic gets the
+  cleared environment plus `AZURE_ACCOUNT_NAME` and `AZURE_TOKEN_CREDENTIALS=ManagedIdentityCredential`, so only the
+  VM's identity is tried, never a CLI or environment credential. Whether the repository exists is asked of restic
+  (`cat config`; exit code 10 means there is none), not of a folder. restic's cache sits on the data disk, outside
+  what is backed up. Each night also reads back a thirtieth of the stored data (`check --read-data-subset`), so every
+  part is read once a month: a remote store has to show it can give the data back. Otherwise the nights are as in
+  §18.7: the staging copy, 35 daily copies, the `backup_stale` banner.
+- **The restic build (OPEN-60, the owner, 2026-12-21: (a)):** restic now talks to Azure over the internet, so three of
+  the seven accepted Go advisories (DEC-108) are in code it uses as a client: JSON decoding (GO-2026-7038), a proxy
+  flaw (7049; no proxy is set) and IDNA host names (7051). Everything that reaches that code comes from Azure over TLS
+  or from the metadata service, so the worst case is a failed night. As for Caddy (DEC-110), restic 0.20.0 is built
+  from its source with Go 1.27.5, `golang.org/x/net` 0.64.0 and `github.com/pkg/sftp` 1.13.13, which removes the
+  seven, and without the `selfupdate` build tag, which leaves self-update and its OpenPGP code out. The build shows
+  whether GO-2026-5932, matched to the `x/crypto` module, goes too. The pilot gets the same binary: there is one
+  image.
+- **Restoring:** onto a rebuilt or fresh server, which has a new identity: the administrator deploys `backup.bicep`
+  again with the new `vmPrincipalId` and address, then `po-dashboard restore --from-restic azure:restic:/`. From the
+  administrator's own computer: restic with the Azure CLI credential, with their address added to the firewall for the
+  minutes it takes, as for the Key Vault.
+- **Not used:** OneDrive from a server, which needs a person's token that lapses; Azure Backup for the whole VM,
+  because the server is rebuilt from the template and restic holds the data; immutable (WORM) storage, because restic
+  must delete what it prunes, and versions with soft delete give the same 35 days.
+- **Restore drill:** at the rehearsal, onto a fresh VM (which also proves the move from the PC, §19.10), and a wiped
+  container brought back by point-in-time restore; then monthly, as in OPERATIONS.
+- **Proved before the rehearsal (PT-B.3.2):** in a container on the Mac and in CI, restic signs in through a stand-in
+  metadata service, past the fence, and writes to Microsoft's storage emulator, Azurite (or a stand-in, if Azurite
+  will not take the token). Azurite has no versioning, soft delete or point-in-time restore: those are the
+  rehearsal's.
+
+**Test cases for PT-B.3.** Each enters `test-evidence/test_record.toml` as its step is built.
+
+| Case | What it proves | Step |
+|---|---|---|
+| TC-SEC-08 (changed) | restic in the image is built from source with the fixed Go parts and without self-update | PT-B.3.1 |
+| TC-OPS-26 (changed) | The fence lets the app's user reach the metadata service, and still refuses Caddy, everyone else and the agent address | PT-B.3.1 |
+| TC-OPS-27 | A night's backup to `azure:` as the server's identity, past the fence, and a restore from it; `azure:` refused outside production | PT-B.3.2 |
+| TC-OPS-28 | The backup template: only the server's subnet let in, change feed, point-in-time restore, the alerts, and no shared key | PT-B.3.3 |
 
 ### 19.6 Size
 
@@ -1868,18 +1925,30 @@ public name. Without them, the two certificate secrets or the code secret, the a
   building PT-B.1:** the template makes role assignments and locks, which Contributor may not do, so someone who is Owner
   of the resource group runs the two deployments: the client's administrator (the owner, 2026-12-18; OPEN-55).
 
-### 19.8 Monitoring that reaches the owner (the app still sends nothing)
+### 19.8 Monitoring that reaches the owner (the app still sends nothing; PT-B.3, OPEN-61)
 
-- **Azure's own alerts, free at this size:** VM availability; CPU above 90 % for 30 minutes; Resource Health; and the
-  Activity Log for changes to the network rule, the VM, the Key Vault and the locks. Each one emails an action group
-  holding the owner and the client's administrator.
-- **A budget** on each resource group, emailing at 50, 80 and 100 % of the expected monthly cost (the template's default
-  steps). A budget on a whole subscription needs a deployment at subscription level, so that one is a single step in the
-  portal, done once.
-- **The app's own health** (scan age, backup age, reader, disk) comes from `pilot_watch.sh` over the tailnet and the
-  in-app banner, as in the pilot. No agent and no Log Analytics: logs stay on the server, so no log text leaves it.
-- **Optional, if the owner wants an alert without the Mac on:** an outside uptime check of `/health` in variant Q. It
-  sees up or down, nothing else. The owner decides.
+- **Built in PT-B.1:** CPU above 90 % for 30 minutes; Resource Health (unavailable or degraded); the Activity Log for
+  changes to the network rule, the VM, the Key Vault and the locks; a budget on each resource group. Each emails an
+  action group holding the owner and the client's administrator. Emails cost nothing.
+- **Added in PT-B.3, free:** the same kind of change alert in the backup subscription, for the storage account's
+  settings (versioning, soft delete, point-in-time restore, the firewall), its lock and its role assignments, with its
+  own action group. Anyone turning the protection off is reported to both people at once.
+- **A missed backup, with nobody looking (OPEN-61 (a), chosen by the owner 2026-12-21):** the storage account sends its own access log
+  (the operation, the time, the caller's address and the blob's name, which restic makes random: no data, nothing from
+  the server) to a Log Analytics workspace in the backup subscription. A log search alert fires when no blob was
+  written for a day and a half. A metric alert cannot do this: Azure sends no metric when nothing happens, and
+  Microsoft's troubleshooting page warns that such sparse metrics do not fire rules as expected. The rule costs $0.50
+  a month at Azure's lowest listed frequency (15 minutes; Azure's price list, 2026-12-21), and the log is a few
+  megabytes a month. It sits in the backup subscription, so a stolen server cannot silence it. The server's own logs
+  still stay on the server.
+- **Not chosen (OPEN-61 (b), the owner, 2026-12-21): an outside check of the app.** An Application Insights standard test opening
+  `/health` every 15 minutes from three places would cost about $4.30 a month ($0.0005 a run, price list, 2026-12-21).
+  The VM's own health alert covers a server that is down; an app that is down while the server is up shows on the
+  banner and in `pilot_watch.sh`.
+- **The app's own health** (scan age, backup age, reader, disk) still comes from `pilot_watch.sh` over the tailnet and
+  from the in-app banner, as in the pilot. No agent on the server.
+- **To read again before the rehearsal:** the price of change feed and of log ingestion. At this size each is cents a
+  month.
 
 ### 19.9 The template: Bicep
 
@@ -1903,7 +1972,8 @@ public name. Without them, the two certificate secrets or the code secret, the a
   its checksum checked and requires the tests there. Nothing has been deployed: Azure accepting the templates and the
   VM's first start are PT-B.4's proof. Choices made while building, all inside the design: the subnet has no implicit
   outbound access (the public address is the one way out); the backup storage allows only the server's address through
-  its firewall, and no shared key until PT-B.3 shows restic cannot sign in as the server's identity; disk encryption at
+  its firewall (PT-B.3 found that Azure ignores this within one region, so the server's subnet is let in instead: §19.5), and no shared key (restic can sign in as
+  the server's identity, PT-B.3 found); disk encryption at
   host needs a feature registered once per subscription (README); the vault is reached only from the server's subnet,
   plus addresses listed for the minutes a secret is set.
 
@@ -1934,7 +2004,9 @@ public name. Without them, the two certificate secrets or the code secret, the a
   self-check and `container_check.sh` pass. From outside, a port scan finds only 443 (Q) or nothing (P). Variant Q: a
   test user with MFA gets in; one without MFA, a user missing from People, and a user from another tenant are refused.
   A night's backup. A restore onto a fresh VM. The server's identity can write a backup but cannot delete an older
-  version or a soft-deleted copy, nor turn versioning off. A restart and an unattended-upgrade reboot. A budget alert
+  version or a soft-deleted copy, nor turn versioning off. A wiped container comes back by point-in-time restore. A
+  skipped night raises the missed-backup alert, and turning versioning off raises the change alert (§19.8). The
+  server reaches the backups through its subnet's rule, and a request from any other address is refused. A restart and an unattended-upgrade reboot. A budget alert
   and a VM-down alert reach the owner. Azure accepts the templates (`what-if`, then the deployment), and the first start
   works: the data disk is mounted, Docker runs, the secrets are in memory, SSH is off. Peak memory and CPU credits are
   measured (§19.6).
