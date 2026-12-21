@@ -15,22 +15,22 @@ RUN uv sync --frozen --no-dev
 FROM build AS build-dev
 RUN uv sync --frozen
 
-# restic from its own release, not Debian 12's, which is built with Go 1.19 and carries 95 known Go issues (TC-SEC-08).
-# An exact release, checked against the checksum written here before it is used.
-FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS restic
-ARG TARGETARCH
+# restic, built from its released source (TC-SEC-08, ARCHITECTURE 19.5, DEC-111). Not Debian 12's (Go 1.19, 95 known Go
+# issues) and not restic's own binary, whose Go 1.27.4 and older parts have known issues in code restic uses to reach
+# Azure. The source is checked against the checksum restic publishes; the parts are restic's own go.mod with three raised
+# (deploy/restic/go.mod), checked against go.sum. Built without the `selfupdate` tag, so restic cannot replace itself.
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS restic
 ARG RESTIC_VERSION=0.20.0
-ARG RESTIC_SHA256_amd64=0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7
-ARG RESTIC_SHA256_arm64=1188daded239bccb5952a01d2ad33e77a0d3dc34f9d9fc1e7fdda618d44938ef
-RUN set -eu; \
-    case "$TARGETARCH" in amd64) sum="$RESTIC_SHA256_amd64" ;; arm64) sum="$RESTIC_SHA256_arm64" ;; \
-      *) echo "no pinned restic for $TARGETARCH"; exit 1 ;; esac; \
-    python -c "import bz2, hashlib, sys, urllib.request; v, a, s = sys.argv[1:4]; \
-url = f'https://github.com/restic/restic/releases/download/v{v}/restic_{v}_linux_{a}.bz2'; \
-data = urllib.request.urlopen(url, timeout=120).read(); \
-sys.exit('restic: checksum mismatch') if hashlib.sha256(data).hexdigest() != s else None; \
-open('/restic', 'wb').write(bz2.decompress(data))" "$RESTIC_VERSION" "$TARGETARCH" "$sum"; \
-    chmod 0755 /restic; /restic version
+ARG RESTIC_SOURCE_SHA256=7def5bbe05e62640f7b030b865b6f304701fd876f7836f5a6a603b56e1f4e30a
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly
+WORKDIR /src
+RUN wget -q -O /tmp/restic.tar.gz "https://github.com/restic/restic/releases/download/v${RESTIC_VERSION}/restic-${RESTIC_VERSION}.tar.gz" \
+    && echo "${RESTIC_SOURCE_SHA256}  /tmp/restic.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/restic.tar.gz --strip-components=1 && rm /tmp/restic.tar.gz
+COPY deploy/restic/go.mod deploy/restic/go.sum ./
+RUN go mod download && go mod verify
+RUN go build -trimpath -tags disable_grpc_modules -ldflags "-s -w -X main.version=${RESTIC_VERSION}" -o /restic ./cmd/restic \
+    && /restic version
 
 FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS base
 # Tesseract for scanned pages (English only); every Debian package brought up to its latest security update when the

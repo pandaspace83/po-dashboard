@@ -257,7 +257,7 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 | [TC-OPS-23](#tc-ops-23) | The cloud server's template lets in HTTPS only, gives the server no more than it needs and keeps its fences | Critical | Automated | Automated tests | — |
 | [TC-OPS-24](#tc-ops-24) | Caddy answers on 443 only, with no admin interface; a forged address header, an oversized request and a wrong host name get nowhere | Critical | Automated | Automated tests | — |
 | [TC-OPS-25](#tc-ops-25) | The sign-in registration asks for one tenant, one return address, three scopes and two claims, and nothing else | High | Automated | Automated tests | — |
-| [TC-OPS-26](#tc-ops-26) | On the cloud server only root can ask Azure who the server is; Caddy's and the app's users are refused | Critical | Automated | Automated tests | — |
+| [TC-OPS-26](#tc-ops-26) | On the cloud server only root and the app can ask Azure who the server is; Caddy and everyone else are refused | Critical | Automated | Automated tests | — |
 | [TC-AI-07](#tc-ai-07) | The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown | High | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
@@ -4966,7 +4966,9 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 
 1. scripts/osv_scan.sh --image (needs Docker), or the 'dependencies' job of .github/workflows/security.yml, which runs on every push and every Monday.
 
-**Expected:** OSV-Scanner, an exact release checked against its pinned checksum, reads the 93 packages of uv.lock and finds no known vulnerability, and builds the runtime image and finds no issue with a published fix (--image-strict, as CI runs it). Debian 12 issues with no fix in Debian 12 are listed by severity, not failed. An issue accepted for a reason is in osv-scanner.toml with an end date, after which the scan fails again.
+**Expected:** OSV-Scanner, an exact release checked against its pinned checksum, reads the 93 packages of uv.lock and finds no known vulnerability, and builds the runtime image and finds no issue with a published fix (--image-strict, as CI runs it). Debian 12 issues with no fix in Debian 12 are listed by severity, not failed. An issue accepted for a reason is in osv-scanner.toml with an end date, after which the scan fails again. restic is built from its released source, checked against restic's published checksum, with the Go and parts the Dockerfile and deploy/restic/go.mod name, and without self-update; its modules are scanned like Caddy's.
+
+**Automated tests:** `test_release_gate.py::test_restic_is_built_from_its_checked_source_with_the_fixed_parts_and_cannot_update_itself`
 
 **Latest:** Owner: not recorded.
 
@@ -5165,9 +5167,9 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 
 <a id="tc-ops-26"></a>
 
-### TC-OPS-26: On the cloud server only root can ask Azure who the server is; Caddy's and the app's users are refused
+### TC-OPS-26: On the cloud server only root and the app can ask Azure who the server is; Caddy and everyone else are refused
 
-**Priority:** Critical · **How:** Automated · **Refs:** GL-7, PT-B.2, DEF-064, ARCHITECTURE 19.4
+**Priority:** Critical · **How:** Automated · **Refs:** GL-7, PT-B.2, PT-B.3.1, DEF-064, DEC-111, ARCHITECTURE 19.4
 
 **Steps**
 
@@ -5175,9 +5177,9 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 2. With Docker running: scripts/fence_check.sh (takes the rules out of deploy/azure/cloud-init.yaml and loads them on Ubuntu 24.04, with a stand-in at Azure's two addresses).
 3. Let each of the two rules accept instead of refuse, and run the script again.
 
-**Expected:** Caddy's user, the app's user and nobody get no answer from 169.254.169.254 or from 168.63.129.16 on port 80. Root, which fetches the secrets, does; so do name lookups and Caddy's calls to the app. The rules are loaded before the secrets are fetched, and Docker does not start without them. Each deliberate break fails the script.
+**Expected:** Caddy's user and nobody get no answer from 169.254.169.254 or from 168.63.129.16 on port 80. The app's user gets one from 169.254.169.254 (restic's sign-in to the backups) and none from 168.63.129.16. Root, which fetches the secrets, gets both; so do name lookups and Caddy's calls to the app. The rules are loaded before the secrets are fetched, and Docker does not start without them. Each deliberate break fails the script.
 
-**Automated tests:** `test_azure_template.py::test_only_root_on_the_server_may_ask_azure_who_it_is`
+**Automated tests:** `test_azure_template.py::test_only_root_and_the_app_may_ask_azure_who_the_server_is`
 
 **Latest:** Owner: not recorded.
 

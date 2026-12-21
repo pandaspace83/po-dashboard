@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The cloud server's fence around Azure's metadata service (TC-OPS-26, DEF-064, ARCHITECTURE 19.4; CI's Linux job): the
+# The cloud server's fence around Azure's metadata service (TC-OPS-26, DEF-064, DEC-111, ARCHITECTURE 19.4; CI's Linux job): the
 # rules are taken out of deploy/azure/cloud-init.yaml and loaded into a real kernel, on the server's own Ubuntu, with a
 # stand-in answering at Azure's two addresses. Needs Docker. Nothing outside the one throwaway container is changed.
 set -euo pipefail
@@ -40,13 +40,16 @@ ask() { [ "$(setpriv --reuid "$1" --regid "$1" --clear-groups --bounding-set=-al
 CADDY=10002 APP=10001
 for who in "$CADDY" "$APP"; do ask "$who" 169.254.169.254 || fail "the stand-in does not answer user $who, so this would prove nothing"; done
 nft -f /etc/po-fence.nft; nft -f /etc/po-fence.nft   # twice: loading it again must not double or refuse
-[ "$(nft list table inet po_fence | grep -c 'skuid != 0')" = 2 ] || fail "loading the rules twice doubled them"
+[ "$(nft list table inet po_fence | grep -c 'reject')" = 4 ] || fail "loading the rules twice doubled them"
 echo "ok: the server's rules load, twice"
-for who in "$CADDY" "$APP" 65534; do
+for who in "$CADDY" 65534; do
   ! ask "$who" 169.254.169.254 || fail "user $who reached the metadata service"
   ! ask "$who" 168.63.129.16 || fail "user $who reached Azure's agent address"
 done
-echo "ok: Caddy's user, the app's user and nobody are refused at both of Azure's addresses"
+echo "ok: Caddy's user and nobody are refused at both of Azure's addresses"
+ask "$APP" 169.254.169.254 || fail "the app's user cannot reach the metadata service, so restic cannot sign in to the backups"
+! ask "$APP" 168.63.129.16 || fail "the app's user reached Azure's agent address"
+echo "ok: the app's user reaches the metadata service (restic's sign-in, DEC-111) and not the agent address"
 curl -fsS -m 3 http://169.254.169.254/ >/dev/null || fail "root cannot reach the metadata service, so no secret would be fetched"
 curl -fsS -m 3 http://168.63.129.16/ >/dev/null || fail "root cannot reach Azure's agent address"
 echo "ok: root, which fetches the secrets, still reaches them"

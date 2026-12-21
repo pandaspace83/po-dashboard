@@ -231,13 +231,15 @@ def test_the_first_start_file_keeps_its_fences() -> None:
     assert "Before=docker.service" in text
 
 
-def test_only_root_on_the_server_may_ask_azure_who_it_is() -> None:
-    """DEF-064: Caddy faces the internet on the host's network, and the server's identity reads every secret. What the
+def test_only_root_and_the_app_may_ask_azure_who_the_server_is() -> None:
+    """DEF-064: Caddy faces the internet on the host's network, and the server's identity reads every secret. The app's
+    user may ask (DEC-111): restic signs in to the backups with it, and the app already holds every secret. What the
     rules do is checked for real by scripts/fence_check.sh (Linux, in CI)."""
     first_start = yaml.safe_load((AZURE / "cloud-init.yaml").read_text())
     files = {f["path"]: f["content"] for f in first_start["write_files"]}
     rules = files["/etc/po-fence.nft"]
-    assert "ip daddr 169.254.169.254 meta skuid != 0 counter reject" in rules
+    assert "ip daddr 169.254.169.254 meta skuid != { 0, 10001 } counter reject" in rules
+    assert "10002" not in rules.split("chain out")[1], "Caddy's user is never let through"
     assert "ip daddr 168.63.129.16 tcp dport { 80, 32526 } meta skuid != 0 counter reject" in rules
     unit = files["/etc/systemd/system/po-fence.service"]
     assert "ExecStart=/usr/sbin/nft -f /etc/po-fence.nft" in unit and "Before=docker.service" in unit
