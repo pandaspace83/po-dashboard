@@ -1534,6 +1534,10 @@ Anthropic.
   not mounted) the run fails instead of writing the repository on the container's own disk, which would look like a
   backup and protect nothing. Each run is recorded in `backup-status.json` in the data folder (the data folder's backup
   holds it too, harmlessly). Not yet: the external-drive second copy, and the first restore drill on the client's PC.
+  **Fixed 2026-12-22 (DEF-068):** the trim never trimmed. restic groups copies by host and by the folders backed up
+  before it applies `--keep-daily`, and each night's staging folder has a new name, so every night was a group of one
+  and was kept for ever. The trim now groups by host alone (`--group-by host`), and each copy carries the night's own
+  time in UTC (`--time`, with `TZ=UTC` for restic), so a night retried an hour later replaces that day's copy.
 
 ### 18.8 Starting after a restart
 
@@ -1893,6 +1897,20 @@ public name. Without them, the two certificate secrets or the code secret, the a
   metadata service, past the fence, and writes to Microsoft's storage emulator, Azurite (or a stand-in, if Azurite
   will not take the token). Azurite has no versioning, soft delete or point-in-time restore: those are the
   rehearsal's.
+- **Built 2026-12-22 (PT-B.3.2, TC-OPS-27):** `ops/offsite.py` takes a `Repository` (a folder, or `azure:` with the
+  account and a cache) from `repository()`, which refuses `azure:` outside production and any other network address;
+  the settings refuse the same at start, with Azure's own name rules for the container and the account.
+  `compose.production.yaml` sets `azure:restic:/` and lays an empty, read-only folder over the pilot's backup mount;
+  the account's name goes in the env file. Three things found while proving it: restic sends an empty access tier
+  unless told one, which Azurite refuses (Azure ignores it), so the app names `Hot`, the tier priced in §19.9; restic
+  exits 10 only when the container exists and the config does not, and keeps retrying for about 15 minutes when the
+  container itself is missing, which the template prevents by making the container; and when the config is gone but
+  the keys are there, restic's `init` refuses, so a damaged repository is a failed night, never a second repository.
+  `scripts/azure_backup_check.sh` runs the real image on a Docker network with no way out, in Azure's link-local range:
+  a stand-in metadata service at 169.254.169.254, Azurite 3.38.0 answering HTTPS as `<account>.blob.core.windows.net`
+  with a throwaway certificate authority and taking tokens only, and the fence from `cloud-init.yaml` loaded into the
+  app container's network. Two nights, a third from `po-dashboard backup-now`, a restore from the command line and from
+  code, a wrong password, nothing readable in the store, and the damaged repository all behave as written.
 
 **Test cases for PT-B.3.** Each enters `test-evidence/test_record.toml` as its step is built.
 
@@ -1900,7 +1918,7 @@ public name. Without them, the two certificate secrets or the code secret, the a
 |---|---|---|
 | TC-SEC-08 (changed) | restic in the image is built from source with the fixed Go parts and without self-update | PT-B.3.1 |
 | TC-OPS-26 (changed) | The fence lets the app's user reach the metadata service, and still refuses Caddy, everyone else and the agent address | PT-B.3.1 |
-| TC-OPS-27 | A night's backup to `azure:` as the server's identity, past the fence, and a restore from it; `azure:` refused outside production | PT-B.3.2 |
+| TC-OPS-27 | A night's backup to `azure:` as the server's identity, past the fence, and a restore from it; `azure:` refused outside production | PT-B.3.2 (built 2026-12-22) |
 | TC-OPS-28 | The backup template: only the server's subnet let in, change feed, point-in-time restore, the alerts, and no shared key | PT-B.3.3 |
 
 ### 19.6 Size

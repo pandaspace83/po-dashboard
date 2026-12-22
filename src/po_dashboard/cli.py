@@ -111,7 +111,9 @@ def build_parser() -> argparse.ArgumentParser:
     backup_cmd.add_argument("--to", required=True, type=Path, help="a folder on this Mac, outside iCloud")
     restore_cmd = commands.add_parser("restore", help="restore a backup into a new, empty data folder")
     restore_cmd.add_argument("backup", type=Path, nargs="?", help="a backup folder; or use --from-restic")
-    restore_cmd.add_argument("--from-restic", type=Path, metavar="REPO", help="a restic repository (nightly backups)")
+    restore_cmd.add_argument(
+        "--from-restic", metavar="REPO", help="a restic repository (nightly backups): a folder, or azure:restic:/"
+    )
     restore_cmd.add_argument("--snapshot", default="latest", help="with --from-restic: 'latest' or a snapshot id")
     restore_cmd.add_argument("--password-file", type=Path, help="with --from-restic: the file holding its password")
     restore_cmd.add_argument("--into", required=True, type=Path, help="a data folder that has no database yet")
@@ -209,7 +211,8 @@ def run_backup_command(settings: Settings, args: argparse.Namespace) -> int:
             print(f"Backed up to {report.folder}: the database and {report.files} stored originals, checked.")
         elif args.from_restic is not None:
             password = args.password_file or offsite.password_file(settings)
-            report = offsite.restore_from_restic(args.from_restic, password, args.into, args.snapshot)
+            repo = offsite.repository(settings, args.from_restic)
+            report = offsite.restore_from_restic(repo, password, args.into, args.snapshot)
             print(f"Restored {report.files} stored originals and the database into {args.into} from the latest copy.")
         elif args.backup is None:
             print("Name a backup folder, or use --from-restic.", file=sys.stderr)

@@ -84,5 +84,7 @@ jobs:
         run: scripts/caddy_check.sh
       - name: The cloud server's fence around Azure's metadata service (TC-OPS-26)
         run: scripts/fence_check.sh
+      - name: A night's backup to Azure as the server's identity, past the fence, and a restore (TC-OPS-27)
+        run: scripts/azure_backup_check.sh
       - name: The whole suite on Linux, every document read through the reader container (TC-OPS-16)
         run: scripts/linux_tests.sh

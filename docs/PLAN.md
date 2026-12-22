@@ -708,10 +708,12 @@ and never touches what is installed.
   - [x] PT-B.3.1 (done 2026-12-21; TC-SEC-08, TC-OPS-26; DEF-067 found) restic and the fence (OPEN-60, OPEN-58): restic built in the image's restic stage, its source and Go pinned;
     the advisories it removes taken out of `osv-scanner.toml`; the fence lets the app's user reach the metadata service; `fence_check.sh`
     updated (TC-SEC-08, TC-OPS-26).
-  - [ ] PT-B.3.2 The app backs up to Azure: `azure:` accepted in production only, `PO_DASHBOARD_BACKUP_ACCOUNT`, restic's
+  - [x] PT-B.3.2 The app backs up to Azure: `azure:` accepted in production only, `PO_DASHBOARD_BACKUP_ACCOUNT`, restic's
     environment (the account name, the VM's identity only), the repository's existence asked of restic, the cache on the
     data disk, a thirtieth of the data read back each night, restore and `backup-now` from `azure:`. Proved in a container:
     restic signs in through a stand-in metadata service, past the fence, and writes to Azurite (TC-OPS-27).
+    **Built 2026-12-22** (ARCHITECTURE §19.5): `scripts/azure_backup_check.sh`, in CI's Linux job. Found on the way and
+    fixed: the nightly trim never trimmed (DEF-068), on the pilot too.
   - [ ] PT-B.3.3 The templates (OPEN-59, OPEN-61): a `Microsoft.Storage` service endpoint on the server's subnet and its id as
     an output of `main.bicep`; in `backup.bicep` that subnet let in, the address list empty by default, change feed,
     point-in-time restore for 34 days, the change alerts in the backup subscription, the storage log and the missed-backup

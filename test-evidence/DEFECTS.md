@@ -73,6 +73,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-065](#def-065) | 19/12/2026 | [TC-OPS-04](TEST_CASES.md#tc-ops-04) | Medium | An unexpected error writes its own text, and database values, to the container's log | Fixed and retested |
 | [DEF-066](#def-066) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Low | A stranger can keep people from signing in with Microsoft | Fixed and retested |
 | [DEF-067](#def-067) | 21/12/2026 | [TC-OPS-17](TEST_CASES.md#tc-ops-17) | Medium | A release built on a Mac with an old Docker cache ships Debian packages older than the ones CI scanned | Open |
+| [DEF-068](#def-068) | 22/12/2026 | [TC-OPS-15](TEST_CASES.md#tc-ops-15) | High | The nightly backups never trim old copies: every night's copy is kept for ever, not 35 | Fixed and retested |
 
 <a id="def-001"></a>
 
@@ -1633,3 +1634,25 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** None yet: the owner decides. Proposed: build the release with `--pull --no-cache` and run the strict image scan on the very image that is pushed. A no-cache build here had expat 2.5.0-1+deb12u6 and passed the strict rule; `--no-cache-filter base` did not refresh the layer here. Not committed yet.
 
 **Retest:** Not yet.
+
+
+<a id="def-068"></a>
+
+## DEF-068: The nightly backups never trim old copies: every night's copy is kept for ever, not 35
+
+**Found:** 22/12/2026 by Claude, building PT-B.3.2 (the Azure backup proof) · **Case:** TC-OPS-15 · **Browser:** None: found by a script · **Severity:** High · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. In the real image, make three restic copies of three folders with different names, on three different days, with `--host po-dashboard --tag nightly`, as three nights do (each night's staging folder is named po-dashboard-nightly-DATE-TIME).
+2. Run the app's trim, `forget --host po-dashboard --keep-daily 2 --prune`, and count the copies.
+
+**Expected:** Two copies are left: one for each of the last two days. The app's own `--keep-daily 35` keeps 35 daily copies, as ARCHITECTURE 18.7 and TC-OPS-15 say.
+
+**Actual:** All three are left. restic groups copies by host and by the folders backed up before it applies a rule, and each night's folder has a new name, so each night is a group of one whose newest copy is kept. The pilot's OneDrive folder, and the cloud server's storage bill, would grow every night for ever. TC-OPS-15 did not see it: its second night's count of 2 is what a working trim gives too, within 35 days.
+
+**Cause:** src/po_dashboard/ops/offsite.py calls `restic forget` without `--group-by`, so restic's default grouping (host and paths) applies.
+
+**Fix:** The trim groups by host alone (`--group-by host`). Each copy now carries the night's own time in UTC (`backup --time`, with TZ=UTC for restic), so the checks can make nights on different days, and a night retried later the same day replaces that day's copy. A test fails without `--group-by host`. Commit (this branch).
+
+**Retest:** 22/12/2026, Claude: the same three copies with `--group-by host` leave two. scripts/container_check.sh passes with a new check: in the real image, a second run on a day leaves one copy for it. scripts/azure_backup_check.sh passes too.
