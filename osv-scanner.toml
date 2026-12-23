@@ -1,3 +1,11 @@
 # Known vulnerabilities accepted for a stated reason, each with a date to look again (TC-SEC-08, OPERATIONS 19).
 # Read by scripts/osv_scan.sh for both uv.lock and the runtime image. An entry ends on its date and the scan fails again.
-# None today: restic's eight went when it was built from source (PT-B.3.1, DEC-111, 2026-12-21).
+# One today: Pillow GHSA-rr9w-vmjp-9cg9 (DEC-112, 2026-12-22). restic's eight went when it was built from source (PT-B.3.1, DEC-111, 2026-12-21).
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+effectiveUntil = 2027-01-20T00:00:00Z
+reason = """Pillow 13.0.0, pinned in pyproject.toml; no fixed release is published (checked 2026-12-22). ImageMath integer divide or modulo can crash
+the process on INT32_MIN / -1, reachable from a crafted TIFF. The app never calls ImageMath (Pillow only opens and re-saves scanned page
+images for OCR), so the flaw cannot be reached. Decided by the owner (DEC-112). Look again on the end date: when Pillow publishes a fix,
+update the pin in pyproject.toml, run `uv lock -P pillow` and remove this entry."""
