@@ -353,7 +353,7 @@ def _pdf_text(reader: PdfReader) -> Text:
     if sum(len(t) for t in texts) < THIN_PDF * max(count, 1):  # no text layer: a scan, so read the page images
         texts = []
         for page in reader.pages:
-            texts.append("\n".join(_ocr(_png_of(_open(img.data))) for img in list(page.images)[:3]))
+            texts.append("\n".join(_ocr(_png_of(_open(img.data))) for img in list(page.images)[:3] if img.data))
     return Text(_tidy("\n\n".join(texts)), pages=count)
 
 

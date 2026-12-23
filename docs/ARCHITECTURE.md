@@ -1881,7 +1881,7 @@ public name. Without them, the two certificate secrets or the code secret, the a
   seven, and without the `selfupdate` build tag, which leaves self-update and its OpenPGP code out. The build shows
   whether GO-2026-5932, matched to the `x/crypto` module, goes too. The pilot gets the same binary: there is one
   image. **Built 2026-12-21 (PT-B.3.1):** `deploy/restic/go.mod` is restic's own with those parts raised; Go's
-  vulnerability checker and OSV-Scanner find nothing, GO-2026-5932 included, so `osv-scanner.toml` accepts nothing.
+  vulnerability checker and OSV-Scanner find nothing, GO-2026-5932 included, so `osv-scanner.toml` accepted nothing then (Pillow GHSA-rr9w-vmjp-9cg9 has been accepted since 2026-12-22, DEC-112).
   restic's own tests pass with the raised parts, but four that need FUSE, Python or an ordinary user, which fail the
   same way with restic's own parts in that container.
 - **Restoring:** onto a rebuilt or fresh server, which has a new identity: the administrator deploys `backup.bicep`
