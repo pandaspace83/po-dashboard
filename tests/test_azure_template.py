@@ -289,9 +289,8 @@ def test_the_backup_storage_cannot_be_reached_or_damaged_from_the_server(backup:
     assert props["allowBlobPublicAccess"] is False and props["supportsHttpsTrafficOnly"] is True
     assert props["minimumTlsVersion"] == "TLS1_2"
     assert props["networkAcls"]["defaultAction"] == "Deny" and props["networkAcls"]["bypass"] == "None"
-    assert backup["parameters"]["allowSharedKeyAccess"]["defaultValue"] is False
-    assert props["allowSharedKeyAccess"] == "[parameters('allowSharedKeyAccess')]"
-    assert backup["parameters"]["allowedIps"]["minLength"] == 1, "an empty list would lock everyone out silently"
+    assert props["allowSharedKeyAccess"] is False and "allowSharedKeyAccess" not in backup["parameters"], \
+        "no key exists, and no parameter can make one (TC-OPS-28)"
     (blob,) = _of_type(backup, "Microsoft.Storage/storageAccounts/blobServices")
     assert blob["properties"]["isVersioningEnabled"] is True
     assert blob["properties"]["deleteRetentionPolicy"]["enabled"] is True
@@ -313,3 +312,96 @@ def test_the_server_may_write_into_one_container_and_nothing_else_of_the_backups
     text = json.dumps(backup)
     for role, guid in TOO_MUCH.items():
         assert guid not in text, f"{role} is given somewhere"
+
+
+def _query(backup: dict[str, Any]) -> str:
+    (rule,) = _of_type(backup, "Microsoft.Insights/scheduledQueryRules")
+    (criterion,) = rule["properties"]["criteria"]["allOf"]
+    name = re.search(r"variables\('(\w+)'\)", criterion["query"])
+    assert name
+    return str(backup["variables"][name.group(1)])
+
+
+def test_only_the_servers_subnet_is_let_in_and_the_server_has_a_way_there(
+    main: dict[str, Any], backup: dict[str, Any]
+) -> None:
+    """Azure ignores address rules for requests from the storage's own region, so the subnet is the rule (OPEN-59)."""
+    (subnet,) = _of_type(main, "Microsoft.Network/virtualNetworks/subnets")
+    assert {"service": "Microsoft.Storage"} in subnet["properties"]["serviceEndpoints"]
+    assert {"service": "Microsoft.KeyVault"} in subnet["properties"]["serviceEndpoints"]
+    assert main["outputs"]["subnetId"]["value"].startswith("[resourceId('Microsoft.Network/virtualNetworks/subnets'")
+    (account,) = _of_type(backup, "Microsoft.Storage/storageAccounts")
+    acls = account["properties"]["networkAcls"]
+    assert acls["defaultAction"] == "Deny" and acls["bypass"] == "None"
+    assert acls["virtualNetworkRules"] == [{"id": "[parameters('serverSubnetId')]", "action": "Allow"}]
+    assert backup["parameters"]["serverSubnetId"]["minLength"] == 1, "an empty id would lock the server out silently"
+    assert backup["parameters"]["allowedIps"]["defaultValue"] == [], "no address unless the administrator adds one"
+
+
+def test_a_wiped_container_can_be_brought_back_in_one_step(backup: dict[str, Any]) -> None:
+    """Point-in-time restore needs versioning, change feed and soft delete, and a window shorter than soft delete."""
+    (blob,) = _of_type(backup, "Microsoft.Storage/storageAccounts/blobServices")
+    props = blob["properties"]
+    assert props["isVersioningEnabled"] is True
+    assert props["changeFeed"] == {"enabled": True, "retentionInDays": "[parameters('recoveryDays')]"}
+    assert props["restorePolicy"] == {"enabled": True, "days": "[sub(parameters('recoveryDays'), 1)]"}
+    assert props["deleteRetentionPolicy"]["days"] == "[parameters('recoveryDays')]"
+    assert props["containerDeleteRetentionPolicy"]["days"] == "[parameters('recoveryDays')]"
+    days = backup["parameters"]["recoveryDays"]
+    assert days["defaultValue"] == 35 and days["minValue"] >= 2
+
+
+def test_a_night_without_a_backup_is_reported_from_a_log_the_server_cannot_reach(backup: dict[str, Any]) -> None:
+    (workspace,) = _of_type(backup, "Microsoft.OperationalInsights/workspaces")
+    assert workspace["properties"]["retentionInDays"] == "[parameters('logDays')]"
+    assert workspace["properties"]["workspaceCapping"]["dailyQuotaGb"] > 0, "a runaway log must not run up the bill"
+    (setting,) = _of_type(backup, "Microsoft.Insights/diagnosticSettings")
+    assert setting["scope"].startswith("[resourceId('Microsoft.Storage/storageAccounts/blobServices'")
+    assert setting["properties"]["logs"] == [{"category": "StorageWrite", "enabled": True}], "writes only"
+    assert "metrics" not in setting["properties"]
+    (rule,) = _of_type(backup, "Microsoft.Insights/scheduledQueryRules")
+    props = rule["properties"]
+    assert props["enabled"] is True
+    (scope,) = props["scopes"]
+    assert scope.startswith("[resourceId('Microsoft.OperationalInsights/workspaces'")
+    (criterion,) = props["criteria"]["allOf"]
+    assert (criterion["operator"], criterion["threshold"]) == ("LessThan", 1)
+    assert criterion["metricMeasureColumn"] == "Writes"
+    assert props["evaluationFrequency"] == "PT15M", "the lowest frequency Azure lists, $0.50 a month"
+    assert props["windowSize"] == "[format('PT{0}H', parameters('missedBackupHours'))]"
+    assert backup["parameters"]["missedBackupHours"]["defaultValue"] == 36
+    assert props["actions"]["actionGroups"], "an alert with nobody to tell is no alert"
+    query = _query(backup)
+    assert "isfuzzy=true" in query, "a log that does not exist yet counts as no writes"
+    assert "summarize Writes = count()" in query and "ago({0}h)" in query
+    assert all(f"''{name}''" in query for name in ("PutBlob", "PutBlock", "PutBlockList"))
+
+
+def test_anyone_turning_the_protection_or_the_alerts_off_is_reported(backup: dict[str, Any]) -> None:
+    (group,) = _of_type(backup, "Microsoft.Insights/actionGroups")
+    (loop,) = group["properties"]["copy"]  # one receiver for each address in alertEmails
+    assert loop["name"] == "emailReceivers" and loop["count"] == "[length(parameters('alertEmails'))]"
+    assert backup["parameters"]["alertEmails"]["minLength"] == 1
+    (alert,) = _of_type(backup, "Microsoft.Insights/activityLogAlerts")
+    assert alert["properties"]["actions"]["actionGroups"]
+    assert alert["properties"]["scopes"] == ["[resourceGroup().id]"]
+    watched = set(backup["variables"]["watchedOperations"])
+    assert {
+        "Microsoft.Storage/storageAccounts/write",  # the firewall, shared key and TLS settings
+        "Microsoft.Storage/storageAccounts/blobServices/write",  # versioning, soft delete, change feed, restore
+        "Microsoft.Storage/storageAccounts/managementPolicies/write",
+        "Microsoft.Storage/storageAccounts/restoreBlobRanges/action",
+        "Microsoft.Authorization/locks/delete",
+        "Microsoft.Authorization/roleAssignments/write",
+        "Microsoft.Insights/diagnosticSettings/delete",  # silencing the log
+        "Microsoft.Insights/scheduledQueryRules/delete",  # silencing the alert
+        "Microsoft.OperationalInsights/workspaces/delete",
+    } <= watched
+
+
+def test_the_backup_template_still_gives_the_server_no_more_than_one_container(backup: dict[str, Any]) -> None:
+    """Nothing PT-B.3.3 added widens the server's rights: one role only, and no key or shared access signature."""
+    assert len(_of_type(backup, "Microsoft.Authorization/roleAssignments")) == 1
+    text = json.dumps(backup).lower()
+    for word in ("sasurl", "listkeys", "primarykey", "connectionstring", 'allowsharedkeyaccess": true'):
+        assert word not in text

@@ -6,7 +6,7 @@ deployment is the rehearsal in the owner's own Azure account (PT-B.4), with made
 | File | What it is |
 |---|---|
 | `main.bicep` | The app's resource group: network and rule, one public address, the VM with its two disks, Key Vault, alerts, budget |
-| `backup.bicep` | The backup storage, in a second subscription: versioning, soft delete, a lock, write access for the server's identity to one container |
+| `backup.bicep` | The backup storage, in a second subscription: only the server's subnet let in, versioning, soft delete, change feed and point-in-time restore, a lock, write access for the server's identity to one container, and its own alerts (changes, and a missed backup) |
 | `../compose.production.yaml`, `../caddy/` | The containers on the server: the app and reader of the pilot, and Caddy in front on 443 |
 | `entra-app.json`, `SIGN_IN.md` | The app registration for signing in, and the steps for the client's administrator |
 | `cloud-init.yaml` | The VM's first start: updates, Docker, the data disk, secrets from the Key Vault into memory, SSH off |
@@ -22,8 +22,12 @@ deployment is the rehearsal in the owner's own Azure account (PT-B.4), with made
 3. `az deployment group what-if` and then `create` with `main.bicep` into the app's group. **Incremental mode only.**
    **The client's administrator runs it** (and step 4), as Owner of that group: the templates make role assignments
    and locks, which Contributor may not do (OPEN-55).
-4. Deploy `backup.bicep` into the backup subscription's group, giving it main's `vmPrincipalId` and `publicIpAddress`.
-   Its output `storageAccountName` goes in the env file as `PO_DASHBOARD_BACKUP_ACCOUNT`.
+4. Deploy `backup.bicep` into the backup subscription's group, giving it main's `vmPrincipalId` and `subnetId` (the subnet is
+   the firewall rule: Azure ignores address rules within one region). Whoever deploys it needs the right to join that
+   subnet to a service (Network Contributor on it), because the rule crosses subscriptions of one tenant. Its output
+   `storageAccountName` goes in the env file as `PO_DASHBOARD_BACKUP_ACCOUNT`. `allowedIps` stays empty, except for the
+   minutes the administrator restores from their own computer. The deployment itself raises the change alert once, and the
+   missed-backup alert may fire once before the first night's backup if that is more than 36 hours away.
 5. The client's administrator registers the sign-in app ([SIGN_IN](SIGN_IN.md)). Someone with the Key Vault Secrets Officer role sets the secrets (`anthropic-api-key`, `graph-certificate-pem`,
    `graph-certificate-thumbprint`, `backup-password`, and for sign-in `entra-certificate-pem`,
    `entra-certificate-thumbprint` and `break-glass-code-secret`), typing each value at a hidden prompt. Add their address to

@@ -156,7 +156,7 @@ practice, what this project has, and its proof.
 | 12.4 | The whole suite inside the shipped image in CI | Done | TC-OPS-16 |
 | 12.5 | Release from a tag on a green commit; digest pinning; rollback; image checked for data | Built; the first tag waits for the client visit | TC-OPS-17, `deploy/support.sh rollback` |
 | 12.6 | Install script that refuses bad settings, never replaces a secret, re-runs, rehearsed | Done; the real PC waits for the visit | TC-OPS-18, TC-OPS-19 |
-| 13.1 | Nightly encrypted off-machine backups, retention, self-check, stale banner, restore drill | Built and rehearsed; the drill on the PC waits for the visit. Retention fixed 2026-12-22 (DEF-068). The cloud server's backups to Azure built and proved against Azure's storage emulator (PT-B.3.2); real Azure at the rehearsal | TC-OPS-15, TC-OPS-19 (E), TC-OPS-27 |
+| 13.1 | Nightly encrypted off-machine backups, retention, self-check, stale banner, restore drill | Built and rehearsed; the drill on the PC waits for the visit. Retention fixed 2026-12-22 (DEF-068). The cloud server's backups to Azure built and proved against Azure's storage emulator (PT-B.3.2); real Azure at the rehearsal | TC-OPS-15, TC-OPS-19 (E), TC-OPS-27, TC-OPS-28 |
 | 13.2 | A health banner for anything that stops work | Done | TC-HEALTH-01 to 03, NFR-05 |
 | 13.3 | A support bundle without personal data, proven by planted markers; a watch | Done | TC-OPS-20 |
 | 13.4 | Support access only with written OK, time-boxed, fixed commands, three off switches | Built, off by default | OPERATIONS §18, A6 |

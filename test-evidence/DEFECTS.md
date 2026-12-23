@@ -1653,6 +1653,6 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** src/po_dashboard/ops/offsite.py calls `restic forget` without `--group-by`, so restic's default grouping (host and paths) applies.
 
-**Fix:** The trim groups by host alone (`--group-by host`). Each copy now carries the night's own time in UTC (`backup --time`, with TZ=UTC for restic), so the checks can make nights on different days, and a night retried later the same day replaces that day's copy. A test fails without `--group-by host`. Commit (this branch).
+**Fix:** The trim groups by host alone (`--group-by host`). Each copy now carries the night's own time in UTC (`backup --time`, with TZ=UTC for restic), so the checks can make nights on different days, and a night retried later the same day replaces that day's copy. A test fails without `--group-by host`. Commit fed7089.
 
 **Retest:** 22/12/2026, Claude: the same three copies with `--group-by host` leave two. scripts/container_check.sh passes with a new check: in the real image, a second run on a day leaves one copy for it. scripts/azure_backup_check.sh passes too.

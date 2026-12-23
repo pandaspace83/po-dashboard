@@ -99,6 +99,9 @@ for 30 minutes.
 - **On the cloud server (built 2026-12-22, PT-B.3.2, TC-OPS-27):** the repository is `azure:restic:/`, the container in
   the backup subscription (`compose.production.yaml` sets it), and the env file sets `PO_DASHBOARD_BACKUP_ACCOUNT` to
   `backup.bicep`'s output `storageAccountName`. restic signs in as the server's own identity; there is no key to keep.
+  The storage lets in the server's subnet only, keeps 35 days of versions, and mails the owner and the client's
+  administrator when nothing is written for 36 hours and when its protection or alerts are changed (PT-B.3.3, TC-OPS-28;
+  what each alert means and what to do is written in PT-B.3.4).
   Its cache is `restic-cache` in the data folder, and each night also reads back a thirtieth of the stored data. A
   night that cannot reach the storage fails and is tried an hour later, like any other.
 - **Restore from a nightly copy:** stop the app, then

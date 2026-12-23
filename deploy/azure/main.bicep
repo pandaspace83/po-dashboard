@@ -246,9 +246,14 @@ resource subnet 'Microsoft.Network/virtualNetworks/subnets@2024-05-01' = {
     networkSecurityGroup: {
       id: nsg.id
     }
+    // Microsoft.Storage: the backup storage lets this subnet in by a virtual network rule, because Azure ignores address rules
+    // for requests from its own region (ARCHITECTURE 19.5, DEC-111). The traffic still goes to the storage's public name over HTTPS.
     serviceEndpoints: [
       {
         service: 'Microsoft.KeyVault'
+      }
+      {
+        service: 'Microsoft.Storage'
       }
     ]
   }
@@ -614,6 +619,7 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
 output vmName string = vm.name
 output vmPrincipalId string = vm.identity.principalId
 output publicIpAddress string = publicIp.properties.ipAddress
+output subnetId string = subnet.id // backup.bicep's serverSubnetId
 output fqdn string = empty(dnsLabel) ? '' : publicIp.properties.dnsSettings.fqdn
 output keyVaultName string = keyVault.name
 output dataDiskName string = dataDisk.name
