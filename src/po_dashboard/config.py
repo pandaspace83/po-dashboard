@@ -28,6 +28,10 @@ KNOWN_PROVIDERS = frozenset({"ollama", "anthropic"})
 _PLAIN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]{0,99}")  # a tenant GUID or domain, an app GUID: safe in an address
 _GUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")  # Claude's effort levels; the bake-off picks one (GL-2)
+# The cloud server's backups (§19.5): a container in an Azure storage account, as restic names it. Azure's own rules:
+# a container is 3 to 63 lower-case letters, digits and single dashes; an account, 3 to 24 lower-case letters, digits.
+AZURE_REPO = re.compile(r"azure:[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){2,62}:/[A-Za-z0-9/_.-]*")
+STORAGE_ACCOUNT = re.compile(r"[a-z0-9]{3,24}")
 
 
 class ConfigError(ValueError):
@@ -65,7 +69,9 @@ class Settings:
     secrets_dir: Path | None = None  # a folder of read-only secret files; none means the macOS Keychain (§18.4)
     effort: str | None = None  # Anthropic only: the effort level the bake-off picked
     daily_token_limit: int | None = None  # Anthropic only: past it, documents wait for the next day (§18.6)
-    backup_repo: Path | None = None  # the restic repository for nightly backups (§18.7); none: no nightly backup
+    # The restic repository for nightly backups: a folder (§18.7), or azure:CONTAINER:/ on the cloud server (§19.5).
+    backup_repo: str | None = None  # none: no nightly backup
+    backup_account: str | None = None  # with azure: only, the storage account's name
     backup_time: str = "02:30"  # client time, 24-hour
     graph_tenant_id: str | None = None  # Microsoft 365 (§18.4, §18.5): plain settings; the certificate key is a secret
     graph_client_id: str | None = None
@@ -108,8 +114,7 @@ class Settings:
         self._check_provider()
         if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", self.backup_time):
             raise ConfigError("PO_DASHBOARD_BACKUP_TIME must be a time like 02:30")
-        if self.backup_repo is not None and not self.backup_repo.is_absolute():
-            raise ConfigError("PO_DASHBOARD_BACKUP_REPO must be a full path")
+        self._check_backup_repo()
         for value in (self.graph_tenant_id, self.graph_client_id):
             if value is not None and not _PLAIN_ID.fullmatch(value):
                 raise ConfigError("a Microsoft 365 tenant id or app id holds only letters, digits, dots and dashes")
@@ -127,6 +132,21 @@ class Settings:
             raise ConfigError(
                 f"the {self.profile} profile needs the name people reach the app by (PO_DASHBOARD_ALLOWED_HOSTS)"
             )
+
+    def _check_backup_repo(self) -> None:
+        repo, account = self.backup_repo, self.backup_account
+        if repo is not None and repo.startswith("azure:"):
+            if self.profile != "production":
+                raise ConfigError("PO_DASHBOARD_BACKUP_REPO: an azure: repository is for the cloud server only (§19.5)")
+            if not AZURE_REPO.fullmatch(repo):
+                raise ConfigError("PO_DASHBOARD_BACKUP_REPO must look like azure:restic:/ (the container, then a path)")
+            if account is None or not STORAGE_ACCOUNT.fullmatch(account):
+                raise ConfigError("an azure: repository needs PO_DASHBOARD_BACKUP_ACCOUNT, the storage account's name")
+            return
+        if repo is not None and not repo.startswith("/"):
+            raise ConfigError("PO_DASHBOARD_BACKUP_REPO must be a full path")
+        if account is not None:
+            raise ConfigError("PO_DASHBOARD_BACKUP_ACCOUNT is only for an azure: repository")
 
     def _check_microsoft_sign_in(self) -> None:
         if not self.microsoft_sign_in:
@@ -184,7 +204,8 @@ class Settings:
             ),
             effort=env.get("PO_DASHBOARD_EFFORT") or None,
             daily_token_limit=_whole(env.get("PO_DASHBOARD_DAILY_TOKEN_LIMIT")),
-            backup_repo=Path(env["PO_DASHBOARD_BACKUP_REPO"]) if env.get("PO_DASHBOARD_BACKUP_REPO") else None,
+            backup_repo=env.get("PO_DASHBOARD_BACKUP_REPO") or None,
+            backup_account=env.get("PO_DASHBOARD_BACKUP_ACCOUNT") or None,
             backup_time=env.get("PO_DASHBOARD_BACKUP_TIME", "02:30"),
             graph_tenant_id=env.get("PO_DASHBOARD_GRAPH_TENANT_ID") or None,
             graph_client_id=env.get("PO_DASHBOARD_GRAPH_CLIENT_ID") or None,

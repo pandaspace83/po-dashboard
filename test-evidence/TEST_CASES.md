@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**287 cases:** 83 Critical, 177 High, 27 Medium; 14 terminal, 184 automated, 84 browser, 5 owner only.
+**288 cases:** 84 Critical, 177 High, 27 Medium; 14 terminal, 185 automated, 84 browser, 5 owner only.
 
 Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/browser_evidence.py, on commit 742e083 with uncommitted changes: **84 of 84** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -258,6 +258,7 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 | [TC-OPS-24](#tc-ops-24) | Caddy answers on 443 only, with no admin interface; a forged address header, an oversized request and a wrong host name get nowhere | Critical | Automated | Automated tests | — |
 | [TC-OPS-25](#tc-ops-25) | The sign-in registration asks for one tenant, one return address, three scopes and two claims, and nothing else | High | Automated | Automated tests | — |
 | [TC-OPS-26](#tc-ops-26) | On the cloud server only root and the app can ask Azure who the server is; Caddy and everyone else are refused | Critical | Automated | Automated tests | — |
+| [TC-OPS-27](#tc-ops-27) | The cloud server backs up to Azure each night as its own identity, past the fence, and restores from it; azure: is refused outside production | Critical | Automated | Automated tests | — |
 | [TC-AI-07](#tc-ai-07) | The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown | High | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
@@ -4823,7 +4824,7 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 1. Covered by the tests named, which use a stand-in for restic.
 2. With Docker running, scripts/container_check.sh runs the real restic in the real image.
 
-**Expected:** A night makes the backup folder, copies it with restic (the password only as a file name, in a cleared environment), keeps 35 daily copies, checks the repository and removes the staging folder. A failing step, an unsafe or missing password file, an unmounted backup folder and a network repository each fail in fixed words with no restic output, and the old success is kept. The banner says when backups are not set up or none worked for 36 hours. The loop runs at the set time, soon after a stale start and an hour after a failure. A restore from restic goes only into an empty folder and takes only a snapshot id. In the real image: the repository holds no readable text, a second night adds a copy, a wrong password opens nothing, the latest copy restores and a stored original comes back byte for byte, and a damaged repository is a failed night.
+**Expected:** A night makes the backup folder, copies it with restic (the password only as a file name, in a cleared environment, with the night's time in UTC), keeps 35 daily copies grouped by host alone (DEF-068), checks the repository and removes the staging folder. A failing step, an unsafe or missing password file, an unmounted backup folder and a network repository each fail in fixed words with no restic output, and the old success is kept. The banner says when backups are not set up or none worked for 36 hours. The loop runs at the set time, soon after a stale start and an hour after a failure. A restore from restic goes only into an empty folder and takes only a snapshot id. In the real image: the repository holds no readable text, a second night adds a copy, a second run on that day leaves one copy for it, a wrong password opens nothing, the latest copy restores and a stored original comes back byte for byte, and a damaged repository is a failed night.
 
 **Automated tests:** `test_offsite.py::test_a_night_makes_a_backup_copies_it_trims_checks_and_leaves_no_staging`, `test_offsite.py::test_the_password_goes_to_restic_as_a_file_never_in_its_arguments_or_environment`, `test_offsite.py::test_the_second_night_does_not_start_the_repository_again`, `test_offsite.py::test_a_failing_step_is_recorded_in_fixed_words_and_leaves_no_staging`, `test_offsite.py::test_without_a_safe_password_file_restic_is_never_started`, `test_offsite.py::test_a_backup_folder_that_is_not_mounted_is_not_made_up`, `test_offsite.py::test_a_repository_that_is_a_network_address_is_refused`, `test_offsite.py::test_the_banner_says_when_backups_are_missing_or_old`, `test_offsite.py::test_outside_the_owners_mac_no_repository_is_a_banner_and_on_the_mac_it_is_not`, `test_offsite.py::test_a_damaged_status_file_reads_as_nothing_yet`, `test_offsite.py::test_the_loop_runs_at_the_set_time_soon_after_a_stale_start_and_an_hour_after_a_failure`, `test_offsite.py::test_the_loop_does_nothing_without_a_repository`, `test_offsite.py::test_the_time_of_day_must_be_a_time`, `test_offsite.py::test_a_restore_from_restic_gives_back_the_database_and_every_original`, `test_offsite.py::test_a_restore_goes_only_into_an_empty_folder_and_names_only_a_snapshot`, `test_offsite.py::test_the_restore_command_takes_a_restic_copy`
 
@@ -5180,6 +5181,25 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 **Expected:** Caddy's user and nobody get no answer from 169.254.169.254 or from 168.63.129.16 on port 80. The app's user gets one from 169.254.169.254 (restic's sign-in to the backups) and none from 168.63.129.16. Root, which fetches the secrets, gets both; so do name lookups and Caddy's calls to the app. The rules are loaded before the secrets are fetched, and Docker does not start without them. Each deliberate break fails the script.
 
 **Automated tests:** `test_azure_template.py::test_only_root_and_the_app_may_ask_azure_who_the_server_is`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-27"></a>
+
+### TC-OPS-27: The cloud server backs up to Azure each night as its own identity, past the fence, and restores from it; azure: is refused outside production
+
+**Priority:** Critical · **How:** Automated · **Refs:** GL-7, PT-B.3.2, DEC-111, OPEN-58, ARCHITECTURE 19.5
+
+**Steps**
+
+1. uv run pytest tests/test_offsite.py
+2. With Docker running: scripts/azure_backup_check.sh (the real image as the app runs, with the cloud server's settings, on a Docker network with no way out: a stand-in metadata service at 169.254.169.254, Azure's storage emulator Azurite 3.38.0 answering HTTPS as the account and taking tokens only, and the fence from deploy/azure/cloud-init.yaml in the app container's network).
+3. Undo each of the main changes in offsite.py in turn (the grouping, exit code 10, the cache, the read-back, the production-only rule) and run the tests again.
+
+**Expected:** restic gets the cleared environment plus the account's name and the server's identity as its only sign-in, names the access tier, and keeps its cache in the data folder, outside every backup. Whether the repository exists is asked of restic: exit code 10 starts it, any other failure is a failed night and starts nothing. Each night in Azure reads back a different thirtieth of the stored data, all thirty in thirty nights; the pilot's check is unchanged. azure: is refused in the local and pilot profiles, at start and for a restore, as are a container or account name Azure would not take, and an account set without azure:. compose.production.yaml backs up to azure:restic:/ with no backup folder. In the real image: Caddy's user is refused at the metadata service and the app's user gets through; the first night creates the repository, a second adds a copy, backup-now adds a third, restic's cache is on the data disk, a wrong password opens nothing, a restore from code and from po-dashboard restore --from-restic azure:restic:/ gives back the original byte for byte, nothing readable is in the store, and with the config deleted the next night fails, the banner says so, and no new repository is started.
+
+**Automated tests:** `test_offsite.py::test_a_night_in_azure_signs_in_as_the_server_only_and_keeps_its_cache_on_the_data_disk`, `test_offsite.py::test_each_night_in_azure_reads_back_a_different_thirtieth_of_the_data`, `test_offsite.py::test_a_repository_restic_cannot_reach_is_a_failed_night_and_is_never_made_again`, `test_offsite.py::test_azure_is_accepted_on_the_cloud_server_only_and_only_with_its_storage_account`, `test_offsite.py::test_a_restore_and_backup_now_work_from_azure`, `test_offsite.py::test_the_cloud_server_backs_up_to_azure_and_has_no_backup_folder`
 
 **Latest:** Owner: not recorded.
 

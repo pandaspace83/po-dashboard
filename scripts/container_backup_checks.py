@@ -28,7 +28,8 @@ marker = b"Subject: Check\n\nPO 4500777 secret-marker-for-the-encryption-check\n
 digest, _ = FileStore(Path("/data/originals")).put(marker)
 
 settings = Settings.from_env()
-check(settings.backup_repo == Path("/mnt/backup/po"), "the repository is the mounted backup folder")
+check(settings.backup_repo == "/mnt/backup/po", "the repository is the mounted backup folder")
+repo = offsite.repository(settings)
 night = datetime(2026, 12, 3, 2, 30, tzinfo=UTC)
 status = offsite.run_nightly(settings, night)
 check(status.last_error is None and status.snapshots == 1, f"the first night works ({status.last_error})")
@@ -41,24 +42,26 @@ check(b"PO 4500777" not in everything, "no document text is in it either")
 
 next_night = offsite.run_nightly(settings, night + timedelta(days=1))
 check(next_night.last_error is None and next_night.snapshots == 2, "a second night adds a copy")
+again = offsite.run_nightly(settings, night + timedelta(days=1, hours=1))  # a retry, an hour later: a new folder name
+check(again.last_error is None and again.snapshots == 2, "a second run on a day leaves one copy for it (DEF-068)")
 
 wrong = secrets / "wrong"
 wrong.write_text("not the password")
 wrong.chmod(0o400)
 try:
-    offsite.restore_from_restic(settings.backup_repo, wrong, Path("/tmp/refused"))  # type: ignore[arg-type]
+    offsite.restore_from_restic(repo, wrong, Path("/tmp/refused"))
     refused = False
 except offsite.OffsiteError as problem:
     refused = "could not" in str(problem) and "password" not in str(problem).lower()
 check(refused, "a wrong password opens nothing and the message holds no restic output")
 
 target = Path("/tmp/restored")
-report = offsite.restore_from_restic(settings.backup_repo, secrets / offsite.PASSWORD_SECRET, target)  # type: ignore[arg-type]
+report = offsite.restore_from_restic(repo, secrets / offsite.PASSWORD_SECRET, target)
 check((target / backup.DB_NAME).is_file() and report.files >= 1, "the latest copy restores")
 restored = target / "originals" / digest[:2] / digest
 check(restored.read_bytes() == marker, "a restored original is byte for byte the one stored")
 
-(settings.backup_repo / "config").unlink()  # type: ignore[union-attr]  # a damaged repository must show, not pass
+(Path(repo.location) / "config").unlink()  # a damaged repository must show, not pass
 broken = offsite.run_nightly(settings, night + timedelta(days=2))
 check(
     broken.last_error is not None and "password" not in broken.last_error.lower(),

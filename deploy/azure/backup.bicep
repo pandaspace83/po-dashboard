@@ -28,7 +28,7 @@ param allowedIps array
 @maxValue(365)
 param recoveryDays int = 35
 
-@description('Restic signs in as the server\'s identity (to be confirmed in PT-B.3). If it cannot, this is switched on and a narrow, short-lived access token is used instead. Keep it off until then.')
+@description('Keep it off. Restic signs in as the server\'s identity (DEC-111; proved against Azure\'s storage emulator in PT-B.3.2, and on Azure at the rehearsal), so no key is needed.')
 param allowSharedKeyAccess bool = false
 
 @description('Who is emailed by the budget.')

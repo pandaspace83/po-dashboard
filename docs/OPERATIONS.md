@@ -93,13 +93,19 @@ for 30 minutes.
   secrets folder (owner-only, never in a setting); **print a copy and keep it with the client: without it no backup
   can be read.** A run that fails is tried again an hour later, and a restart or a PC that was off runs one within
   minutes. The banner says when backups are not set up, or when none has worked for 36 hours.
-- **Removal:** `restic forget --keep-daily 35 --prune` on the app's own repository is the only thing the app removes;
-  the owner approved it with the design (ARCHITECTURE §18.7, 2026-12-02). Nothing else is pruned and no other file is
-  deleted, except the staging folder this job made.
+- **Removal:** `restic forget --group-by host --keep-daily 35 --prune` on the app's own repository is the only thing the
+  app removes; the owner approved it with the design (ARCHITECTURE §18.7, 2026-12-02). Nothing else is pruned and no
+  other file is deleted, except the staging folder this job made. (Before 2026-12-22 it trimmed nothing, DEF-068.)
+- **On the cloud server (built 2026-12-22, PT-B.3.2, TC-OPS-27):** the repository is `azure:restic:/`, the container in
+  the backup subscription (`compose.production.yaml` sets it), and the env file sets `PO_DASHBOARD_BACKUP_ACCOUNT` to
+  `backup.bicep`'s output `storageAccountName`. restic signs in as the server's own identity; there is no key to keep.
+  Its cache is `restic-cache` in the data folder, and each night also reads back a thirtieth of the stored data. A
+  night that cannot reach the storage fails and is tried an hour later, like any other.
 - **Restore from a nightly copy:** stop the app, then
   `po-dashboard restore --from-restic /mnt/backup/po --password-file <file> --into <empty data folder>` (add
   `--snapshot <id>` for an older night). It restores into a new, empty folder, verifies the backup inside as above, and
-  touches nothing that exists.
+  touches nothing that exists. On the cloud server the repository is `--from-restic azure:restic:/`, run in the app
+  container; a rebuilt server first needs `backup.bicep` deployed again with its new identity (ARCHITECTURE §19.5).
 - **Still to come:** a second copy on a different disk (the external drive, if the client wants it), and one restore
   drill on the client's PC before go-live (the GL-5 checklist), then monthly.
 

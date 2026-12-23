@@ -8,9 +8,13 @@ services:
       PO_DASHBOARD_PROFILE: production
       # one name, written once: Caddy answers it and the app builds Microsoft's return address from it
       PO_DASHBOARD_ALLOWED_HOSTS: ${PO_DASHBOARD_PUBLIC_NAME:?the name people reach the app by}
+      # the nightly backups go to the container in the backup subscription, as the server's own identity (19.5); the
+      # storage account's name, PO_DASHBOARD_BACKUP_ACCOUNT, is in the env file
+      PO_DASHBOARD_BACKUP_REPO: azure:restic:/
     volumes:
       - /srv/po-data/app:/data # the data disk
       - /run/po-dashboard/secrets:/run/secrets:ro # memory only, filled from the Key Vault at boot (19.4)
+      - {type: tmpfs, target: /mnt/backup, read_only: true} # in place of compose.yaml's backup folder: none on the server
 
   # The front door (19.3). On the host's network so that it sees each visitor's real address and reaches the app on
   # 127.0.0.1. It is not root and has no capability: the server lets an ordinary user open port 443 (cloud-init.yaml).

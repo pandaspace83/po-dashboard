@@ -23,6 +23,7 @@ deployment is the rehearsal in the owner's own Azure account (PT-B.4), with made
    **The client's administrator runs it** (and step 4), as Owner of that group: the templates make role assignments
    and locks, which Contributor may not do (OPEN-55).
 4. Deploy `backup.bicep` into the backup subscription's group, giving it main's `vmPrincipalId` and `publicIpAddress`.
+   Its output `storageAccountName` goes in the env file as `PO_DASHBOARD_BACKUP_ACCOUNT`.
 5. The client's administrator registers the sign-in app ([SIGN_IN](SIGN_IN.md)). Someone with the Key Vault Secrets Officer role sets the secrets (`anthropic-api-key`, `graph-certificate-pem`,
    `graph-certificate-thumbprint`, `backup-password`, and for sign-in `entra-certificate-pem`,
    `entra-certificate-thumbprint` and `break-glass-code-secret`), typing each value at a hidden prompt. Add their address to
