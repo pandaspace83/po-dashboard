@@ -1,6 +1,8 @@
 // The backup storage, in a second subscription of the client's tenant: ARCHITECTURE 19.5 (PT-B.1, DEC-107, OPEN-52).
 // Holds the nightly restic copies and nothing else. Deploy it into its own resource group in the backup subscription,
-// after main.bicep, because it needs the server's identity and address (main.bicep's outputs). No client name, no key.
+// after main.bicep, because it needs the server's identity and subnet (main.bicep's outputs). No client name, no key.
+// PT-B.3.3 (DEC-111): the server's subnet is let in (Azure ignores address rules within a region), change feed and
+// point-in-time restore, and alerts in this subscription that a stolen server cannot silence (ARCHITECTURE 19.5, 19.8).
 //
 // Why a second subscription: a stolen or broken server must not be able to damage the copies. The server's identity may
 // write into one container and nothing more. It cannot read or delete older versions or soft-deleted copies, cannot turn
@@ -19,17 +21,17 @@ param location string = resourceGroup().location
 @description('The server identity: main.bicep\'s output vmPrincipalId.')
 param vmPrincipalId string
 
-@description('The server\'s public address: main.bicep\'s output publicIpAddress. Only it (and the administrator\'s own address, while restoring) may reach the storage. A rebuilt server on a new address needs this list changed.')
+@description('The server\'s subnet: main.bicep\'s output subnetId. Only it may reach the storage (a virtual network rule; Azure ignores address rules for requests from the storage\'s own region). A rebuilt server in the same subnet needs no change. Whoever deploys this needs the right to join that subnet to a service (Network Contributor on it).')
 @minLength(1)
-param allowedIps array
+param serverSubnetId string
+
+@description('Addresses let in besides the server: the administrator\'s own, only for the minutes a restore from their computer takes. Empty by default.')
+param allowedIps array = []
 
 @description('How long a deleted or overwritten copy can still be brought back.')
 @minValue(7)
 @maxValue(365)
 param recoveryDays int = 35
-
-@description('Keep it off. Restic signs in as the server\'s identity (DEC-111; proved against Azure\'s storage emulator in PT-B.3.2, and on Azure at the rehearsal), so no key is needed.')
-param allowSharedKeyAccess bool = false
 
 @description('Who is emailed by the budget.')
 @minLength(1)
@@ -40,6 +42,16 @@ param monthlyBudget int = 5
 
 @description('A budget starts on the first of a month.')
 param budgetStartDate string = '${utcNow('yyyy-MM')}-01'
+
+@description('How many days the storage log is kept. 30 is Azure\'s lowest for this plan.')
+@minValue(30)
+@maxValue(90)
+param logDays int = 30
+
+@description('No blob written for this many hours raises the missed-backup alert. The nights are 24 hours apart.')
+@minValue(25)
+@maxValue(48)
+param missedBackupHours int = 36
 
 param tags object = {}
 
@@ -58,12 +70,18 @@ resource account 'Microsoft.Storage/storageAccounts@2023-05-01' = {
     minimumTlsVersion: 'TLS1_2'
     supportsHttpsTrafficOnly: true
     allowBlobPublicAccess: false
-    allowSharedKeyAccess: allowSharedKeyAccess
+    allowSharedKeyAccess: false // restic signs in as the server's identity (DEC-111, TC-OPS-27): no key exists to leak
     defaultToOAuthAuthentication: true
     publicNetworkAccess: 'Enabled'
     networkAcls: {
       defaultAction: 'Deny'
       bypass: 'None'
+      virtualNetworkRules: [
+        {
+          id: serverSubnetId
+          action: 'Allow'
+        }
+      ]
       ipRules: [for ip in allowedIps: {
         value: ip
         action: 'Allow'
@@ -77,6 +95,15 @@ resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01'
   name: 'default'
   properties: {
     isVersioningEnabled: true
+    // Point-in-time restore needs versioning, change feed and soft delete, and its window must be shorter than soft delete.
+    changeFeed: {
+      enabled: true
+      retentionInDays: recoveryDays
+    }
+    restorePolicy: {
+      enabled: true
+      days: recoveryDays - 1
+    }
     deleteRetentionPolicy: {
       enabled: true
       days: recoveryDays
@@ -143,6 +170,152 @@ resource accountLock 'Microsoft.Authorization/locks@2020-05-01' = {
   properties: {
     level: 'CanNotDelete'
     notes: 'These are the only copies kept apart from the server. Remove this lock on purpose, and only when the client has agreed to give them up.'
+  }
+}
+
+// ---- the storage's own log and the alerts, in this subscription so a stolen server cannot silence them (ARCHITECTURE 19.8)
+
+resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
+  name: '${namePrefix}-backup-logs'
+  location: location
+  tags: tags
+  properties: {
+    sku: {
+      name: 'PerGB2018'
+    }
+    retentionInDays: logDays
+    workspaceCapping: {
+      dailyQuotaGb: 1
+    }
+    publicNetworkAccessForIngestion: 'Enabled'
+    publicNetworkAccessForQuery: 'Enabled'
+  }
+}
+
+// Writes only: the operation, the time, the caller's address and the blob's name (random, from restic). No data.
+resource storageLog 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  scope: blobService
+  name: 'writes-to-the-log'
+  properties: {
+    workspaceId: logs.id
+    logs: [
+      {
+        category: 'StorageWrite'
+        enabled: true
+      }
+    ]
+  }
+}
+
+resource actionGroup 'Microsoft.Insights/actionGroups@2023-01-01' = {
+  name: '${namePrefix}-backup-alerts'
+  location: 'global'
+  tags: tags
+  properties: {
+    groupShortName: take('${namePrefix}bk', 12)
+    enabled: true
+    emailReceivers: [for (email, i) in alertEmails: {
+      name: 'mail${i}'
+      emailAddress: email
+      useCommonAlertSchema: true
+    }]
+  }
+}
+
+// A metric alert cannot say "nothing was written": Azure sends no metric when nothing happens. A log search can. The
+// first row stands in for a log that does not exist yet, so a missing table counts as no writes, not as an error.
+var missedBackupQuery = 'union isfuzzy=true StorageBlobLogs, (print TimeGenerated = datetime(2000-01-01), OperationName = \'\', StatusText = \'\')\n| where TimeGenerated > ago(${missedBackupHours}h) and OperationName in (\'PutBlob\', \'PutBlock\', \'PutBlockList\') and StatusText == \'Success\'\n| summarize Writes = count()'
+
+resource missedBackup 'Microsoft.Insights/scheduledQueryRules@2022-06-15' = {
+  name: '${namePrefix}-backup-missed'
+  location: location
+  tags: tags
+  kind: 'LogAlert'
+  properties: {
+    displayName: '${namePrefix}: no backup was written'
+    description: 'Nothing was written to the backup storage for ${missedBackupHours} hours. The server did not run its nightly backup, or could not reach the storage.'
+    enabled: true
+    severity: 1
+    scopes: [logs.id]
+    evaluationFrequency: 'PT15M'
+    windowSize: 'PT${missedBackupHours}H'
+    autoMitigate: false
+    criteria: {
+      allOf: [
+        {
+          query: missedBackupQuery
+          timeAggregation: 'Total'
+          metricMeasureColumn: 'Writes'
+          operator: 'LessThan'
+          threshold: 1
+          failingPeriods: {
+            numberOfEvaluationPeriods: 1
+            minFailingPeriodsToAlert: 1
+          }
+        }
+      ]
+    }
+    actions: {
+      actionGroups: [actionGroup.id]
+    }
+  }
+  dependsOn: [storageLog]
+}
+
+// Anyone turning the protection off, or the alerts, is reported at once. Deploying this template reports itself too.
+var watchedOperations = [
+  'Microsoft.Storage/storageAccounts/write'
+  'Microsoft.Storage/storageAccounts/delete'
+  'Microsoft.Storage/storageAccounts/blobServices/write'
+  'Microsoft.Storage/storageAccounts/blobServices/containers/delete'
+  'Microsoft.Storage/storageAccounts/managementPolicies/write'
+  'Microsoft.Storage/storageAccounts/managementPolicies/delete'
+  'Microsoft.Storage/storageAccounts/restoreBlobRanges/action'
+  'Microsoft.Authorization/locks/write'
+  'Microsoft.Authorization/locks/delete'
+  'Microsoft.Authorization/roleAssignments/write'
+  'Microsoft.Authorization/roleAssignments/delete'
+  'Microsoft.Insights/diagnosticSettings/write'
+  'Microsoft.Insights/diagnosticSettings/delete'
+  'Microsoft.Insights/scheduledQueryRules/write'
+  'Microsoft.Insights/scheduledQueryRules/delete'
+  'Microsoft.OperationalInsights/workspaces/write'
+  'Microsoft.OperationalInsights/workspaces/delete'
+]
+
+resource changeAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' = {
+  name: '${namePrefix}-backup-changes'
+  location: 'global'
+  tags: tags
+  properties: {
+    description: 'Someone changed the backup storage\'s settings (versioning, soft delete, point-in-time restore, the firewall), its lock, its roles or its alerts, or restored it.'
+    enabled: true
+    scopes: [resourceGroup().id]
+    condition: {
+      allOf: [
+        {
+          field: 'category'
+          equals: 'Administrative'
+        }
+        {
+          field: 'status'
+          equals: 'Succeeded'
+        }
+        {
+          anyOf: [for operation in watchedOperations: {
+            field: 'operationName'
+            equals: operation
+          }]
+        }
+      ]
+    }
+    actions: {
+      actionGroups: [
+        {
+          actionGroupId: actionGroup.id
+        }
+      ]
+    }
   }
 }
 

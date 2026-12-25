@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**288 cases:** 84 Critical, 177 High, 27 Medium; 14 terminal, 185 automated, 84 browser, 5 owner only.
+**289 cases:** 85 Critical, 177 High, 27 Medium; 14 terminal, 186 automated, 84 browser, 5 owner only.
 
 Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/browser_evidence.py, on commit 742e083 with uncommitted changes: **84 of 84** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -259,6 +259,7 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 | [TC-OPS-25](#tc-ops-25) | The sign-in registration asks for one tenant, one return address, three scopes and two claims, and nothing else | High | Automated | Automated tests | — |
 | [TC-OPS-26](#tc-ops-26) | On the cloud server only root and the app can ask Azure who the server is; Caddy and everyone else are refused | Critical | Automated | Automated tests | — |
 | [TC-OPS-27](#tc-ops-27) | The cloud server backs up to Azure each night as its own identity, past the fence, and restores from it; azure: is refused outside production | Critical | Automated | Automated tests | — |
+| [TC-OPS-28](#tc-ops-28) | The backup template lets in only the server's subnet, keeps point-in-time restore, reports a missed backup and any change to its protection, and has no shared key | Critical | Automated | Automated tests | — |
 | [TC-AI-07](#tc-ai-07) | The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown | High | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
@@ -5200,6 +5201,24 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 **Expected:** restic gets the cleared environment plus the account's name and the server's identity as its only sign-in, names the access tier, and keeps its cache in the data folder, outside every backup. Whether the repository exists is asked of restic: exit code 10 starts it, any other failure is a failed night and starts nothing. Each night in Azure reads back a different thirtieth of the stored data, all thirty in thirty nights; the pilot's check is unchanged. azure: is refused in the local and pilot profiles, at start and for a restore, as are a container or account name Azure would not take, and an account set without azure:. compose.production.yaml backs up to azure:restic:/ with no backup folder. In the real image: Caddy's user is refused at the metadata service and the app's user gets through; the first night creates the repository, a second adds a copy, backup-now adds a third, restic's cache is on the data disk, a wrong password opens nothing, a restore from code and from po-dashboard restore --from-restic azure:restic:/ gives back the original byte for byte, nothing readable is in the store, and with the config deleted the next night fails, the banner says so, and no new repository is started.
 
 **Automated tests:** `test_offsite.py::test_a_night_in_azure_signs_in_as_the_server_only_and_keeps_its_cache_on_the_data_disk`, `test_offsite.py::test_each_night_in_azure_reads_back_a_different_thirtieth_of_the_data`, `test_offsite.py::test_a_repository_restic_cannot_reach_is_a_failed_night_and_is_never_made_again`, `test_offsite.py::test_azure_is_accepted_on_the_cloud_server_only_and_only_with_its_storage_account`, `test_offsite.py::test_a_restore_and_backup_now_work_from_azure`, `test_offsite.py::test_the_cloud_server_backs_up_to_azure_and_has_no_backup_folder`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-28"></a>
+
+### TC-OPS-28: The backup template lets in only the server's subnet, keeps point-in-time restore, reports a missed backup and any change to its protection, and has no shared key
+
+**Priority:** Critical · **How:** Automated · **Refs:** GL-7, PT-B.3.3, DEC-111, OPEN-59, OPEN-61, ARCHITECTURE 19.5, ARCHITECTURE 19.8
+
+**Steps**
+
+1. uv run pytest tests/test_azure_template.py (needs the Bicep command; CI requires it)
+2. Undo each of the main settings in backup.bicep and main.bicep in turn (shared key, the subnet rule, change feed, the logged category, the alert's operator, the storage service endpoint, a watched operation) and run the tests again.
+
+**Expected:** main.bicep puts a Microsoft.Storage service endpoint on the server's subnet beside the Key Vault's and outputs its id. backup.bicep lets in that subnet only (default action Deny, no bypass), takes the address list empty by default, and has no shared-key parameter: the account is written with shared key off. The blob service has versioning, change feed and point-in-time restore one day shorter than soft delete, for the container as well. The account's write log (and no other category) goes to a Log Analytics workspace with a daily cap; a log search alert every 15 minutes fires when no successful write was seen for 36 hours and counts a missing log as no writes; the activity log alert reports changes to the account, its blob service, lifecycle rule, lock, roles, log setting, alert and workspace, and a restore. Each alert has an action group with the named people. The server still holds one role on one container and nothing that reads or leaks a key.
+
+**Automated tests:** `test_azure_template.py::test_only_the_servers_subnet_is_let_in_and_the_server_has_a_way_there`, `test_azure_template.py::test_a_wiped_container_can_be_brought_back_in_one_step`, `test_azure_template.py::test_a_night_without_a_backup_is_reported_from_a_log_the_server_cannot_reach`, `test_azure_template.py::test_anyone_turning_the_protection_or_the_alerts_off_is_reported`, `test_azure_template.py::test_the_backup_template_still_gives_the_server_no_more_than_one_container`, `test_azure_template.py::test_the_backup_storage_cannot_be_reached_or_damaged_from_the_server`
 
 **Latest:** Owner: not recorded.
 

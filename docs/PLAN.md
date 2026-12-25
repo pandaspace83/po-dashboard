@@ -714,10 +714,11 @@ and never touches what is installed.
     restic signs in through a stand-in metadata service, past the fence, and writes to Azurite (TC-OPS-27).
     **Built 2026-12-22** (ARCHITECTURE §19.5): `scripts/azure_backup_check.sh`, in CI's Linux job. Found on the way and
     fixed: the nightly trim never trimmed (DEF-068), on the pilot too.
-  - [ ] PT-B.3.3 The templates (OPEN-59, OPEN-61): a `Microsoft.Storage` service endpoint on the server's subnet and its id as
+  - [x] PT-B.3.3 (built 2026-12-23, TC-OPS-28; ARCHITECTURE §19.5) The templates (OPEN-59, OPEN-61): a `Microsoft.Storage` service endpoint on the server's subnet and its id as
     an output of `main.bicep`; in `backup.bicep` that subnet let in, the address list empty by default, change feed,
     point-in-time restore for 34 days, the change alerts in the backup subscription, the storage log and the missed-backup
-    alert. Tests on the compiled templates (TC-OPS-28).
+    alert. Tests on the compiled templates (TC-OPS-28). The shared-key parameter was removed (the account is written with it off).
+    Nothing is deployed: Azure accepting the cross-subscription subnet rule, point-in-time restore and the alert firing are PT-B.4's.
   - [ ] PT-B.3.4 The runbook (OPERATIONS): what each alert means and what to do; restoring onto a rebuilt server (its new
     identity needs the role, so `backup.bicep` is deployed again); bringing back a wiped container; the monthly drill.
   - [ ] PT-B.3.5 A security review on Opus of what PT-B.3 changed: the fence, restic's sign-in, the template's rights.

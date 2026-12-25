@@ -2897,6 +2897,18 @@ tests = ["test_offsite.py::test_a_night_in_azure_signs_in_as_the_server_only_and
 result = "22/12/2026, Claude: the tests pass, and each of six deliberate breaks in offsite.py fails them. scripts/azure_backup_check.sh passes every check on the Mac (Docker, aarch64) in 1 minute 28 seconds; restic asked the stand-in for 19 tokens. Not proved here: Azure's own storage, firewall, versioning and point-in-time restore, and the real metadata service (the rehearsal, PT-B.4)."
 
 [[case]]
+id = "TC-OPS-28"
+area = "Operations"
+title = "The backup template lets in only the server's subnet, keeps point-in-time restore, reports a missed backup and any change to its protection, and has no shared key"
+priority = "Critical"
+kind = "automated"
+refs = ["GL-7", "PT-B.3.3", "DEC-111", "OPEN-59", "OPEN-61", "ARCHITECTURE 19.5", "ARCHITECTURE 19.8"]
+steps = ["uv run pytest tests/test_azure_template.py (needs the Bicep command; CI requires it)", "Undo each of the main settings in backup.bicep and main.bicep in turn (shared key, the subnet rule, change feed, the logged category, the alert's operator, the storage service endpoint, a watched operation) and run the tests again."]
+expected = "main.bicep puts a Microsoft.Storage service endpoint on the server's subnet beside the Key Vault's and outputs its id. backup.bicep lets in that subnet only (default action Deny, no bypass), takes the address list empty by default, and has no shared-key parameter: the account is written with shared key off. The blob service has versioning, change feed and point-in-time restore one day shorter than soft delete, for the container as well. The account's write log (and no other category) goes to a Log Analytics workspace with a daily cap; a log search alert every 15 minutes fires when no successful write was seen for 36 hours and counts a missing log as no writes; the activity log alert reports changes to the account, its blob service, lifecycle rule, lock, roles, log setting, alert and workspace, and a restore. Each alert has an action group with the named people. The server still holds one role on one container and nothing that reads or leaks a key."
+tests = ["test_azure_template.py::test_only_the_servers_subnet_is_let_in_and_the_server_has_a_way_there", "test_azure_template.py::test_a_wiped_container_can_be_brought_back_in_one_step", "test_azure_template.py::test_a_night_without_a_backup_is_reported_from_a_log_the_server_cannot_reach", "test_azure_template.py::test_anyone_turning_the_protection_or_the_alerts_off_is_reported", "test_azure_template.py::test_the_backup_template_still_gives_the_server_no_more_than_one_container", "test_azure_template.py::test_the_backup_storage_cannot_be_reached_or_damaged_from_the_server"]
+result = "23/12/2026, Claude: the tests pass, and each of seven deliberate breaks fails them. Both templates compile and lint with no warning (Bicep 0.49.2). Not proved here, only at the rehearsal (PT-B.4): that Azure accepts the cross-subscription subnet rule, that change feed and point-in-time restore work together, that the log reaches the workspace, and that the alert fires and does not fire early."
+
+[[case]]
 id = "TC-AI-07"
 area = "Reading documents (model)"
 title = "The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown"
@@ -4790,6 +4802,6 @@ expected = "Two copies are left: one for each of the last two days. The app's ow
 actual = "All three are left. restic groups copies by host and by the folders backed up before it applies a rule, and each night's folder has a new name, so each night is a group of one whose newest copy is kept. The pilot's OneDrive folder, and the cloud server's storage bill, would grow every night for ever. TC-OPS-15 did not see it: its second night's count of 2 is what a working trim gives too, within 35 days."
 cause = "src/po_dashboard/ops/offsite.py calls `restic forget` without `--group-by`, so restic's default grouping (host and paths) applies."
 fix = "The trim groups by host alone (`--group-by host`). Each copy now carries the night's own time in UTC (`backup --time`, with TZ=UTC for restic), so the checks can make nights on different days, and a night retried later the same day replaces that day's copy. A test fails without `--group-by host`."
-fix_commit = "(this branch)"
+fix_commit = "fed7089"
 retest = "22/12/2026, Claude: the same three copies with `--group-by host` leave two. scripts/container_check.sh passes with a new check: in the real image, a second run on a day leaves one copy for it. scripts/azure_backup_check.sh passes too."
 status = "Fixed and retested"

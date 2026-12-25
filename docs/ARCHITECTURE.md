@@ -1885,12 +1885,25 @@ public name. Without them, the two certificate secrets or the code secret, the a
   restic's own tests pass with the raised parts, but four that need FUSE, Python or an ordinary user, which fail the
   same way with restic's own parts in that container.
 - **Restoring:** onto a rebuilt or fresh server, which has a new identity: the administrator deploys `backup.bicep`
-  again with the new `vmPrincipalId` and address, then `po-dashboard restore --from-restic azure:restic:/`. From the
+  again with the new `vmPrincipalId` and subnet, then `po-dashboard restore --from-restic azure:restic:/`. From the
   administrator's own computer: restic with the Azure CLI credential, with their address added to the firewall for the
   minutes it takes, as for the Key Vault.
 - **Not used:** OneDrive from a server, which needs a person's token that lapses; Azure Backup for the whole VM,
   because the server is rebuilt from the template and restic holds the data; immutable (WORM) storage, because restic
   must delete what it prunes, and versions with soft delete give the same 35 days.
+- **Built 2026-12-23 (PT-B.3.3, TC-OPS-28):** `main.bicep` adds a `Microsoft.Storage` service endpoint beside the Key
+  Vault's and gives the subnet's id as the output `subnetId`. `backup.bicep` takes it as `serverSubnetId` (required) and
+  lets in that subnet by a virtual network rule; `allowedIps` is empty by default. The shared-key parameter is gone: the
+  account is written with it off, so no parameter can turn it on. The blob service has change feed (kept
+  `recoveryDays`) and point-in-time restore for `recoveryDays` minus one (34) days, beside versioning and soft delete.
+  The account sends its write log (`StorageWrite` only) to a Log Analytics workspace in the same group (30 days, capped
+  at 1 GB a day). A log search alert (`<prefix>-backup-missed`, every 15 minutes) counts successful `PutBlob`,
+  `PutBlock` and `PutBlockList` over the last 36 hours and fires on none; a log that does not exist yet counts as none.
+  An activity log alert reports a change to the account, its blob service, lifecycle rule, lock, roles, log setting,
+  alert or workspace, and a restore, to its own action group. Five new tests read the compiled templates (and the old ones were updated), and seven
+  deliberate breaks fail them. **Proved only at the rehearsal:** that Azure accepts the cross-subscription subnet rule,
+  that versioning, change feed and point-in-time restore work together, that the log reaches the workspace, and that
+  the missed-backup alert fires (and not before the first night's backup).
 - **Restore drill:** at the rehearsal, onto a fresh VM (which also proves the move from the PC, §19.10), and a wiped
   container brought back by point-in-time restore; then monthly, as in OPERATIONS.
 - **Proved before the rehearsal (PT-B.3.2):** in a container on the Mac and in CI, restic signs in through a stand-in
@@ -1919,7 +1932,7 @@ public name. Without them, the two certificate secrets or the code secret, the a
 | TC-SEC-08 (changed) | restic in the image is built from source with the fixed Go parts and without self-update | PT-B.3.1 |
 | TC-OPS-26 (changed) | The fence lets the app's user reach the metadata service, and still refuses Caddy, everyone else and the agent address | PT-B.3.1 |
 | TC-OPS-27 | A night's backup to `azure:` as the server's identity, past the fence, and a restore from it; `azure:` refused outside production | PT-B.3.2 (built 2026-12-22) |
-| TC-OPS-28 | The backup template: only the server's subnet let in, change feed, point-in-time restore, the alerts, and no shared key | PT-B.3.3 |
+| TC-OPS-28 | The backup template: only the server's subnet let in, change feed, point-in-time restore, the alerts, and no shared key | PT-B.3.3 (built 2026-12-23) |
 
 ### 19.6 Size
 
