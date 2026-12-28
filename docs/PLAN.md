@@ -719,8 +719,11 @@ and never touches what is installed.
     point-in-time restore for 34 days, the change alerts in the backup subscription, the storage log and the missed-backup
     alert. Tests on the compiled templates (TC-OPS-28). The shared-key parameter was removed (the account is written with it off).
     Nothing is deployed: Azure accepting the cross-subscription subnet rule, point-in-time restore and the alert firing are PT-B.4's.
-  - [ ] PT-B.3.4 The runbook (OPERATIONS): what each alert means and what to do; restoring onto a rebuilt server (its new
+  - [x] PT-B.3.4 (built 2026-12-26, TC-OPS-29; OPERATIONS §20) The runbook (OPERATIONS): what each alert means and what to do; restoring onto a rebuilt server (its new
     identity needs the role, so `backup.bicep` is deployed again); bringing back a wiped container; the monthly drill.
+    Written before anything is deployed: the Azure commands are Microsoft's documented route, and the rehearsal (PT-B.4) walks them. Found
+    while writing: a container removed with Delete Container cannot be brought back by point-in-time restore, so the order is
+    undelete first, then restore the blobs. Two tests keep the page and the templates in step (every alert is explained; the commands and their order).
   - [ ] PT-B.3.5 A security review on Opus of what PT-B.3 changed: the fence, restic's sign-in, the template's rights.
 
   **Proved only at the rehearsal (PT-B.4):** the server's identity writes a backup and cannot delete a version; a wiped

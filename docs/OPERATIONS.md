@@ -101,7 +101,7 @@ for 30 minutes.
   `backup.bicep`'s output `storageAccountName`. restic signs in as the server's own identity; there is no key to keep.
   The storage lets in the server's subnet only, keeps 35 days of versions, and mails the owner and the client's
   administrator when nothing is written for 36 hours and when its protection or alerts are changed (PT-B.3.3, TC-OPS-28;
-  what each alert means and what to do is written in PT-B.3.4).
+  what each alert means and what to do is in §20).
   Its cache is `restic-cache` in the data folder, and each night also reads back a thirtieth of the stored data. A
   night that cannot reach the storage fails and is tried an hour later, like any other.
 - **Restore from a nightly copy:** stop the app, then
@@ -414,3 +414,96 @@ GitHub emails the owner when the Monday run of **Security scans** fails (ARCHITE
   version and checksum in the Dockerfile. If no fix can be taken yet, record why in `osv-scanner.toml` with an end date.
 - **workflows (zizmor):** a workflow change is unsafe or does not parse; fix the workflow (DEF-053 is the example).
 - Run the same locally: `scripts/osv_scan.sh --image` and `uvx zizmor==1.32.0 --offline .github/workflows`.
+
+## 20. The cloud server: alerts, backups and getting back (PT-B.3.4, ARCHITECTURE §19.5 and §19.8)
+
+Written 2026-12-26, before anything is deployed. **The rehearsal (PT-B.4) walks every step below on a real Azure account and
+corrects this page;** until then treat the Azure commands as the documented route, not a tested one. Who does what:
+the **client's administrator** is Owner of both resource groups, so they run every Azure step; the **owner** is mailed the
+same alerts and guides. Commands in the app run as `docker compose exec app po-dashboard ...` (the administrator's Run
+Command, or the owner's `po-support` session). Nothing here sends mail, moves mail or touches a mailbox.
+
+### A. The alerts: what each means and what to do
+
+All go by email to the owner and the client's administrator. The names start with the `namePrefix` given at deployment.
+
+| Alert | Fires when | What it means | What to do |
+|---|---|---|---|
+| `-cpu-high` | CPU over 90 % for 30 minutes | A large scan is running, or something is stuck | Open the Health page (`/system`). A scan in progress: wait. Nothing running and CPU still high after an hour: tell the owner; restart the app container (`docker compose restart app`) |
+| `-vm-health` | Azure reports the server unavailable or degraded | Azure's side, or the VM stopped | Azure portal: the VM's Resource Health says why. If Azure's fault, wait for it. If the VM is stopped or stuck, restart it from the portal: the data disk is kept, the secrets are fetched again, Docker starts only after the firewall rules |
+| `-changes` | Someone changed the network rule, the server, the Key Vault or a lock | Expected after the administrator deploys or updates the templates. **Unexpected otherwise** | Azure portal, Activity log: who, when, what. Not the administrator's own work: treat it as a security event (change the Key Vault's secrets, redeploy `main.bicep` to put the settings back) and tell the owner |
+| `-monthly` and `-backups-monthly` (budgets) | Spending at 80 % and at 100 % of the month's figure | A cost the plan did not expect | Cost analysis in the portal, by resource group. A VM left at a bigger size, a disk, or a log is the usual cause |
+| `-backup-missed` | Nothing was written to the backup storage for 36 hours | **The backups have stopped reaching Azure.** The app's own banner says the same ("no backup has worked for 36 hours") | See B below |
+| `-backup-changes` | Someone changed the backup storage's settings (versioning, soft delete, change feed, point-in-time restore, the firewall), its lifecycle rule, lock, roles, log, alerts or workspace, or ran a restore | Expected when the administrator deploys `backup.bicep` (it reports itself once) or restores (§C). **Unexpected otherwise: the protection of the only copies apart from the server may have been turned off** | See D below |
+
+Two things to know. **An alert does not close itself:** after the cause is fixed, close it in Azure Monitor so the next one is
+noticed. **The first night:** `-backup-missed` may fire once if the first backup is more than 36 hours after
+`backup.bicep` was deployed.
+
+### B. `-backup-missed`: the backups stopped
+
+1. On the server: `docker compose exec app po-dashboard backup-now`. Read what it says; it names the step that failed
+   ("reach the repository", "create the repository", "check the repository") without any document text.
+2. Find the cause, the likeliest first:
+   - **The server was rebuilt, so its identity changed:** the new identity has no role on the container. Redeploy
+     `backup.bicep` with main's new `vmPrincipalId` (§C step 2). The old role assignment shows as an unknown principal; delete it.
+   - **The subnet changed** (a rebuilt server in a new network): redeploy `backup.bicep` with the new `serverSubnetId`.
+   - **Someone changed the storage's firewall or roles:** the `-backup-changes` alert and the Activity log say who and when. Put it back by redeploying `backup.bicep`.
+   - **The server was down** (`-vm-health`), or **Azure had an incident** (Azure status page). Wait, then run `backup-now`.
+   - **The container is gone:** `backup-now` fails at "reach the repository" and the container is missing from the storage account. See D.
+3. Run `backup-now` again. It must say "Backed up". Close the alert. **Never make a new repository by hand:** the app refuses to
+   start one over a repository it cannot reach, and a second repository would hide the first one's copies.
+
+### C. A rebuilt or fresh server, restoring the data
+
+A new server has a new identity, so it cannot read or write the backups until the storage is told about it.
+
+1. The administrator deploys `main.bicep` for the new server and sets the secrets in the Key Vault (`deploy/azure/README.md`, step 5). **The backup
+   password** (`backup-password`) must be the same one as before: it is the one printed copy the client keeps (§6). Without it no
+   backup can be read.
+2. Deploy `backup.bicep` into the backup group again, giving it the new `vmPrincipalId` and the `serverSubnetId` (the same
+   subnet if the network is the same). The deployment reports itself on `-backup-changes`. Wait a few minutes for the role to reach the server.
+3. On the new server, in the app container, with the app stopped, into an **empty** folder:
+   `po-dashboard restore --from-restic azure:restic:/ --password-file /run/secrets/backup-password --into <empty folder>`
+   (add `--snapshot <id>` for an older night). It checks the backup inside and touches nothing that exists. It says how many
+   stored originals it restored; compare with the old Health page or the last `backup-now` message.
+4. Start the app on the restored folder as in §8, then run `backup-now`: the first night after a restore adds a copy to the same repository.
+5. **From the administrator's own computer instead** (the server is gone and a person wants to look): restic with the Azure CLI sign-in,
+   after adding their address to `allowedIps` for the minutes it takes, then taking it out and deploying again.
+
+### D. The backup storage was damaged: a deleted container or spoiled copies
+
+The server's identity cannot delete versions or soft-deleted copies, and cannot turn the protection off: only a person with
+rights on the backup subscription can. So this means a person did it, or a stolen server overwrote or deleted current blobs
+or the container. Nothing is lost for 35 days. **Do these in this order.**
+
+1. **Stop the damage:** find who and what in the Activity log. If a stolen server is suspected, stop the VM and change the Key Vault's secrets first (§A, `-changes`).
+2. **If the container itself is deleted: undelete it first.** Microsoft: a container removed with Delete Container
+   cannot be brought back by point-in-time restore; only container soft delete can. Portal: the storage account, Containers, "Show deleted
+   containers", the `restic` container, **Undelete**. With the CLI: `az storage container list --include-deleted --account-name <name> --auth-mode login`
+   (the deleted container's version is in its entry), then `az storage container restore --name restic --deleted-version <version> --account-name <name> --auth-mode login`.
+   It must be done within 35 days and under the same name. (The portal route is the documented one; the CLI's output field
+   for the version is confirmed at the rehearsal.)
+3. **If copies inside were overwritten or deleted: point-in-time restore.** The account holds nothing but the `restic` container, so no
+   range is needed. Choose a time (UTC) just after the last good night finished and before the first change in the Activity log, and no more than 34 days back:
+   `az storage blob restore --account-name <name> --time-to-restore 2027-01-14T06:31:22Z`
+   Read and write are blocked on the blobs while it runs, so the night's backup fails once and is tried an hour later. Check:
+   `az storage account show --name <name> --resource-group <group> --expand blobRestoreStatus --query blobRestoreStatus.status --output tsv`
+   until it says `Complete`. It reports itself on `-backup-changes`.
+4. **Prove it:** on the server, `po-dashboard restore --from-restic azure:restic:/ --password-file /run/secrets/backup-password --into <empty scratch folder>`
+   must say it restored the stored originals; then delete the scratch folder. If restic complains about its cache, delete the `restic-cache` folder in the
+   data folder (it is only a cache), then run `backup-now`.
+5. **Put the protection back** if it was turned off: redeploy `backup.bicep`. Versions lost while it was off cannot be brought back. Take any
+   unknown address out of `allowedIps`.
+
+### E. The monthly drill, and the quarterly check (the pilot's E2 and E3 in §17, for the cloud; the rehearsal does the first)
+
+**Monthly** (the first working day; the administrator, with the owner watching), about ten minutes:
+1. On the server, restore the latest night into a scratch folder: `po-dashboard restore --from-restic azure:restic:/ --password-file /run/secrets/backup-password --into /data/drill-<yyyymm>`. It must say how many stored originals it restored, and nothing about a failure.
+2. Delete the scratch folder. Write the date, who ran it and what it said in the client's records.
+3. Look at the Health page: last backup under 36 hours old, and `-backup-missed` quiet since the last drill.
+
+**Quarterly:** in Azure Monitor, "Test action group" on both action groups (the app's and the backup's): both people must receive it. Then check that the
+protection is still on: `az storage account blob-service-properties show --account-name <name> --resource-group <group>` shows versioning, change
+feed and the restore policy enabled and both soft-delete periods at 35 days. The change alert should have been quiet apart from known deployments.
+
