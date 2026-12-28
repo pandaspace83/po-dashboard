@@ -71,3 +71,30 @@ def test_outside_local_provider_settings_must_be_explicit(monkeypatch: pytest.Mo
 def test_pilot_and_production_need_a_secrets_folder(profile: str) -> None:
     with pytest.raises(ConfigError, match="SECRETS_DIR"):
         Settings(**{**PILOT, "profile": profile, "secrets_dir": None})
+
+
+# The pilot's AI settings (PB.2, owner 2026-12-28): Claude, Sonnet-class, pinned by name, no routing, a daily ceiling.
+PILOT_AI = {"provider": "anthropic", "approved_providers": ("anthropic",), "model": "claude-sonnet-5-5",
+            "effort": "medium", "daily_token_limit": 2_000_000}  # fmt: skip
+
+
+def test_the_pilot_starts_with_exactly_the_agreed_ai_settings() -> None:
+    s = Settings(**PILOT, **PILOT_AI)
+    assert (s.provider, s.approved_providers, s.model) == ("anthropic", ("anthropic",), "claude-sonnet-5-5")
+
+
+@pytest.mark.parametrize("change,match", [
+    ({"approved_providers": ("ollama",)}, "approved list"),
+    ({"daily_token_limit": None}, "DAILY_TOKEN_LIMIT"),
+    ({"effort": None}, "EFFORT"),
+    ({"model": "qwen2.5:14b-instruct"}, "not a Claude model"),
+])  # fmt: skip
+def test_the_pilot_refuses_a_wrong_ai_setting_by_name(change: dict[str, object], match: str) -> None:
+    with pytest.raises(ConfigError, match=match):
+        Settings(**PILOT, **{**PILOT_AI, **change})
+
+
+def test_the_install_notes_and_the_pilot_settings_agree() -> None:
+    ops = (Path(__file__).resolve().parent.parent / "docs" / "OPERATIONS.md").read_text()
+    for value in ("--model claude-sonnet-5-5", "--effort medium", "--daily-token-limit 2000000"):
+        assert value in ops, value

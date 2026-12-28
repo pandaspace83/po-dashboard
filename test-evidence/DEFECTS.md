@@ -72,7 +72,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-064](#def-064) | 19/12/2026 | [TC-OPS-24](TEST_CASES.md#tc-ops-24) | Medium | On the cloud server, Caddy could read every secret in the Key Vault if it were taken over | Fixed and retested |
 | [DEF-065](#def-065) | 19/12/2026 | [TC-OPS-04](TEST_CASES.md#tc-ops-04) | Medium | An unexpected error writes its own text, and database values, to the container's log | Fixed and retested |
 | [DEF-066](#def-066) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Low | A stranger can keep people from signing in with Microsoft | Fixed and retested |
-| [DEF-067](#def-067) | 21/12/2026 | [TC-OPS-17](TEST_CASES.md#tc-ops-17) | Medium | A release built on a Mac with an old Docker cache ships Debian packages older than the ones CI scanned | Open |
+| [DEF-067](#def-067) | 21/12/2026 | [TC-OPS-17](TEST_CASES.md#tc-ops-17) | Medium | A release built on a Mac with an old Docker cache ships Debian packages older than the ones CI scanned | Fixed, not yet retested on a real release |
 | [DEF-068](#def-068) | 22/12/2026 | [TC-OPS-15](TEST_CASES.md#tc-ops-15) | High | The nightly backups never trim old copies: every night's copy is kept for ever, not 35 | Fixed and retested |
 
 <a id="def-001"></a>
@@ -1618,7 +1618,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-067: A release built on a Mac with an old Docker cache ships Debian packages older than the ones CI scanned
 
-**Found:** 21/12/2026 by Claude, building PT-B.3.1 (the strict image scan) · **Case:** TC-OPS-17 · **Browser:** None: found by a script · **Severity:** Medium · **Status:** Open
+**Found:** 21/12/2026 by Claude, building PT-B.3.1 (the strict image scan) · **Case:** TC-OPS-17 · **Browser:** None: found by a script · **Severity:** Medium · **Status:** Fixed, not yet retested on a real release
 
 **Steps to reproduce**
 
@@ -1631,9 +1631,9 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** scripts/release_image.sh runs `docker build` with the Mac's cache, and the upgrade layer changes only when a line above it in the Dockerfile changes.
 
-**Fix:** None yet: the owner decides. Proposed: build the release with `--pull --no-cache` and run the strict image scan on the very image that is pushed. A no-cache build here had expat 2.5.0-1+deb12u6 and passed the strict rule; `--no-cache-filter base` did not refresh the layer here. Not committed yet.
+**Fix:** scripts/release_image.sh builds with `--pull --no-cache` (PB.1, 28/12/2026, the owner chose to fix it before the first tag). The release workflow also builds on a fresh runner, so the pushed image is never the Mac's cache. A test (tests/test_release_gate.py) fails if either flag is dropped. Commit (this branch).
 
-**Retest:** Not yet.
+**Retest:** 28/12/2026, Claude: the new test passes, and fails when the flags are removed. A real no-cache release build is the first tag's run.
 
 
 <a id="def-068"></a>

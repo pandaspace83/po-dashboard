@@ -63,3 +63,11 @@ def test_restic_is_built_from_its_checked_source_with_the_fixed_parts_and_cannot
     assert at_least("golang.org/x/net", "0.64.0") and at_least("github.com/pkg/sftp", "1.13.13")
     assert "directory: /deploy/restic" in (ROOT / ".github" / "dependabot.yml").read_text()
     assert "--lockfile deploy/restic/go.mod" in (ROOT / "scripts" / "osv_scan.sh").read_text()
+
+
+def test_a_release_is_built_from_fresh_layers() -> None:
+    """DEF-067: a Mac's old Docker cache once shipped Debian packages older than the ones CI scanned."""
+    lines = (ROOT / "scripts" / "release_image.sh").read_text().splitlines()
+    build = [ln for ln in lines if ln.startswith("docker build")]
+    assert len(build) == 1 and "--pull" in build[0] and "--no-cache" in build[0], build
+

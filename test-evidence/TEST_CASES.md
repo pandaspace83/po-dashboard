@@ -4,7 +4,7 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**290 cases:** 85 Critical, 178 High, 27 Medium; 14 terminal, 187 automated, 84 browser, 5 owner only.
+**291 cases:** 85 Critical, 179 High, 27 Medium; 14 terminal, 188 automated, 84 browser, 5 owner only.
 
 Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/browser_evidence.py, on commit 742e083 with uncommitted changes: **84 of 84** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
@@ -261,6 +261,7 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 | [TC-OPS-27](#tc-ops-27) | The cloud server backs up to Azure each night as its own identity, past the fence, and restores from it; azure: is refused outside production | Critical | Automated | Automated tests | — |
 | [TC-OPS-28](#tc-ops-28) | The backup template lets in only the server's subnet, keeps point-in-time restore, reports a missed backup and any change to its protection, and has no shared key | Critical | Automated | Automated tests | — |
 | [TC-OPS-29](#tc-ops-29) | The cloud runbook explains every alert, uses the restore commands the app has, and undeletes a container before restoring to a point in time | High | Automated | Automated tests | — |
+| [TC-OPS-30](#tc-ops-30) | The pilot starts with exactly the agreed AI settings, and the release is built from fresh layers | High | Automated | Automated tests | — |
 | [TC-AI-07](#tc-ai-07) | The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown | High | Automated | Automated tests | — |
 | [TC-GMAIL-01](#tc-gmail-01) | 18 made-up emails (25 documents) read by the real scanner and the real 14b model land where they should | High | Terminal | — | — |
 | [TC-GMAIL-02](#tc-gmail-02) | The same 18 emails through the real Gmail test account (owner's check) | High | Owner only | — | Passed 11/13/2026 by the owner: all 18 emails still in the test account's Inbox, unread, not moved, starred or deleted after the scan. |
@@ -5238,6 +5239,24 @@ Latest Chrome run: 12/19/2026, Google Chrome 159.0.8154.110, by Claude, scripts/
 **Expected:** Every metric, activity-log, log-search and budget alert that main.bicep and backup.bicep make is named in OPERATIONS section 20 with what it means and what to do. The restore commands it gives (po-dashboard restore --from-restic azure:restic:/ with --password-file, --snapshot and --into; backup-now; az storage blob restore with --time-to-restore and its status check; az storage container restore with --deleted-version) are named, the flags exist in the app's command, and the password file is the one the app reads. Undeleting a container comes before point-in-time restore, because a container removed with Delete Container cannot be brought back by a point-in-time restore; the page names both windows (34 days to restore, 35 of soft delete) and says never to make a new repository by hand.
 
 **Automated tests:** `test_azure_template.py::test_the_runbook_explains_every_alert_the_templates_make`, `test_azure_template.py::test_the_runbook_gets_the_restore_commands_and_their_order_right`
+
+**Latest:** Owner: not recorded.
+
+
+<a id="tc-ops-30"></a>
+
+### TC-OPS-30: The pilot starts with exactly the agreed AI settings, and the release is built from fresh layers
+
+**Priority:** High · **How:** Automated · **Refs:** GL-5, PB.1, PB.2, DEC-98, DEF-067, OPERATIONS 17
+
+**Steps**
+
+1. uv run pytest tests/test_profiles.py tests/test_release_gate.py
+2. Remove --no-cache from scripts/release_image.sh, then change --effort in OPERATIONS 17, and run again.
+
+**Expected:** The pilot profile starts with Anthropic as the only approved provider, the model claude-sonnet-5-5, an effort and a daily token ceiling; it refuses an unapproved provider, a non-Claude model, a missing effort and a missing ceiling, each by name. The install notes name the same model, effort and ceiling as the tests. The release script builds with --pull and --no-cache.
+
+**Automated tests:** `test_profiles.py::test_the_pilot_starts_with_exactly_the_agreed_ai_settings`, `test_profiles.py::test_the_pilot_refuses_a_wrong_ai_setting_by_name`, `test_profiles.py::test_the_install_notes_and_the_pilot_settings_agree`, `test_release_gate.py::test_a_release_is_built_from_fresh_layers`
 
 **Latest:** Owner: not recorded.
 

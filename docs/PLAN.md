@@ -597,6 +597,32 @@ the build steps suit Sonnet.
   client agreement, a security review on Opus; Phase 10's core scored on real mail.
 - [ ] GL-8 Automatic acceptance, kind by kind, as each passes its gate (DEC-96, PD-10.9).
 
+## Pilot build (owner, 2026-12-28): the client asked for the pilot on their PC now
+
+*Proposed 2026-12-28, on Sonnet; waits for the owner's go-ahead. Track B (the cloud package) is paused: PT-B.3.5 and PT-B.4 wait until the pilot is running.*
+
+**The owner's answers, 2026-12-28.** (1) The AI is Claude, a Sonnet-class model pinned by name, with no routing (GL-2.4 stays off); the bake-off is not a gate for
+the pilot, and the client enters their own key at the PC (A2 and A4 are ticked). (2) DEF-067 is fixed before the first tag. (3) Mail comes from the
+Microsoft 365 mailbox (Graph); the client's administrator must have done `docs/ADMIN_STEPS.md` first (B1 to B3 are open). (4) The PC is back online
+and the visit is this week.
+
+**What "the build" is.** The pilot is the tag `v0.1.0` on `main`: one image, built by the release workflow after all four checks pass, pinned by digest in the
+install command. The owner installs it with `deploy/install.sh`. Nothing is built that is not already on `main`; this section is the last mile.
+
+- [x] PB.1 **Done 2026-12-28 (TC-OPS-30).** Fix DEF-067: `release_image.sh` builds with `--pull --no-cache`, with a test (TC-OPS-17) and the defect closed.
+- [x] PB.2 **Done 2026-12-28 (TC-OPS-30): `claude-sonnet-5-5`, effort `medium`, ceiling 2,000,000 tokens a day, written into OPERATIONS 17 and tested against the install notes.** Pin the model for the pilot: the Sonnet-class name in the pilot profile, the approved-provider list naming only Anthropic, the daily token
+  ceiling set; a test that the pilot profile starts with exactly that, and that a made-up document reads end to end against a stub (no real key in any test).
+- [x] PB.3 **Done 2026-12-28: the refresh is the last section of `docs/ENGINEERING_REVIEW.md`; it still has to be sent to the owner before the tag.** Bring the engineering review (`docs/ENGINEERING_REVIEW.md`) up to date for go-live, as the owner's standing rule asks, and send it before the tag.
+- [x] PB.4 **Done 2026-12-28: `install_check.sh` and `pilot_dry_run.sh` both pass; full suite 2217 passed, 2 skipped.** Walk OPERATIONS 17 A to E on the owner's Mac once more with `scripts/pilot_dry_run.sh` and `scripts/install_check.sh`, so the visit holds no surprise that the Mac can show.
+- [ ] PB.5 The first tag: `v0.1.0` on `main` once the four checks pass; the release workflow's first real run (TC-OPS-17); the digest is written into the install
+  notes and the printable sheet. **The tag is the owner's to ask for.**
+- [ ] PB.6 The visit pack: the printable sheet brought up to date in the order things are done, the install command with the digest, and a short list of what to
+  bring (the client's administrator, the certificate, the key, the forwarding test, the backup password's keeper).
+- [ ] PB.7 Support the visit: after the visit, record what the PC showed (WSL, the three PowerShell scripts' first run, the restart test, the restore drill) in OPERATIONS 17
+  and the test record, fix what it found, and start the 24-hour soak (was PD-6.6).
+
+**Not part of the pilot build:** the bake-off run, the cloud package, auto-response, Phase 10 and automatic acceptance.
+
 ## Parallel tracks while the pilot waits (owner, 2026-12-15; DEC-106)
 
 *Proposed 2026-12-15; the owner approved writing it and said the Azure rehearsal may use the owner's own account. Nothing below is built yet.*
