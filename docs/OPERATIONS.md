@@ -303,13 +303,26 @@ Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticke
 | B2 | An Exchange access policy limits that registration to the purchasing mailbox. | `po-dashboard mailbox check --mailbox <purchasing> --other <another mailbox>` exits 0: the own mailbox reads and the other is refused. **Run on the PC; keep the output.** | Owner + admin | [ ] |
 | B3 | The certificate's private key is in the secrets folder only, and the client holds a copy of the key and its renewal date. | `ls -l /run/secrets` shows mode 0400 owned by the app; the renewal date is in the client's calendar. | Client's admin | [ ] |
 
-**The visit, in order:** the printable sheet (made 2026-12-05) follows this list in the order things are done. Two orders matter: systemd and Docker Engine go in **before** `install.sh` (it checks Docker first), and the tailnet's DNS name is read from Tailscale's admin console **before** `install.sh` (its `--host` is `po-dashboard.<tailnet name>`). The client's CFO sits in and signs in; Microsoft 365 steps need a Global Administrator (or Application plus Exchange Administrator).
+**The visit, in order:** this list is in the order things are done (the printable sheet was dropped, owner 2026-12-28). Two orders matter: systemd and Docker Engine go in **before** `install.sh` (it checks Docker first), and the tailnet's DNS name is read from Tailscale's admin console **before** `install.sh` (its `--host` is `po-dashboard.<tailnet name>`). The client's CFO sits in and signs in; Microsoft 365 steps need a Global Administrator (or Application plus Exchange Administrator).
 
 **The pilot's AI settings (owner, 2026-12-28; PB.2).** The install is run with `--model claude-sonnet-5-5 --effort medium --daily-token-limit 2000000`. Claude is the only
 approved provider; the model is pinned by name, with no routing (GL-2.4 is off); the bake-off is not a gate for the pilot. At Sonnet's listed prices (`evals/prices.toml`,
 $2 in and $10 out per million tokens) the daily ceiling is a few dollars at most, and the client's own limit at the provider (A4) is the final stop. The client types their
 own key at the PC (it is asked for without echo). The app refuses to start on any other provider, a non-Claude model, a missing effort or a missing ceiling (TC-OPS-07, TC-OPS-12).
 Look at the price list again on the day of the visit; if it changed, change `evals/prices.toml` first.
+
+**The pilot image (2026-12-28):** `v0.1.0`, digest `ghcr.io/pandaspace83/po-dashboard@sha256:0febce2d36b03379e7091c0b9752f8807a0c44845be7a891c0216b106d61e3e9`. Install with `--image` set to exactly that, never to the tag.
+
+**The visit: who does what (owner, 2026-12-28; no printable sheet).** The client's administrator has **not** done B1 to B3, so the owner does them with them at the visit. Details are in `docs/ADMIN_STEPS.md`.
+
+| Who | Does | Where |
+|---|---|---|
+| Client's administrator | Registers the app, removes `User.Read`, uploads the certificate; limits it to the purchasing mailbox (B1, B2); opens the Anthropic account and sets the spending limit (A4); owns the Tailscale plan and sign-in (A7) | Entra, Exchange, Anthropic and Tailscale consoles; `docs/ADMIN_STEPS.md` 1, 3, 4; `docs/TAILSCALE.md` |
+| Owner, with them | Makes the certificate (ADMIN_STEPS 2); BitLocker on and the recovery key to the client (C1); the WSL-only Windows account (C6); the three PowerShell scripts, WSL, Docker Engine (C2, C3, C5); `install.sh` with the digest above; `mailbox connect-graph` and its refusal test (B2); the first test document; the restore drill (E2) | The PC |
+| Client | Types the Anthropic key at the PC (never by chat or email); keeps the backup password's printed copy (E3); the forwarding rule and a test forward (A5) | The PC |
+| Owner, after | Restart test (C5), the 24-hour soak with a restart, the first days' watching (§18) | Home |
+
+If B1 to B3 cannot be finished on the day, start with a folder of `.eml` files and connect the mailbox later.
 
 ### C. The PC and WSL (ARCHITECTURE 18.1, 18.8). About an hour at the PC; the pilot's biggest unknown
 
