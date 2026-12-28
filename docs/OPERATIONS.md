@@ -279,7 +279,7 @@ the list with Claude, item by item.** Must-haves only; the extras in part F are 
 gets its own list on top of this one. Tick a line only when the "How we know" column has been done, not when it is
 believed. Write the date and who checked beside each tick; this list is the record.
 
-**Rehearsed 2026-12-04 on the owner's Mac in Docker:** parts D and E pass there (`scripts/pilot_dry_run.sh`, TC-OPS-19) and the install script's checks pass (`scripts/install_check.sh`, TC-OPS-18). They are still to be ticked on the client's PC, because WSL, Tailscale and the real OneDrive folder are involved.
+**Rehearsed 2026-12-04, and again 2026-12-28, on the owner's Mac in Docker:** parts D and E pass there (`scripts/pilot_dry_run.sh`, TC-OPS-19) and the install script's checks pass (`scripts/install_check.sh`, TC-OPS-18). They are still to be ticked on the client's PC, because WSL, Tailscale and the real OneDrive folder are involved.
 
 Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticked the same day, and A6 on 2026-12-05, on the owner's word that the client's approvals are in hand; the written copies belong in `real-docs/` (laptop-only), and A4's spending limit is still seen on the client's screen at the PC.**
 
@@ -304,6 +304,12 @@ Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticke
 | B3 | The certificate's private key is in the secrets folder only, and the client holds a copy of the key and its renewal date. | `ls -l /run/secrets` shows mode 0400 owned by the app; the renewal date is in the client's calendar. | Client's admin | [ ] |
 
 **The visit, in order:** the printable sheet (made 2026-12-05) follows this list in the order things are done. Two orders matter: systemd and Docker Engine go in **before** `install.sh` (it checks Docker first), and the tailnet's DNS name is read from Tailscale's admin console **before** `install.sh` (its `--host` is `po-dashboard.<tailnet name>`). The client's CFO sits in and signs in; Microsoft 365 steps need a Global Administrator (or Application plus Exchange Administrator).
+
+**The pilot's AI settings (owner, 2026-12-28; PB.2).** The install is run with `--model claude-sonnet-5-5 --effort medium --daily-token-limit 2000000`. Claude is the only
+approved provider; the model is pinned by name, with no routing (GL-2.4 is off); the bake-off is not a gate for the pilot. At Sonnet's listed prices (`evals/prices.toml`,
+$2 in and $10 out per million tokens) the daily ceiling is a few dollars at most, and the client's own limit at the provider (A4) is the final stop. The client types their
+own key at the PC (it is asked for without echo). The app refuses to start on any other provider, a non-Claude model, a missing effort or a missing ceiling (TC-OPS-07, TC-OPS-12).
+Look at the price list again on the day of the visit; if it changed, change `evals/prices.toml` first.
 
 ### C. The PC and WSL (ARCHITECTURE 18.1, 18.8). About an hour at the PC; the pilot's biggest unknown
 

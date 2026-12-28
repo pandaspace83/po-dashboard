@@ -2679,7 +2679,7 @@ refs = ["GL-5", "ARCHITECTURE 18.4", "OPERATIONS 17"]
 steps = ["Start Docker.", "Run scripts/install_check.sh (it runs deploy/install.sh in a throwaway Ubuntu container with made-up secrets)."]
 expected = "Ten wrong settings (an image not pinned by digest, a bad tenant id, a bad mailbox, the same mailbox twice, a host with no dot, a non-Claude model, an unknown effort, a zero token ceiling, 999 days, a Linux path for the backup folder) are each refused with STOP before anything is written. A good run saves the four secrets as owner-only files (0400, owner 10001, folder 0500), cleans the thumbprint, writes the settings with the host, the one approved provider and the image digest, turns off the C: drive and Windows programs in wsl.conf, and puts the one backup folder in fstab with its spaces escaped. No secret is in a settings file or printed (the backup password is shown once, by design). A second run keeps every secret, so the backup password is never replaced, and does not repeat the fstab line. A missing secret stops a non-interactive run. Support access is off unless asked for; with --enable-support-access it is exactly five sudo rules (no wildcard, valid for visudo) and support.sh runs status, bundle, logs and restart and refuses anything else, extra words, and a rollback with nothing to go back to; an update keeps the earlier image and rollback restores it; --disable-support-access removes the rules. The script ends with 'All install checks passed.'"
 tests = []
-result = "04/12/2026, Claude: all seven groups of checks passed on the first run in Ubuntu 24.04. Not yet run on the client's PC: the WSL restart, the drive mount and the Docker steps (OPERATIONS 17 part C)."
+result = "04/12/2026, Claude: all seven groups of checks passed on the first run in Ubuntu 24.04. Not yet run on the client's PC: the WSL restart, the drive mount and the Docker steps (OPERATIONS 17 part C). 28/12/2026, Claude (PB.4): scripts/install_check.sh passes again on the Mac, on the commit that holds the pilot build."
 
 [[case]]
 id = "TC-OPS-19"
@@ -2691,7 +2691,7 @@ refs = ["GL-5", "OPERATIONS 17 D1 to D5, E1 to E3", "ARCHITECTURE 18.1, 18.3, 18
 steps = ["Start Docker.", "Run scripts/pilot_dry_run.sh (about 4 minutes). It runs deploy/install.sh, starts deploy/compose.yaml as the pilot profile with made-up secrets, and checks each item."]
 expected = "The app is healthy as the pilot profile. A missing host name, no HTTPS and a provider off the approved list are each refused, naming the setting. The app answers its own host name and refuses another. With the reader stopped the app sees no sandbox, and with it back reading resumes. No secret shows in compose config, docker inspect, the image history or the settings files; the app sees its four secrets read-only and cannot write there. The first admin can be created and listed. The nightly backup runs with the real restic and the installed password, the banner is quiet, one snapshot is in the repository, a restore into an empty folder opens with the same account, and a wrong password does not open the backup. The script ends with 'All pilot dry-run checks passed.' D6 (mail is never sent, moved or deleted) is tests/test_mail_readonly.py."
 tests = ["test_mail_readonly.py::test_no_module_in_the_app_can_send_mail", "test_mail_readonly.py::test_the_mail_package_calls_nothing_that_changes_a_mailbox_or_a_file", "test_mail_readonly.py::test_the_mail_package_names_no_write_address_or_scope"]
-result = "04/12/2026, Claude: all checks passed on this Mac in Docker (restore took 3 s on made-up data). This rehearses D and E; each item is still to be ticked on the client's PC, where WSL, Tailscale and a real OneDrive folder are involved."
+result = "04/12/2026, Claude: all checks passed on this Mac in Docker (restore took 3 s on made-up data). This rehearses D and E; each item is still to be ticked on the client's PC, where WSL, Tailscale and a real OneDrive folder are involved. 28/12/2026, Claude (PB.4): scripts/pilot_dry_run.sh passes again (D3 to D7, E1 to E3; the restore opened in 3 s) on the commit that holds the pilot build. Still to be done on the PC itself."
 
 [[case]]
 id = "TC-OPS-20"
@@ -2919,6 +2919,18 @@ steps = ["uv run pytest tests/test_azure_template.py (needs the Bicep command; C
 expected = "Every metric, activity-log, log-search and budget alert that main.bicep and backup.bicep make is named in OPERATIONS section 20 with what it means and what to do. The restore commands it gives (po-dashboard restore --from-restic azure:restic:/ with --password-file, --snapshot and --into; backup-now; az storage blob restore with --time-to-restore and its status check; az storage container restore with --deleted-version) are named, the flags exist in the app's command, and the password file is the one the app reads. Undeleting a container comes before point-in-time restore, because a container removed with Delete Container cannot be brought back by a point-in-time restore; the page names both windows (34 days to restore, 35 of soft delete) and says never to make a new repository by hand."
 tests = ["test_azure_template.py::test_the_runbook_explains_every_alert_the_templates_make", "test_azure_template.py::test_the_runbook_gets_the_restore_commands_and_their_order_right"]
 result = "26/12/2026, Claude: the tests pass, and each of five deliberate changes to the runbook fails them. Not proved here: that the Azure commands work as written (the container-undelete CLI's output field for the version in particular). That is the rehearsal, PT-B.4, which walks every step on a real account."
+
+[[case]]
+id = "TC-OPS-30"
+area = "Operations"
+title = "The pilot starts with exactly the agreed AI settings, and the release is built from fresh layers"
+priority = "High"
+kind = "automated"
+refs = ["GL-5", "PB.1", "PB.2", "DEC-98", "DEF-067", "OPERATIONS 17"]
+steps = ["uv run pytest tests/test_profiles.py tests/test_release_gate.py", "Remove --no-cache from scripts/release_image.sh, then change --effort in OPERATIONS 17, and run again."]
+expected = "The pilot profile starts with Anthropic as the only approved provider, the model claude-sonnet-5-5, an effort and a daily token ceiling; it refuses an unapproved provider, a non-Claude model, a missing effort and a missing ceiling, each by name. The install notes name the same model, effort and ceiling as the tests. The release script builds with --pull and --no-cache."
+tests = ["test_profiles.py::test_the_pilot_starts_with_exactly_the_agreed_ai_settings", "test_profiles.py::test_the_pilot_refuses_a_wrong_ai_setting_by_name", "test_profiles.py::test_the_install_notes_and_the_pilot_settings_agree", "test_release_gate.py::test_a_release_is_built_from_fresh_layers"]
+result = "28/12/2026, Claude: the tests pass; each deliberate change fails them. No real key is used in any test. Not proved here: a real call to Claude with the client's key, and a real release build (the first tag)."
 
 [[case]]
 id = "TC-AI-07"
@@ -4796,10 +4808,10 @@ steps = ["Build the image once, wait until Debian publishes a security update fo
 expected = "Each release has every Debian security update published when it is built, as the Dockerfile's `apt-get upgrade` intends, and as CI's fresh build has when it is scanned."
 actual = "Docker reuses the cached `apt-get upgrade` layer, so the image keeps expat 2.5.0-1+deb12u5 and the strict scan reports a published fix for it. CI's scan, on a fresh build, would pass; the release is built on the Mac and is not the image CI scanned."
 cause = "scripts/release_image.sh runs `docker build` with the Mac's cache, and the upgrade layer changes only when a line above it in the Dockerfile changes."
-fix = "None yet: the owner decides. Proposed: build the release with `--pull --no-cache` and run the strict image scan on the very image that is pushed. A no-cache build here had expat 2.5.0-1+deb12u6 and passed the strict rule; `--no-cache-filter base` did not refresh the layer here."
-fix_commit = ""
-retest = "Not yet."
-status = "Open"
+fix = "scripts/release_image.sh builds with `--pull --no-cache` (PB.1, 28/12/2026, the owner chose to fix it before the first tag). The release workflow also builds on a fresh runner, so the pushed image is never the Mac's cache. A test (tests/test_release_gate.py) fails if either flag is dropped."
+fix_commit = "(this branch)"
+retest = "28/12/2026, Claude: the new test passes, and fails when the flags are removed. A real no-cache release build is the first tag's run."
+status = "Fixed, not yet retested on a real release"
 
 [[defect]]
 id = "DEF-068"

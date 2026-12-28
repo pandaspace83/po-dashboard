@@ -258,3 +258,46 @@ for the production milestone (GL-7). Everything else in the 2026-12-05 table is 
 **Low-hanging fruit done today (small, safe):** WSL's account and localhost fences in the scripts and the checklist; the
 release gate; digest pins; a real interop check; DEF-058; the item-name rule for the open-PO report. **Asked, not done:**
 removing the client's name and logo from the public repository (the owner kept them for now).
+
+## Go-live refresh, 2026-12-28 (the pilot build; PB.3)
+
+Written for the owner, the day the client asked for the pilot on their PC. The 2026-12-11 report above still stands for
+all 111 topics; this section is only what changed since, and the short list for the visit. Nothing marked done here is
+a promise about the PC itself: it has not been touched since the 12-11 visit.
+
+**What changed since 2026-12-11.**
+- **Backups trim again (DEF-068, fixed in PT-B.3.2, 2026-12-23).** The nightly `restic forget` never removed anything, so
+  every night's copy would have been kept for ever; on the pilot that is the OneDrive folder filling up. It now keeps
+  35 daily copies, proved against the real restic (TC-OPS-15). This matters for the pilot, not only the cloud.
+- **Advisories.** The 12-11 line "none left" is **no longer true**: Pillow's GHSA-rr9w-vmjp-9cg9 has no fix yet and is
+  accepted until **2027-01-20** (DEC-112, your decision, 2026-12-23), with the reason in `osv-scanner.toml`. pypdf is
+  7.4.2 (GHSA-vxwm-8m4v-3m2w fixed). A newer Caddy is also due by 2027-01-20 (cloud only; the pilot has no Caddy).
+- **The release is built from fresh layers (DEF-067, PB.1, 2026-12-28).** A release can no longer ship Debian packages
+  older than the ones CI scanned.
+- **The pilot's AI settings are fixed (PB.2, 2026-12-28):** Claude only, `claude-sonnet-5-5`, effort `medium`, a daily
+  ceiling of 2,000,000 tokens, with no routing; the bake-off is not a gate for the pilot. The app refuses any other
+  setting by name (TC-OPS-30). The client's own spending limit at the provider (A4) is the last stop.
+- **The cloud package** (Track B, PT-B.1 to B.3.4) is built and tested but **not deployed and paused**; the Opus review
+  (PT-B.3.5) and the Azure rehearsal (PT-B.4) wait until the pilot runs. It changes nothing in the pilot image's behaviour:
+  it is off by default in the pilot profile.
+- **Tests:** 2210 passed, 2 skipped on 2026-12-26; ruff and mypy clean; four required checks on every merge.
+
+**Needed at the visit (the short list; unchanged items are in the 12-11 list above).**
+1. **BitLocker on** and the recovery key kept by the client (C1; it was off).
+2. **The Windows account for WSL** (C6) and Windows localhost forwarding off (C4).
+3. **The three PowerShell scripts' first run** (never run anywhere), then the restart test (C5).
+4. **Microsoft 365: B1 to B3** done by the client's administrator before `connect-graph`; the first call to the
+   client's tenant has never been made. Plan B if it is not ready: a folder of `.eml` files, and connect the mailbox later.
+5. **The client's own Anthropic key**, typed at the PC; their spending limit set and shown (A4).
+6. **Tailscale's paid plan** (A7), seats counted.
+7. **The restore drill** (E2), the backup password's printed copy with the client (E3), then the **24-hour soak** with a restart.
+8. **The tag `v0.1.0`** and the install command's digest (PB.5): the release workflow's first real run.
+
+**Known and accepted for the pilot.** DEF-059 (a huge-sheet test slow once on Linux), DEF-060 (a macOS reader test
+failed once: the app said the reader had not passed its self-check) and DEF-061 (an admin's account actions are recorded with no address in the audit
+trail) are open. DEF-061 is yours to decide; none blocks the pilot, but DEF-060 is worth watching at the PC, since it is about the reader's self-check.
+A person still accepts every extracted document (DEC-08); the app sends no mail (DEC-07); no automatic acceptance.
+
+**Topics whose verdict moved.** 9 Dependency hell: **done**, but with one accepted advisory (Pillow, to 2027-01-20).
+3 Cost optimization: **done**, now with the model and ceiling fixed in writing. 9 Backups: **done**, and now trims
+(DEF-068). Every other verdict is as on 2026-12-11.
