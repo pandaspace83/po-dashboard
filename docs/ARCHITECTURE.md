@@ -1904,6 +1904,10 @@ public name. Without them, the two certificate secrets or the code secret, the a
   deliberate breaks fail them. **Proved only at the rehearsal:** that Azure accepts the cross-subscription subnet rule,
   that versioning, change feed and point-in-time restore work together, that the log reaches the workspace, and that
   the missed-backup alert fires (and not before the first night's backup).
+- **Runbook (PT-B.3.4, OPERATIONS §20):** each alert and what to do; a missed backup; a rebuilt server (its new identity needs the
+  role, so `backup.bicep` is deployed again); a deleted container (undelete first: Microsoft says point-in-time restore cannot bring
+  back a container removed with Delete Container) and spoiled copies (point-in-time restore, no range needed, the account holds only
+  the `restic` container); the monthly drill and a quarterly check. The container-undelete CLI's output field is confirmed at the rehearsal.
 - **Restore drill:** at the rehearsal, onto a fresh VM (which also proves the move from the PC, §19.10), and a wiped
   container brought back by point-in-time restore; then monthly, as in OPERATIONS.
 - **Proved before the rehearsal (PT-B.3.2):** in a container on the Mac and in CI, restic signs in through a stand-in
@@ -1933,6 +1937,7 @@ public name. Without them, the two certificate secrets or the code secret, the a
 | TC-OPS-26 (changed) | The fence lets the app's user reach the metadata service, and still refuses Caddy, everyone else and the agent address | PT-B.3.1 |
 | TC-OPS-27 | A night's backup to `azure:` as the server's identity, past the fence, and a restore from it; `azure:` refused outside production | PT-B.3.2 (built 2026-12-22) |
 | TC-OPS-28 | The backup template: only the server's subnet let in, change feed, point-in-time restore, the alerts, and no shared key | PT-B.3.3 (built 2026-12-23) |
+| TC-OPS-29 | The runbook (OPERATIONS §20) explains every alert the templates make, gives the restore commands the app really has, and puts undelete before point-in-time restore | PT-B.3.4 (built 2026-12-26) |
 
 ### 19.6 Size
 

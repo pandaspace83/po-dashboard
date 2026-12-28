@@ -23,6 +23,7 @@ import pytest
 import yaml
 
 AZURE = Path(__file__).resolve().parent.parent / "deploy" / "azure"
+OPERATIONS = Path(__file__).resolve().parent.parent / "docs" / "OPERATIONS.md"
 
 # Role definition ids (Microsoft's own, the same in every tenant).
 KEY_VAULT_SECRETS_USER = "4633458b-17de-408a-b874-0445c86b69e6"
@@ -405,3 +406,43 @@ def test_the_backup_template_still_gives_the_server_no_more_than_one_container(b
     text = json.dumps(backup).lower()
     for word in ("sasurl", "listkeys", "primarykey", "connectionstring", 'allowsharedkeyaccess": true'):
         assert word not in text
+
+
+def _runbook() -> str:
+    text = OPERATIONS.read_text(encoding="utf-8")
+    return text[text.index("## 20. The cloud server"):]
+
+
+def test_the_runbook_explains_every_alert_the_templates_make(main: dict[str, Any], backup: dict[str, Any]) -> None:
+    """An alert nobody can look up is an alert nobody acts on (PT-B.3.4, TC-OPS-29)."""
+    kinds = ("Microsoft.Insights/metricAlerts", "Microsoft.Insights/activityLogAlerts",
+             "Microsoft.Insights/scheduledQueryRules", "Microsoft.Consumption/budgets")
+    names = set()
+    for template in (main, backup):
+        for kind in kinds:
+            for resource in _of_type(template, kind):
+                found = re.search(r"\{0\}(-[a-z-]+)", resource["name"])
+                assert found, f"{kind}: a name this test cannot read: {resource['name']}"
+                names.add(found.group(1))
+    assert len(names) >= 7, names  # cpu, health, changes, monthly; missed, backup-changes, backups-monthly
+    text = _runbook()
+    for name in sorted(names):
+        assert f"`{name}`" in text, f"the runbook does not explain the alert {name}"
+
+
+def test_the_runbook_gets_the_restore_commands_and_their_order_right() -> None:
+    from po_dashboard.ops import offsite
+
+    text = _runbook()
+    assert f"/run/secrets/{offsite.PASSWORD_SECRET}" in text
+    for command in ("po-dashboard restore --from-restic azure:restic:/ --password-file", "--into", "--snapshot",
+                    "po-dashboard backup-now", "az storage blob restore", "--time-to-restore",
+                    "az storage container restore", "--deleted-version", "blobRestoreStatus"):
+        assert command in text, f"the runbook does not give {command}"
+    cli = (OPERATIONS.parent.parent / "src" / "po_dashboard" / "cli.py").read_text(encoding="utf-8")
+    for flag in ("--from-restic", "--password-file", "--snapshot", "--into"):
+        assert f'"{flag}"' in cli, f"the runbook uses {flag}, which the command does not have"
+    # Microsoft: a container removed with Delete Container cannot come back by point-in-time restore: undelete first
+    assert text.index("undelete it first") < text.index("point-in-time restore.")
+    assert "Never make a new repository by hand" in text
+    assert "34 days" in text and "35 days" in text, "the two windows (restore 34, soft delete 35) must both be named"

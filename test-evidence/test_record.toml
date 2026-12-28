@@ -2909,6 +2909,18 @@ tests = ["test_azure_template.py::test_only_the_servers_subnet_is_let_in_and_the
 result = "23/12/2026, Claude: the tests pass, and each of seven deliberate breaks fails them. Both templates compile and lint with no warning (Bicep 0.49.2). Not proved here, only at the rehearsal (PT-B.4): that Azure accepts the cross-subscription subnet rule, that change feed and point-in-time restore work together, that the log reaches the workspace, and that the alert fires and does not fire early."
 
 [[case]]
+id = "TC-OPS-29"
+area = "Operations"
+title = "The cloud runbook explains every alert, uses the restore commands the app has, and undeletes a container before restoring to a point in time"
+priority = "High"
+kind = "automated"
+refs = ["GL-7", "PT-B.3.4", "DEC-111", "ARCHITECTURE 19.5", "ARCHITECTURE 19.8", "OPERATIONS 20"]
+steps = ["uv run pytest tests/test_azure_template.py (needs the Bicep command; CI requires it)", "Damage OPERATIONS section 20 in turn (rename an alert, swap the order of undelete and point-in-time restore, change a command, drop the warning about a new repository, change the password file) and run the tests again."]
+expected = "Every metric, activity-log, log-search and budget alert that main.bicep and backup.bicep make is named in OPERATIONS section 20 with what it means and what to do. The restore commands it gives (po-dashboard restore --from-restic azure:restic:/ with --password-file, --snapshot and --into; backup-now; az storage blob restore with --time-to-restore and its status check; az storage container restore with --deleted-version) are named, the flags exist in the app's command, and the password file is the one the app reads. Undeleting a container comes before point-in-time restore, because a container removed with Delete Container cannot be brought back by a point-in-time restore; the page names both windows (34 days to restore, 35 of soft delete) and says never to make a new repository by hand."
+tests = ["test_azure_template.py::test_the_runbook_explains_every_alert_the_templates_make", "test_azure_template.py::test_the_runbook_gets_the_restore_commands_and_their_order_right"]
+result = "26/12/2026, Claude: the tests pass, and each of five deliberate changes to the runbook fails them. Not proved here: that the Azure commands work as written (the container-undelete CLI's output field for the version in particular). That is the rehearsal, PT-B.4, which walks every step on a real account."
+
+[[case]]
 id = "TC-AI-07"
 area = "Reading documents (model)"
 title = "The bake-off's logic: settings, money, routing by difficulty, the choice, and the key never kept or shown"
