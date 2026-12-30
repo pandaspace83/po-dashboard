@@ -98,7 +98,7 @@ ask() {  # name, prompt, hidden?
   local value=""
   if [ -n "$FROM" ] && [ -s "$FROM/$1" ]; then value=$(tr -d '\r' < "$FROM/$1"); [ -z "$ROOT" ] || :
   elif [ "$QUIET" = 1 ]; then die "--non-interactive needs $1 in --secrets-from"
-  elif [ "${3:-}" = hidden ]; then read -r -s -p "$2: " value; echo
+  elif [ "${3:-}" = hidden ]; then read -r -s -p "$2: " value; echo >&2 # not stdout: that is the answer
   else read -r -p "$2: " value; fi
   printf '%s' "$value"
 }

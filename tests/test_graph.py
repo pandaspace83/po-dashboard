@@ -55,7 +55,8 @@ class FakeGraph:
             ids = [i for f, i, _ in self.log if f == folder]
             start = int(query.get("$skiptoken", query.get("$deltatoken", "0")))
             page = ids[start : start + self.page_size]
-            base = f"{API}/users/{quote(MAILBOX, safe='')}/mailFolders/{found[1]}/messages/delta"
+            # as Microsoft writes it (seen on a real tenant, 2026-12-30, DEF-070): not the address that was asked for
+            base = f"{API}/users/{MAILBOX}/mailFolders('{found[1]}')/messages/delta"
             body: dict[str, object] = {"value": [{"id": i} for i in page]}
             if start + self.page_size < len(ids):
                 body["@odata.nextLink"] = f"{base}?$skiptoken={start + self.page_size}"
@@ -141,6 +142,38 @@ def test_a_next_link_to_another_address_is_refused() -> None:
     fake.script = [httpx.Response(200, json={"value": [], "@odata.nextLink": "https://evil.example/steal"})]
     with pytest.raises(GraphError):
         source_for(fake, since=datetime(2026, 1, 1, tzinfo=UTC)).fetch_new(INBOX, None)
+    assert len(fake.requests) == 1
+
+
+@pytest.mark.parametrize("path", [
+    f"users/{MAILBOX}/mailFolders('inbox')", f"users/{quote(MAILBOX, safe='')}/mailFolders/inbox",
+    f"users('{MAILBOX}')/mailfolders('inbox')", f"users/{MAILBOX.title()}/mailFolders('Inbox')",
+])  # fmt: skip
+def test_microsofts_ways_of_writing_the_same_link_are_followed_at_our_own_address(path: str) -> None:
+    fake = FakeGraph()
+    link = f"{API}/{path}/messages/delta?$deltatoken=Ab%2Bc_1"
+    fake.script = [httpx.Response(200, json={"value": [], "@odata.deltaLink": link})]
+    source = source_for(fake)
+    position = source.fetch_new(INBOX, None).position
+    fake.script = [httpx.Response(200, json={"value": [], "@odata.deltaLink": link})]
+    source.fetch_new(INBOX, position)
+    assert fake.requests[-1].url.raw_path.decode() == f"{USER}/mailFolders/inbox/messages/delta?$deltatoken=Ab%2Bc_1"
+
+
+@pytest.mark.parametrize("link", [
+    f"{API}/users/someone.else@client.example/mailFolders('inbox')/messages/delta?$deltatoken=1",
+    f"{API}/users/{MAILBOX}/mailFolders('sentitems')/messages/delta?$deltatoken=1",
+    f"{API}/users/{MAILBOX}/mailFolders('inbox')/../../messages/delta?$deltatoken=1",
+    f"{API}/users/{MAILBOX}/mailFolders('inbox')/messages/delta",
+    f"https://graph.microsoft.com@evil.example/v1.0/users/{MAILBOX}/mailFolders('inbox')/messages/delta?$deltatoken=1",
+    f"http://graph.microsoft.com/v1.0/users/{MAILBOX}/mailFolders('inbox')/messages/delta?$deltatoken=1",
+    "https://[bad/v1.0?x=1",
+])  # fmt: skip
+def test_a_link_to_any_other_place_is_refused(link: str) -> None:
+    fake = FakeGraph()
+    fake.script = [httpx.Response(200, json={"value": [], "@odata.deltaLink": link})]
+    with pytest.raises(GraphError, match="could not be followed"):
+        source_for(fake).fetch_new(INBOX, None)
     assert len(fake.requests) == 1
 
 
