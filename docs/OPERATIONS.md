@@ -313,6 +313,10 @@ Look at the price list again on the day of the visit; if it changed, change `eva
 
 **The pilot image (2026-12-28):** `v0.1.0`, digest `ghcr.io/pandaspace83/po-dashboard@sha256:0febce2d36b03379e7091c0b9752f8807a0c44845be7a891c0216b106d61e3e9`. Install with `--image` set to exactly that, never to the tag.
 
+**No Tailscale in this pilot (DEC-113, owner, 2026-12-30).** One person, on this PC only: A7 no longer applies, and C4 becomes "opens at `http://localhost:8000` on this PC, and from no other device". Skip `tailscale-setup.sh`; run `install.sh` with `--host po-dashboard.invalid`; after `register-keep-wsl-task.ps1`, set `localhostForwarding=true` in the WSL account's `.wslconfig` and run `wsl --shutdown`. `check-after-restart.ps1` then fails its localhost-forwarding and Tailscale lines, as expected; every other line must pass.
+
+**No company OneDrive either (owner, 2026-12-30).** The nightly encrypted backup goes to `C:\po-dashboard-backups` on the same PC, and nowhere else: the client does not want a second copy, because the mail stays in the mailbox. So a lost or broken PC loses the app's own records (what was accepted, corrected and noted, uploaded reports, accounts) and their backups together; the mail can be read again, and each document must then be accepted again. A USB copy of that folder, now and then, is the cheap way out of this.
+
 **The visit: who does what (owner, 2026-12-28; no printable sheet).** The client's administrator has **not** done B1 to B3, so the owner does them with them at the visit. Details are in `docs/ADMIN_STEPS.md`.
 
 | Who | Does | Where |

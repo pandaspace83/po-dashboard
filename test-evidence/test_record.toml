@@ -4829,3 +4829,37 @@ fix = "The trim groups by host alone (`--group-by host`). Each copy now carries 
 fix_commit = "fed7089"
 retest = "22/12/2026, Claude: the same three copies with `--group-by host` leave two. scripts/container_check.sh passes with a new check: in the real image, a second run on a day leaves one copy for it. scripts/azure_backup_check.sh passes too."
 status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-069"
+found = "30/12/2026"
+found_by = "Claude, reading install.sh during the client visit, before it was run there"
+case = "TC-OPS-18"
+browser = "None: found by a script"
+severity = "High"
+title = "The installer refuses a valid Anthropic key typed at its hidden prompt"
+steps = ["Run the installer's own `ask` function with the hidden option, as install.sh does for the Anthropic key, and give it a made-up key of the right shape."]
+expected = "The key is accepted."
+actual = "The answer starts with a new line, so the check for `sk-ant-` refuses it and the install stops."
+cause = "deploy/install.sh prints the new line after a hidden prompt to standard output, which is where the answer is read from. TC-OPS-18 and TC-OPS-19 give the secrets with `--secrets-from`, so neither used the prompt."
+fix = "The new line goes to standard error. On the client's PC, v0.1.0 is installed with `--secrets-from` instead."
+fix_commit = "(this branch)"
+retest = "30/12/2026, Claude: the same made-up key is accepted by the changed function. The whole installer has not been run again."
+status = "Fixed, not committed yet"
+
+[[defect]]
+id = "DEF-070"
+found = "30/12/2026"
+found_by = "The owner, on the client's PC: the first read of a real Microsoft 365 mailbox"
+case = "TC-OPS-11"
+browser = "None: found on the pilot install"
+severity = "Critical"
+title = "No mail is read from a real Microsoft 365 mailbox: the app refuses Microsoft's own link to the next read"
+steps = ["Install v0.1.0 against a real tenant; the one-mailbox check passes and the mailbox is recorded.", "Let the app scan the mailbox."]
+expected = "The scan finishes and the position for the next scan is saved."
+actual = "Every scan of both folders fails with 'could not read the mailbox (GraphError)'. A read-only check on the PC (30/12/2026) got status 200 for both folders, with a delta link of the form users/ADDRESS/mailFolders('inbox')/messages/delta."
+cause = "src/po_dashboard/mail/graph.py accepted a next or delta link only if it began with exactly the address the app had asked for (users/ADDRESS-with-%40/mailFolders/inbox). Microsoft writes the same address its own way. The pretend Graph in the tests repeated the app's form, so no test could see it."
+fix = "The link is accepted when it names the same host, mailbox and folder in any of those forms, and only its query is used, on the app's own address; any other place is still refused. The pretend Graph now writes links as Microsoft does."
+fix_commit = "(this branch)"
+retest = "30/12/2026, Claude: tests/test_graph.py passes, and its new tests fail on the old code. Still to retest on the client's PC with the next release."
+status = "Fixed, not committed yet"

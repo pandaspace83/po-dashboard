@@ -20,7 +20,7 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 
@@ -188,11 +188,28 @@ class GraphSource:
                 if isinstance(item, dict) and "@removed" not in item and _clean(item.get("id")):
                     found.append(item["id"])
             nxt, done = page.get("@odata.nextLink"), page.get("@odata.deltaLink")
-            if isinstance(done, str) and done.startswith(base + "?"):
-                return found[-BACKLOG_CAP:], done
-            if not isinstance(nxt, str) or not nxt.startswith(base + "?"):
+            if (own := self._own_link(folder, done)) is not None:
+                return found[-BACKLOG_CAP:], own
+            if (own := self._own_link(folder, nxt)) is None:
                 raise GraphError("Microsoft sent an answer that could not be followed.")
-            url = nxt
+            url = own
+
+    def _own_link(self, folder: str, link: object) -> str | None:
+        """Microsoft's next or delta link, as this app's own address for the folder with Microsoft's query after it;
+        None if it names any other place. Microsoft writes the same address its own way, for example
+        /users/a@b.example/mailFolders('inbox')/messages/delta (DEF-070). Only the query is ever taken from it."""
+        if not isinstance(link, str):
+            return None
+        try:
+            parts = urlsplit(link)
+        except ValueError:
+            return None
+        if f"{parts.scheme}://{parts.netloc}".lower() != HOST or not parts.query:
+            return None
+        path = re.sub(r"\('([^'/]+)'\)", r"/\1", unquote(parts.path)).lower()
+        if path != f"/v1.0/users/{self._mailbox}/mailfolders/{WELL_KNOWN[folder]}/messages/delta":
+            return None
+        return f"{self._delta_url(folder)}?{parts.query}"
 
 
 class _Gone(Exception):

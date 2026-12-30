@@ -74,6 +74,8 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-066](#def-066) | 19/12/2026 | [TC-SIGN-12](TEST_CASES.md#tc-sign-12) | Low | A stranger can keep people from signing in with Microsoft | Fixed and retested |
 | [DEF-067](#def-067) | 21/12/2026 | [TC-OPS-17](TEST_CASES.md#tc-ops-17) | Medium | A release built on a Mac with an old Docker cache ships Debian packages older than the ones CI scanned | Fixed, not yet retested on a real release |
 | [DEF-068](#def-068) | 22/12/2026 | [TC-OPS-15](TEST_CASES.md#tc-ops-15) | High | The nightly backups never trim old copies: every night's copy is kept for ever, not 35 | Fixed and retested |
+| [DEF-069](#def-069) | 30/12/2026 | [TC-OPS-18](TEST_CASES.md#tc-ops-18) | High | The installer refuses a valid Anthropic key typed at its hidden prompt | Fixed, not committed yet |
+| [DEF-070](#def-070) | 30/12/2026 | [TC-OPS-11](TEST_CASES.md#tc-ops-11) | Critical | No mail is read from a real Microsoft 365 mailbox: the app refuses Microsoft's own link to the next read | Fixed, not committed yet |
 
 <a id="def-001"></a>
 
@@ -1656,3 +1658,46 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** The trim groups by host alone (`--group-by host`). Each copy now carries the night's own time in UTC (`backup --time`, with TZ=UTC for restic), so the checks can make nights on different days, and a night retried later the same day replaces that day's copy. A test fails without `--group-by host`. Commit fed7089.
 
 **Retest:** 22/12/2026, Claude: the same three copies with `--group-by host` leave two. scripts/container_check.sh passes with a new check: in the real image, a second run on a day leaves one copy for it. scripts/azure_backup_check.sh passes too.
+
+
+<a id="def-069"></a>
+
+## DEF-069: The installer refuses a valid Anthropic key typed at its hidden prompt
+
+**Found:** 30/12/2026 by Claude, reading install.sh during the client visit, before it was run there · **Case:** TC-OPS-18 · **Browser:** None: found by a script · **Severity:** High · **Status:** Fixed, not committed yet
+
+**Steps to reproduce**
+
+1. Run the installer's own `ask` function with the hidden option, as install.sh does for the Anthropic key, and give it a made-up key of the right shape.
+
+**Expected:** The key is accepted.
+
+**Actual:** The answer starts with a new line, so the check for `sk-ant-` refuses it and the install stops.
+
+**Cause:** deploy/install.sh prints the new line after a hidden prompt to standard output, which is where the answer is read from. TC-OPS-18 and TC-OPS-19 give the secrets with `--secrets-from`, so neither used the prompt.
+
+**Fix:** The new line goes to standard error. On the client's PC, v0.1.0 is installed with `--secrets-from` instead. Commit (this branch).
+
+**Retest:** 30/12/2026, Claude: the same made-up key is accepted by the changed function. The whole installer has not been run again.
+
+
+<a id="def-070"></a>
+
+## DEF-070: No mail is read from a real Microsoft 365 mailbox: the app refuses Microsoft's own link to the next read
+
+**Found:** 30/12/2026 by The owner, on the client's PC: the first read of a real Microsoft 365 mailbox · **Case:** TC-OPS-11 · **Browser:** None: found on the pilot install · **Severity:** Critical · **Status:** Fixed, not committed yet
+
+**Steps to reproduce**
+
+1. Install v0.1.0 against a real tenant; the one-mailbox check passes and the mailbox is recorded.
+2. Let the app scan the mailbox.
+
+**Expected:** The scan finishes and the position for the next scan is saved.
+
+**Actual:** Every scan of both folders fails with 'could not read the mailbox (GraphError)'. A read-only check on the PC (30/12/2026) got status 200 for both folders, with a delta link of the form users/ADDRESS/mailFolders('inbox')/messages/delta.
+
+**Cause:** src/po_dashboard/mail/graph.py accepted a next or delta link only if it began with exactly the address the app had asked for (users/ADDRESS-with-%40/mailFolders/inbox). Microsoft writes the same address its own way. The pretend Graph in the tests repeated the app's form, so no test could see it.
+
+**Fix:** The link is accepted when it names the same host, mailbox and folder in any of those forms, and only its query is used, on the app's own address; any other place is still refused. The pretend Graph now writes links as Microsoft does. Commit (this branch).
+
+**Retest:** 30/12/2026, Claude: tests/test_graph.py passes, and its new tests fail on the old code. Still to retest on the client's PC with the next release.
