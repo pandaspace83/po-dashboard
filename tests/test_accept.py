@@ -29,7 +29,7 @@ from po_dashboard.db.ledger import (
 )
 from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
 from po_dashboard.db.models import AuditLog
-from po_dashboard.extraction import queue
+from po_dashboard.extraction import queue, schema
 from po_dashboard.extraction.review import LINE_DISAGREES, NO_DATE_SENT, shown
 from po_dashboard.intake.reading import read_pending
 from po_dashboard.intake.store import FileStore
@@ -52,7 +52,7 @@ ALL_TICKS = {  # the test sender is not a known address of the vendor, and the s
 
 def form_for(row: Extraction, **over: str) -> dict[str, str]:
     """What the Review page posts when nothing is edited: every field and line input, the version and the ticks."""
-    reply = json.loads(row.answer or "{}")
+    reply = schema.parse_answer(row.answer or "{}")  # exact numbers, as the page reads them
     data: dict[str, str] = {"version": str(row.version)}
     for name in ("po_number", "vendor_order_number", "invoice_number", "invoice_date", "carrier", "ship_date",
                  "arrival_date", "total"):  # fmt: skip
@@ -352,7 +352,7 @@ def test_an_emailed_po_gets_its_date_sent_and_is_flagged_after_two_business_days
     assert flagged and all(i.no_ack for i in flagged)
 
 
-def test_an_emailed_po_from_outside_sent_items_gets_no_date_and_the_page_says_so(
+def test_a_po_the_mailbox_was_copied_on_is_dated_and_a_forward_with_no_date_says_so(
     env,
     db,
     store,
@@ -362,7 +362,10 @@ def test_an_emailed_po_from_outside_sent_items_gets_no_date_and_the_page_says_so
     (row,) = read_sent(env, db, store, po_reply())
     message = db.scalars(select(SourceMessage)).one()
     assert NO_DATE_SENT not in client.get(f"/review/message/{message.id}").text
-    message.folder = "INBOX"  # still from the company's own domain (DEC-73), but not a send time
+    message.folder = "INBOX"  # the buyer copied the mailbox: the message itself went to the vendor that day (DEC-115)
+    db.commit()
+    assert NO_DATE_SENT.split(",")[0] not in client.get(f"/review/message/{message.id}").text
+    message.recipients = "purchasing@example-buyer.test"  # a forward, and nothing in it says when the PO was sent
     db.commit()
     assert NO_DATE_SENT.split(",")[0] in client.get(f"/review/message/{message.id}").text
     assert accept(client, row).status_code == 303

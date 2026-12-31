@@ -209,6 +209,9 @@ def _not_in_source(answer: Mapping[str, Any], source: SourceText) -> list[Flag]:
     return found
 
 
+VENDOR_PART = "vendor_part"  # a note: the line carries the vendor's own number, approved earlier (DEC-115)
+
+
 def _against_po(answer: Mapping[str, Any], doc_type: str, po_lines: tuple[PoLine, ...]) -> list[Flag]:
     """The flags that compare a vendor's document with its PO's lines."""
     found: list[Flag] = []
@@ -223,6 +226,8 @@ def _against_po(answer: Mapping[str, Any], doc_type: str, po_lines: tuple[PoLine
             found.append(Flag("line_unassigned", CHECK, line=i, field="line_no" if disagrees else None))
             continue
         po = by_no[m]
+        if (key := item_key(line.get("item"))) in po.also and key != item_key(po.item):
+            found.append(Flag(VENDOR_PART, NOTE, line=i))
         price = number(line.get("unit_price"))
         if price is not None and po.unit_price is not None and price != po.unit_price:
             found.append(Flag("price_differs", CHECK, line=i, field="unit_price"))

@@ -22,7 +22,7 @@ from typing import Any, Literal
 import httpx
 
 from po_dashboard.config import Settings
-from po_dashboard.extraction import prompts, schema
+from po_dashboard.extraction import party, prompts, schema
 from po_dashboard.secrets_store import SecretsError, open_secrets
 
 # The first call after Ollama loads a 14b model can take minutes (CLAUDE.md).
@@ -253,6 +253,23 @@ def chat_json(
                       reply_tokens=got.reply_tokens, call=got.call)  # fmt: skip
 
 
+def read_party(settings: Settings, document_text: str, *, model: str | None = None) -> dict[str, Any]:
+    """Who one of the company's own POs is from and to (DEC-115): a second, small question, asked only for a document
+    just read as a purchase order. The caller checks every value against the document."""
+    call = _Call(party.SYSTEM, prompts.fence(document_text), party.SCHEMA, model or settings.model, 512,
+                 EXTRACT_TIMEOUT, 7, "10m")  # fmt: skip
+    got = _chat(settings, call, "document")
+    if got.cut_off:
+        raise BadAnswer("the reply was cut off at the reply limit")
+    try:
+        answer = json.loads(got.raw)
+    except ValueError as problem:
+        raise BadAnswer("the reply is not JSON") from problem
+    if not isinstance(answer, dict):
+        raise BadAnswer("the reply is not a JSON object")
+    return answer
+
+
 def unload(settings: Settings, model: str) -> None:
     """Ask the server to free the model's memory. Best effort; nothing to free at a hosted provider."""
     if settings.provider != "ollama":
@@ -318,13 +335,20 @@ def _unavailable(reason: str) -> ModelUnavailable:
 
 def strict_schema(json_schema: dict[str, Any]) -> dict[str, Any]:
     """The same schema for the API's structured output, which needs every object closed (`additionalProperties`
-    false). A copy: the schema Ollama is given does not change."""
+    false), and which refuses a list of choices on a field with two types ("UPS" or null, DEF-071): each type becomes
+    its own alternative, meaning the same. A copy: the schema Ollama is given does not change."""
     closed = copy.deepcopy(json_schema)
 
     def close(node: object) -> None:
         if isinstance(node, dict):
             if node.get("type") == "object" or "properties" in node:
                 node.setdefault("additionalProperties", False)
+            if isinstance(node.get("type"), list) and "enum" in node:
+                choices, types = node.pop("enum"), node.pop("type")
+                node["anyOf"] = [
+                    {"type": "null"} if one == "null" else {"type": one, "enum": [c for c in choices if c is not None]}
+                    for one in types
+                ]
             for value in node.values():
                 close(value)
         elif isinstance(node, list):

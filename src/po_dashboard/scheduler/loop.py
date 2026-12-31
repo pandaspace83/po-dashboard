@@ -12,6 +12,7 @@ from datetime import datetime
 from sqlalchemy import Engine
 
 from po_dashboard.config import Settings
+from po_dashboard.extraction.again import Rematcher
 from po_dashboard.extraction.runner import Extractor
 from po_dashboard.ops import offsite
 from po_dashboard.rules import alerts
@@ -56,6 +57,17 @@ async def run_extractor(extractor: Extractor, idle: float = IDLE_SECONDS, down: 
             log.warning("extractor crashed: %s", type(problem).__name__)
             wait = idle
         await asyncio.sleep(wait)
+
+
+async def run_rematch(rematcher: Rematcher, interval: float = IDLE_SECONDS) -> None:
+    """Try Unmatched documents again soon after a PO or a vendor domain arrives (DEC-115 (4)). Almost always one short
+    look that finds nothing changed."""
+    while True:
+        try:
+            await asyncio.to_thread(rematcher.run_if_changed)
+        except Exception as problem:
+            log.warning("matching again failed: %s", type(problem).__name__)
+        await asyncio.sleep(interval)
 
 
 # The alert rules' pace (ARCHITECTURE §8): once an hour, so a date passing raises its alert; a person's change runs them

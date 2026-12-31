@@ -1,7 +1,7 @@
 """Matching a document's lines to its PO's lines (ARCHITECTURE section 6.2, DEC-54, DEC-80). Exactly or not at all,
 never "close": a line matches the PO line with the company line number the document states, unless its item is on
-other PO lines and not that one; else the one PO line whose item is the same, ignoring case and spaces; else it is left
-for a person to assign.
+other PO lines and not that one; else the one PO line whose item is the same, ignoring case and spaces (or the
+vendor's own number for it, once a person approved that: DEC-94); else it is left for a person to assign.
 
 The validator needs the line rule for its flags (PD-4.2). Finding the PO and the vendor comes with PD-4.3."""
 
@@ -29,6 +29,7 @@ class PoLine:
     unit_price: Decimal | None = None
     promised_date: date | None = None  # the last accepted one, if any
     closed: bool = False  # a person closed the line by hand: it is not "open" for `lines_not_covered`
+    also: frozenset[str] = frozenset()  # the vendor's own numbers for this item, as keys, once a person approved them
 
     @property
     def still_open(self) -> Decimal:
@@ -47,16 +48,22 @@ def _stated(line: Mapping[str, Any], po_lines: Sequence[PoLine]) -> int | None:
     return stated if isinstance(stated, int) and not isinstance(stated, bool) and stated in numbers else None
 
 
-def _item_lines(line: Mapping[str, Any], po_lines: Sequence[PoLine]) -> list[int]:
-    """The PO lines whose item is the document line's item."""
+def item_lines(line: Mapping[str, Any], po_lines: Sequence[PoLine]) -> list[int]:
+    """The PO lines whose item is the document line's item; when none is, those it is the vendor's approved number for
+    (DEC-94). Our own number always comes first."""
     key = item_key(line.get("item"))
-    return [po.line_no for po in po_lines if key and item_key(po.item) == key]
+    if not key:
+        return []
+    return [po.line_no for po in po_lines if item_key(po.item) == key] or [
+        po.line_no for po in po_lines if key in po.also
+    ]
 
 
 def item_elsewhere(line: Mapping[str, Any], po_lines: Sequence[PoLine]) -> int | None:
     """When the document line's number and its item point at different PO lines (DEF-033), the PO line its item is
-    on (the first, if more than one); else None. A vendor's own part number is on no PO line, so it never disagrees."""
-    stated, same = _stated(line, po_lines), _item_lines(line, po_lines)
+    on (the first, if more than one); else None. A vendor's own part number is on no PO line, so it never
+    disagrees, unless a person approved it as one of our items (DEC-115)."""
+    stated, same = _stated(line, po_lines), item_lines(line, po_lines)
     return same[0] if stated is not None and same and stated not in same else None
 
 
@@ -66,7 +73,7 @@ def match_lines(doc_lines: Sequence[Mapping[str, Any]], po_lines: Sequence[PoLin
     made up, or a vendor's slip, must not pair a line with the wrong PO line by itself."""
     found: list[int | None] = []
     for line in doc_lines:
-        stated, same = _stated(line, po_lines), _item_lines(line, po_lines)
+        stated, same = _stated(line, po_lines), item_lines(line, po_lines)
         if stated is not None:
             found.append(None if same and stated not in same else stated)
         else:

@@ -33,7 +33,7 @@ def split_domains(value: str | None) -> list[str]:
 
 
 def _fields(
-    name: str | None, contact_name: str | None, contact_email: str | None, notes: str | None
+    name: str | None, contact_name: str | None, contact_email: str | None, notes: str | None, address: str | None
 ) -> dict[str, str | None]:
     email = text(contact_email, "Contact email", longest=254)
     if email and not EMAIL.fullmatch(email):
@@ -42,6 +42,7 @@ def _fields(
         "name": text(name, "Name", longest=200, required=True),
         "contact_name": text(contact_name, "Contact name", longest=200),
         "contact_email": email,
+        "address": text(address, "Address", longest=500, multiline=True),
         "notes": text(notes, "Notes", longest=4000, multiline=True),
     }
 
@@ -59,10 +60,10 @@ def _domain_owner(db: Session, domain: str) -> str | None:
 
 def create_vendor(
     db: Session, *, name: str | None, contact_name: str | None = None, contact_email: str | None = None,
-    notes: str | None = None, domains: str | None = None, actor: AppUser | None = None,
+    notes: str | None = None, address: str | None = None, domains: str | None = None, actor: AppUser | None = None,
     client_address: str | None = None,
 ) -> Vendor:  # fmt: skip
-    fields = _fields(name, contact_name, contact_email, notes)
+    fields = _fields(name, contact_name, contact_email, notes, address)
     vendor_name = fields["name"] or ""
     if _name_taken(db, vendor_name):
         raise LedgerError("A vendor with that name already exists.")
@@ -93,12 +94,12 @@ def create_vendor(
 
 def update_vendor(
     db: Session, vendor: Vendor, *, name: str | None, contact_name: str | None, contact_email: str | None,
-    notes: str | None, actor: AppUser | None = None, client_address: str | None = None,
+    notes: str | None, address: str | None, actor: AppUser | None = None, client_address: str | None = None,
     seen: int | None = None, check: bool = False,
 ) -> None:  # fmt: skip
     if check:  # a form says which version it was drawn from; code that is not a form skips this (DEC-52)
         check_seen(vendor.version, seen, "This vendor")
-    fields = _fields(name, contact_name, contact_email, notes)
+    fields = _fields(name, contact_name, contact_email, notes, address)
     if _name_taken(db, fields["name"] or "", except_id=vendor.id):
         raise LedgerError("A vendor with that name already exists.")
     before = {key: getattr(vendor, key) for key in fields}

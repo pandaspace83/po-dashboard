@@ -61,6 +61,7 @@ for 30 minutes.
 | Home says "Waiting to be read" and the number does not go down | the model is not reachable (Home says so beside it), or the model is slow: the first read after Ollama loads a 14b model can take minutes | Start Ollama and check `ollama list`. Nothing is lost and nothing is marked failed while the model is down; the documents are read when it is back |
 | Home shows "Failed documents" above 0 | the model gave no usable answer for those documents, after 4 tries or at once | Open Failed documents (the tile). Retry puts a document back in the queue; Dismiss files it with a reason. If many fail together, check the model first |
 | Every document is flagged or Unmatched | wrong vendor domains, or POs not entered | Check the vendor's domains; enter the missing POs |
+| Every one of our own POs says "Microsoft 365 did not mark this email as sent from inside the company" | the mail system does not add its mark for inside mail, or something between it and the mailbox removes it | Check who sent it, then accept as usual: the vendor is saved when you accept. Tell the developer; the app cannot save vendors by itself until the mark arrives |
 | Slow extraction | machine short of memory | Close other apps; or choose a smaller model in Settings (lower accuracy) |
 | Wrong data was accepted | a person accepted a misread document | Edit the facts on the PO (recorded in the audit trail); report the document so it joins the golden set |
 | The Mac was off for days | | Start it; the catch-up scan reads everything since the last success |
@@ -167,7 +168,7 @@ fix those rows and import again: nothing from the failed attempt was kept.
 
 ## 13. Importing vendors (PD-1.11, DEC-44)
 
-**Vendors → Import vendors** takes a CSV with the columns `vendor_name` and `contact_email` (both required), `contact_name`, `email_domains`, `notes`; **Download a template** gives an example. Upload it as often as you like: a new vendor is created, an existing one gets any new email domain added, and nothing already entered is overwritten. A row with no email, or with an email already used by another vendor, is skipped. A row with a problem is listed and skipped; the rest go in. A domain that already belongs to another vendor is never moved.
+**Vendors → Import vendors** takes a CSV with the columns `vendor_name` and `contact_email` (both required), `contact_name`, `email_domains`, `address`, `notes`; **Download a template** gives an example. Upload it as often as you like: a new vendor is created, an existing one gets any new email domain added, and nothing already entered is overwritten. A row with no email, or with an email already used by another vendor, is skipped. A row with a problem is listed and skipped; the rest go in. A domain that already belongs to another vendor is never moved.
 
 ## 14. Using the screens (DEC-45)
 
@@ -178,6 +179,13 @@ fix those rows and import again: nothing from the failed attempt was kept.
   address keeps the view, so a bookmark or Back returns to it.
 - **Keys:** `/` puts the cursor in the page's search box. In a vendor box, type, then the arrow keys and Enter; Esc
   closes the list. Esc also closes the account menu (your email, top right: Change password, Sign out).
+- **Review, "Accept N clean documents":** accepts every document on the page with nothing to check, under your name.
+  Open the others one by one. An entry made by mistake is removed on the PO's page.
+- **Review, "Remember this part number?":** appears after you typed the PO line for a vendor's own part number. Yes
+  means the app matches it by itself next time, for that vendor only. **Forget** on the vendor's page undoes it.
+- **Vendors from our own POs:** when a colleague forwards or copies one of our POs to the mailbox, its vendor is saved
+  with the name, email and address printed on it. Correct any of them on the vendor's page; the app never overwrites
+  what is already filled in.
 - **Dates** are shown as QuickBooks shows them, 11/06/2026, and times in the office's time zone.
 
 ## 15. Going live: loading the open POs from QuickBooks (PD-1.10a, DEC-46)
@@ -311,7 +319,9 @@ $2 in and $10 out per million tokens) the daily ceiling is a few dollars at most
 own key at the PC (it is asked for without echo). The app refuses to start on any other provider, a non-Claude model, a missing effort or a missing ceiling (TC-OPS-07, TC-OPS-12).
 Look at the price list again on the day of the visit; if it changed, change `evals/prices.toml` first.
 
-**The pilot image (2026-12-28):** `v0.1.0`, digest `ghcr.io/pandaspace83/po-dashboard@sha256:0febce2d36b03379e7091c0b9752f8807a0c44845be7a891c0216b106d61e3e9`. Install with `--image` set to exactly that, never to the tag.
+**On the client's PC since 2026-12-30:** `v0.1.1`, digest `ghcr.io/pandaspace83/po-dashboard@sha256:4a2b61639e1d0e582a9b2e6e9f0a1adea2652f22dfb16d7d73008354e0e17cf0`. The next is `v0.1.2` (DEC-115); its digest is recorded here once it is published.
+
+**The first pilot image (2026-12-28):** `v0.1.0`, digest `ghcr.io/pandaspace83/po-dashboard@sha256:0febce2d36b03379e7091c0b9752f8807a0c44845be7a891c0216b106d61e3e9`. Install with `--image` set to exactly that, never to the tag.
 
 **No Tailscale in this pilot (DEC-113, owner, 2026-12-30).** One person, on this PC only: A7 no longer applies, and C4 becomes "opens at `http://localhost:8000` on this PC, and from no other device". Skip `tailscale-setup.sh`; run `install.sh` with `--host po-dashboard.invalid`; after `register-keep-wsl-task.ps1`, set `localhostForwarding=true` in the WSL account's `.wslconfig` and run `wsl --shutdown`. `check-after-restart.ps1` then fails its localhost-forwarding and Tailscale lines, as expected; every other line must pass.
 

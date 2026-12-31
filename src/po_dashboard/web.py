@@ -23,6 +23,7 @@ from po_dashboard.config import ConfigError, Settings
 from po_dashboard.db.migrate import upgrade
 from po_dashboard.display import day, moment
 from po_dashboard.extraction import review as review_rules
+from po_dashboard.extraction.again import Rematcher
 from po_dashboard.extraction.runner import Extractor
 from po_dashboard.intake.store import FileStore
 from po_dashboard.models import llm
@@ -51,7 +52,7 @@ from po_dashboard.pages import (
 from po_dashboard.pages.formats import money, quantity
 from po_dashboard.pages.tables import with_query
 from po_dashboard.scheduler.health import banner as health_banner
-from po_dashboard.scheduler.loop import run_backups, run_extractor, run_forever, run_rules
+from po_dashboard.scheduler.loop import run_backups, run_extractor, run_forever, run_rematch, run_rules
 from po_dashboard.scheduler.reminder import reminder as report_reminder
 from po_dashboard.scheduler.scanner import Scanner
 from po_dashboard.secrets_store import open_secrets
@@ -74,7 +75,9 @@ def create_app(
             store = FileStore(settings.data_dir / "originals")
             scanner = Scanner(engine, store, model=settings.model, settings=settings)
             tasks.append(asyncio.create_task(run_forever(scanner)))
-            tasks.append(asyncio.create_task(run_extractor(Extractor(engine, store, settings, extract=llm.extract))))
+            reader = Extractor(engine, store, settings, extract=llm.extract, read_party=llm.read_party)
+            tasks.append(asyncio.create_task(run_extractor(reader)))
+            tasks.append(asyncio.create_task(run_rematch(Rematcher(engine, store))))
             tasks.append(asyncio.create_task(run_rules(engine)))
             tasks.append(asyncio.create_task(run_backups(settings)))
         try:

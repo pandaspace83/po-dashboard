@@ -299,3 +299,21 @@ def test_the_settings_are_read_from_the_environment(tmp_path: Path, monkeypatch:
     monkeypatch.setenv("PO_DASHBOARD_DAILY_TOKEN_LIMIT", "lots")
     with pytest.raises(ConfigError, match="whole number"):
         Settings.from_env()
+
+
+def test_no_form_sent_to_claude_lists_choices_on_a_field_with_two_types() -> None:
+    """DEF-071: Claude refuses `{"type": ["string", "null"], "enum": ["UPS", null]}` with a 400: every document on the
+    pilot failed. The stand-in API accepts any form, so the shape itself is checked, for every form the app sends."""
+    from po_dashboard.assistant import classify, rewrite
+    from po_dashboard.extraction import party
+
+    def refused(node: object) -> bool:
+        if isinstance(node, dict):
+            return (isinstance(node.get("type"), list) and "enum" in node) or any(refused(v) for v in node.values())
+        return isinstance(node, list) and any(refused(v) for v in node)
+
+    for form in (schema.EXTRACTION_SCHEMA, classify.SCHEMA, rewrite.SCHEMA, party.SCHEMA):
+        assert not refused(llm.strict_schema(form))
+    carrier = llm.strict_schema(schema.EXTRACTION_SCHEMA)["properties"]["carrier"]
+    assert carrier == {"anyOf": [{"type": "string", "enum": list(schema.CARRIERS)}, {"type": "null"}]}
+    assert schema.EXTRACTION_SCHEMA["properties"]["carrier"]["type"] == ["string", "null"]  # Ollama's is unchanged

@@ -38,11 +38,28 @@
       <div><label for="contact_name">Contact name</label><input id="contact_name" name="contact_name" maxlength="200" value="{{ form.contact_name if 'contact_name' in form else (vendor.contact_name or '') }}"></div>
       <div><label for="contact_email">Contact email</label><input id="contact_email" name="contact_email" type="email" maxlength="254" value="{{ form.contact_email if 'contact_email' in form else (vendor.contact_email or '') }}"></div>
     </div>
+    <label for="address">Address</label>
+    <textarea id="address" name="address" rows="2" maxlength="500">{{ form.address if 'address' in form else (vendor.address or '') }}</textarea>
     <label for="notes">Notes</label>
     <textarea id="notes" name="notes" rows="3" maxlength="4000">{{ form.notes if 'notes' in form else (vendor.notes or '') }}</textarea>
     <p class="form-actions"><button class="primary" type="submit">{{ icon("check") }}Save</button></p>
   </form>
 </div>
+{% set back = "vendor" %}{% include "_vendor_parts.html" %}
+{% if remembered %}
+<section class="card" aria-labelledby="part-numbers">
+  <h2 id="part-numbers">Part numbers remembered</h2>
+  <p class="muted">This vendor's own numbers for our items. Documents from this vendor are matched with them.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">The vendor writes</th><th scope="col">Our item</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+    <tbody>{% for p in remembered %}<tr><td>{{ p.their_item }}</td><td>{{ p.our_item }}</td><td>
+      <form method="post" action="/vendors/{{ vendor.id }}/parts/{{ p.id }}/remove" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="small" aria-label="Forget {{ p.their_item }}">{{ icon("x") }}Forget</button>
+      </form></td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
 <section class="card" aria-labelledby="performance">
   <div class="card-head">{{ icon("chart") }}<h2 id="performance">Performance</h2></div>
   <p class="muted">Over all time, from accepted records. On time means finished by the first promised date; a date the vendor moved later does not count.</p>

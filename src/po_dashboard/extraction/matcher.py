@@ -48,10 +48,12 @@ from po_dashboard.db.ledger import (
     VendorDomain,
 )
 from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
+from po_dashboard.extraction import party as parties
 from po_dashboard.extraction import schema
-from po_dashboard.extraction.matching import PoLine, item_key, match_lines
+from po_dashboard.extraction.matching import PoLine, item_key, item_lines, match_lines
 from po_dashboard.extraction.scoring import norm_id, number
 from po_dashboard.extraction.validate import (
+    CHECK,
     NOTE,
     VENDOR_DOCS,
     Context,
@@ -60,6 +62,7 @@ from po_dashboard.extraction.validate import (
     has_planted_instruction,
     validate,
 )
+from po_dashboard.ledger import vendor_parts
 from po_dashboard.mail.source import SENT
 
 WAITING, UNMATCHED, NO_FACTS = "waiting", "unmatched", "no_facts"
@@ -98,10 +101,13 @@ def from_company(message: SourceMessage, own_domain: str | None) -> bool:
     return message.folder == SENT or (own_domain is not None and address_domain(message.sender) == own_domain)
 
 
-def date_sent_of(message: SourceMessage) -> str | None:
-    """The date an emailed PO was sent (DEC-22, PD-4.9): the office's local date of a message in Sent Items. A PO from
-    the company's domain that is not in Sent Items has none, because its arrival time is not its send time."""
-    return message.received_at.astimezone().date().isoformat() if message.folder == SENT else None
+def date_sent_of(message: SourceMessage, own_domain: str | None, party: parties.Party | None = None) -> str | None:
+    """The day an emailed PO went to the vendor (DEC-22, PD-4.9, DEC-115): the message's own date, in the office's time
+    zone, when the message itself went out to somebody (Sent Items, or the mailbox was copied on it); for a forward,
+    the date inside the forwarded message, when it gives one."""
+    if message.folder == SENT or outside_addresses(message.recipients, {own_domain} if own_domain else ()):
+        return message.received_at.astimezone().date().isoformat()
+    return party.sent_on if party else None
 
 
 def vendor_of_domain(db: Session, domain: str | None) -> int | None:
@@ -110,6 +116,9 @@ def vendor_of_domain(db: Session, domain: str | None) -> int | None:
 
 # a note flag: the vendor was read from a message the company's own people forwarded (DEC-82)
 FORWARDED = "forwarded_by_company"
+VENDOR_NEW = "vendor_new"  # a check: our PO names a vendor the app does not have; Accept saves it (DEC-115)
+SENDER_UNPROVEN = "sender_unproven"  # a check: Microsoft 365 did not mark this PO's message as from inside
+PO_RECORDED = "po_already_recorded"  # a note: a copy of a PO the app has, with nothing different
 FROM_THREAD = "po_from_thread"  # a note: the PO number came from the email the document came in (DEC-86)
 # "PO 8097", "P.O. #8097", "Purchase Order#: 8097", "Order No. 8097": a number counts only after such a label
 _VENDORS_OWN_ORDER = re.compile(r"\b(?:sales|vendor|supplier|work|service)\s*$", re.IGNORECASE)
@@ -137,14 +146,11 @@ def forwarded_vendor(
     return next(iter(vendors)) if len(vendors) == 1 else None
 
 
-def recipient_vendors(db: Session, recipients: str | None, own_domain: str | None) -> set[int]:
-    """The vendors an emailed PO was sent to: those with a domain on a To or Cc address, not counting the company's."""
-    found: set[int] = set()
-    for _, address in getaddresses([recipients or ""]):
-        domain = address_domain(address)
-        if domain and domain != own_domain and (vendor := vendor_of_domain(db, domain)) is not None:
-            found.add(vendor)
-    return found
+def outside_addresses(recipients: str | None, company: Iterable[str]) -> tuple[str, ...]:
+    """The addresses on a message's To and Cc that are not the company's, lower case, each once."""
+    ours = set(company)
+    every = [a.strip().lower() for _, a in getaddresses([recipients or ""])]
+    return tuple(dict.fromkeys(a for a in every if (d := address_domain(a)) and d not in ours))
 
 
 # ---- what the ledger holds about a PO
@@ -178,6 +184,9 @@ def po_lines_for(db: Session, po_id: int, doc_type: str) -> tuple[PoLine, ...]:
     for line_id, when in db.execute(acks):
         if when is not None:
             promised[line_id] = when  # the later ack replaces the earlier one
+    # one of our own POs uses our numbers, so the vendor's say nothing about it
+    vendor_id = db.scalar(select(PurchaseOrder.vendor_id).where(PurchaseOrder.id == po_id))
+    also = vendor_parts.approved_for(db, vendor_id) if vendor_id and doc_type != "purchase_order" else {}
     found: list[PoLine] = []
     for line in db.scalars(select(POLine).where(POLine.po_id == po_id).order_by(POLine.line_no)):
         taken = {"shipment_notice": shipped, "invoice": billed}.get(doc_type)
@@ -185,6 +194,7 @@ def po_lines_for(db: Session, po_id: int, doc_type: str) -> tuple[PoLine, ...]:
         found.append(PoLine(
             line.line_no, line.item, line.ordered_qty, open=left, unit=line.unit, unit_price=line.unit_price,
             promised_date=promised.get(line.id), closed=line.closed_reason is not None,
+            also=also.get(item_key(line.item), frozenset()),
         ))  # fmt: skip
     return tuple(found)
 
@@ -273,7 +283,8 @@ def _same_lines(db: Session, po_id: int, answer: Mapping[str, Any]) -> bool:
         return False
     po_lines = [p for p in po_lines_for(db, po_id, doc_type) if not p.closed]
     for line in lines:
-        same = [p for p in po_lines if item_key(line.get("item")) and item_key(p.item) == item_key(line.get("item"))]
+        numbers = item_lines(line, po_lines)
+        same = [p for p in po_lines if p.line_no in numbers]
         qty = number(line.get("qty"))
         if len(same) != 1 or qty is None or qty != same[0].still_open:
             return False
@@ -335,15 +346,19 @@ def has_order_facts(answer: Mapping[str, Any]) -> bool:
     )  # fmt: skip
 
 
-def _earlier(db: Session, po_id: int, own_id: int | None) -> list[Mapping[str, Any]]:
+def _earlier(db: Session, po_id: int, own_id: int | None, again: bool = False) -> list[Mapping[str, Any]]:
+    """The answers this document could repeat. When a document is looked at `again`, one read after it that still waits
+    does not count: that one is the copy, and carries the flag itself."""
     found: list[Mapping[str, Any]] = []
     rows = db.execute(
-        select(Extraction.id, Extraction.answer).where(
+        select(Extraction.id, Extraction.answer, Extraction.review_state).where(
             Extraction.po_id == po_id, Extraction.review_state.in_(ACCEPTED_OR_WAITING), Extraction.answer.is_not(None)
         )
     )
-    for ident, raw in rows:
+    for ident, raw, state in rows:
         if ident == own_id or not raw:
+            continue
+        if again and own_id is not None and ident > own_id and state == WAITING:
             continue
         try:
             value = schema.parse_answer(raw)
@@ -357,7 +372,8 @@ def decide(
     db: Session, answer: Mapping[str, Any], text: str, message: SourceMessage, document: SourceDocument, *,
     own_domain: str | None, today: date, read_in_part: bool = False, own_id: int | None = None,
     force_po_id: int | None = None, forwarded: Iterable[str] = (), company_domains: frozenset[str] = frozenset(),
-    thread_text: str = "",
+    thread_text: str = "", again: bool = False, party: parties.Party | None = None,
+    sent_to: Sequence[str] | None = None, proven: bool | None = None, force_vendor_id: int | None = None,
 ) -> Decision:  # fmt: skip
     """Match one read document and compute its flags. `force_po_id` is a person's own choice from the Unmatched list
     (PD-4.4's Attach to a PO): the PO is not searched for, and the document is validated against it. `forwarded` holds
@@ -375,14 +391,23 @@ def decide(
             flags.append(Flag(FROM_THREAD, NOTE))
         return Decision(state, po_id, vendor_id, flags)
 
-    if doc_type == "purchase_order":  # an emailed PO (DEC-17): the vendor from the recipients
+    if doc_type == "purchase_order":  # an emailed PO (DEC-17): the vendor from the PO and the addresses
         existing = _by_number(db).get(norm_id(answer.get("po_number")) or "")
         if not from_company(message, own_domain):  # only the company sends its own POs (DEC-73)
             return validated(existing, None, UNMATCHED)
-        vendors = recipient_vendors(db, message.recipients, own_domain)
-        if len(vendors) != 1 or not norm_id(answer.get("po_number")):
-            return validated(existing, None, UNMATCHED)
-        return validated(existing, next(iter(vendors)), WAITING, po_exists=existing is not None)
+        if sent_to is None:
+            sent_to = outside_addresses(message.recipients, {own_domain} if own_domain else ())
+        who = parties.Found(vendor_id=force_vendor_id) if force_vendor_id else parties.find(db, party, sent_to)
+        if existing is not None:  # a copy, or a revision: shown against the PO already recorded, whoever it is for
+            return validated(existing, who.vendor_id, WAITING, po_exists=True)
+        if not norm_id(answer.get("po_number")) or (who.vendor_id is None and not who.new):
+            return validated(None, None, UNMATCHED)
+        found = validated(None, who.vendor_id, WAITING)
+        if who.new:
+            found.flags.append(Flag(VENDOR_NEW, CHECK))
+        if proven is False:
+            found.flags.append(Flag(SENDER_UNPROVEN, CHECK))
+        return found
     if message.folder == SENT or not has_order_facts(answer) or doc_type not in VENDOR_DOCS:
         if has_planted_instruction(text, ocr=ocr):  # never filed silently: a person looks at it (DEC-73)
             return validated(None, sender_vendor, UNMATCHED)
@@ -409,7 +434,7 @@ def decide(
         sender_is_vendor: bool | None = sender_vendor == po.vendor_id
     else:
         sender_is_vendor = not backed_by_number_only if force_po_id is None else None
-    earlier = tuple(fingerprint(a, po_lines_for(db, po_id, doc_type)) for a in _earlier(db, po_id, own_id))
+    earlier = tuple(fingerprint(a, po_lines_for(db, po_id, doc_type)) for a in _earlier(db, po_id, own_id, again))
     invoices = frozenset(db.scalars(select(Invoice.invoice_number).where(Invoice.po_id == po_id)))
     tracking = frozenset(
         db.scalars(

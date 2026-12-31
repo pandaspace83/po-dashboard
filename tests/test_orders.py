@@ -115,10 +115,12 @@ def test_vendor_input_is_checked(db: Session) -> None:
 
 
 def test_vendor_changes_are_audited_and_an_unchanged_save_is_not(db: Session, acme: L.Vendor) -> None:
-    vendors.update_vendor(db, acme, name="Acme Fasteners", contact_name=None, contact_email=None, notes=None)
+    vendors.update_vendor(db, acme, name="Acme Fasteners", contact_name=None, contact_email=None, notes=None,
+                          address=None)  # fmt: skip
     before = db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == "vendor.update"))
     assert before == 0
-    vendors.update_vendor(db, acme, name="Acme Fasteners", contact_name="Pat", contact_email=None, notes=None)
+    vendors.update_vendor(db, acme, name="Acme Fasteners", contact_name="Pat", contact_email=None, notes=None,
+                          address=None)  # fmt: skip
     entry = db.scalars(select(AuditLog).where(AuditLog.action == "vendor.update")).one()
     assert entry.object == f"vendor:{acme.id}" and "Pat" in (entry.after or "")
 

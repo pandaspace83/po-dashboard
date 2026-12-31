@@ -2037,13 +2037,13 @@ tests = ["test_accept.py::test_a_new_emailed_po_is_created_for_the_recipients_ve
 [[case]]
 id = "TC-ACC-07"
 area = "Accept"
-title = "An emailed PO from Sent Items gets its date sent and is flagged with no acknowledgement; one from elsewhere gets none and the page says so"
+title = "An emailed PO from Sent Items gets its date sent and is flagged with no acknowledgement; so does one the mailbox was copied on, and a forward with no date says so"
 priority = "High"
 kind = "automated"
 refs = ["PD-4.9", "DEF-026", "DEC-22", "DEC-73"]
 steps = ["Covered by the tests named."]
-expected = "Accepting a PO emailed in Sent Items sets its date sent to the email's local date; after more than 2 business days with no acknowledgement its lines are flagged. A PO from the company's domain that is not in Sent Items is created with no date sent, and the Review page says so before Accept."
-tests = ["test_accept.py::test_an_emailed_po_gets_its_date_sent_and_is_flagged_after_two_business_days", "test_accept.py::test_an_emailed_po_from_outside_sent_items_gets_no_date_and_the_page_says_so"]
+expected = "Accepting a PO emailed in Sent Items sets its date sent to the email's local date; after more than 2 business days with no acknowledgement its lines are flagged. A PO the mailbox was copied on gets the email's date too. A forward gets the date inside it; when it gives none, the PO has no date sent and the Review page says so before Accept (changed by DEC-115)."
+tests = ["test_accept.py::test_an_emailed_po_gets_its_date_sent_and_is_flagged_after_two_business_days", "test_accept.py::test_a_po_the_mailbox_was_copied_on_is_dated_and_a_forward_with_no_date_says_so"]
 
 
 [[case]]
@@ -3504,6 +3504,94 @@ steps = ["A made-up FedEx shipment notice for PO RC-8001 (dated 10/01/2026) wait
 expected = "Review has a Tracking link column; the number is a FedEx link that opens in a new tab. The PO page shows it under Shipments and tracking. The upload closes RC-8001 at once and lists it under Closed, marked \"Closed - as per QuickBooks Report, <today>\"; PO 5002 stays open. The PO page gives those words, not \"Settled by hand\", and offers Reopen."
 tests = ["test_review.py::test_the_list_shows_each_tracking_number_as_a_link"]
 
+[[case]]
+id = "TC-LEARN-01"
+area = "Vendors"
+title = "A forwarded or copied PO of ours saves its vendor with nobody asked, and one press creates the PO"
+priority = "Critical"
+kind = "automated"
+refs = ["DEC-115"]
+steps = ["Covered by the tests named (made-up mail; a stub gives the model's answer)."]
+expected = "The vendor's name, email and postal address are read from the PO, checked against its text and saved once, with an audit row that names the document. A known vendor only gets what it lacks. The PO itself waits for a person, and carries the date it was sent."
+tests = ["test_learn_vendor.py::test_a_forwarded_po_saves_its_new_vendor_with_nobody_asked", "test_learn_vendor.py::test_a_po_the_mailbox_is_copied_on_works_the_same", "test_learn_vendor.py::test_the_next_po_finds_the_vendor_it_learned_and_saves_it_once", "test_learn_vendor.py::test_a_known_vendor_only_gets_what_it_lacks", "test_learn_vendor.py::test_names_are_compared_without_their_legal_words", "test_learn_vendor.py::test_a_forwards_own_date_is_used_only_when_there_is_one_answer"]
+
+[[case]]
+id = "TC-LEARN-02"
+area = "Security and data safety"
+title = "Mail that is not proven to come from inside the company never saves a vendor or creates a PO"
+priority = "Critical"
+kind = "automated"
+refs = ["DEC-115"]
+steps = ["Covered by the tests named (made-up mail; a stub gives the model's answer)."]
+expected = "Without Microsoft 365's own mark for inside mail nothing is saved until a person accepts, and the page says to check the sender. Mail from outside, a customer's PO, planted words, and a vendor the document does not print save nothing. When the name and the address disagree, a person chooses, and Accept refuses until then."
+tests = ["test_learn_vendor.py::test_a_message_not_proven_internal_saves_nothing_until_a_person_accepts", "test_learn_vendor.py::test_a_second_mark_that_disagrees_is_not_proof", "test_learn_vendor.py::test_a_stranger_or_a_vendor_never_creates_a_vendor_or_a_po", "test_learn_vendor.py::test_a_customers_po_never_makes_the_company_or_the_customer_a_vendor", "test_learn_vendor.py::test_an_order_not_issued_by_the_company_waits_for_a_person", "test_learn_vendor.py::test_planted_words_save_nothing", "test_learn_vendor.py::test_a_forged_po_never_adds_its_writers_address_to_a_real_vendor", "test_learn_vendor.py::test_a_vendor_the_document_does_not_print_is_dropped", "test_learn_vendor.py::test_when_the_name_and_the_address_disagree_a_person_chooses", "test_learn_vendor.py::test_a_shared_mail_service_names_nobody", "test_learn_vendor.py::test_a_failed_second_question_leaves_the_rest_as_it_was"]
+
+[[case]]
+id = "TC-LEARN-03"
+area = "Matching"
+title = "A second copy of a PO the app has is filed by itself; one that differs is shown to a person"
+priority = "High"
+kind = "automated"
+refs = ["DEC-115"]
+steps = ["Covered by the tests named (made-up mail; a stub gives the model's answer)."]
+expected = "The same PO with the same lines is filed under No order facts with a note. Any difference in a line waits on Review with the differences listed."
+tests = ["test_learn_vendor.py::test_a_copy_of_a_recorded_po_is_filed_and_a_changed_one_is_shown", "test_learn_vendor.py::test_an_unmatched_po_is_filed_when_the_same_po_arrives_by_report"]
+
+[[case]]
+id = "TC-LEARN-04"
+area = "Accept"
+title = "Accept clean documents takes only what has nothing to check, and checks each one again first"
+priority = "Critical"
+kind = "automated"
+refs = ["DEC-115"]
+steps = ["Covered by the tests named (made-up mail; a stub gives the model's answer)."]
+expected = "One press accepts the documents with no check-level flag, under the person's name. A flagged document, an unknown sender, a page that is out of date, and a second invoice that would bill too much are left for a person. A second press records nothing twice."
+tests = ["test_again.py::test_one_press_accepts_the_clean_document_and_leaves_the_flagged_one", "test_again.py::test_two_invoices_that_bill_too_much_together_are_not_both_accepted", "test_again.py::test_an_old_page_accepts_nothing_and_a_second_press_records_nothing_twice", "test_again.py::test_an_unknown_sender_is_never_clean"]
+
+[[case]]
+id = "TC-LEARN-05"
+area = "Matching"
+title = "An Unmatched document finds its PO by itself when the PO or the vendor arrives"
+priority = "High"
+kind = "automated"
+refs = ["DEC-115"]
+steps = ["Covered by the tests named (made-up mail; a stub gives the model's answer)."]
+expected = "It moves to Waiting for review, with an audit row. One a person has already filed or rejected is never brought back."
+tests = ["test_again.py::test_an_unmatched_document_finds_its_po_when_the_po_arrives", "test_again.py::test_a_document_a_person_filed_is_not_brought_back"]
+
+[[case]]
+id = "TC-LEARN-06"
+area = "Matching"
+title = "A vendor's own part number is suggested after a correction and used only after a Yes"
+priority = "Critical"
+kind = "automated"
+refs = ["DEC-115"]
+steps = ["Covered by the tests named (made-up mail; a stub gives the model's answer)."]
+expected = "Typing the PO line for a part number the app could not place suggests it once. Nothing changes until a person says Yes; then that vendor's waiting and later documents match by it, with a note. No is remembered. It can be forgotten on the vendor's page. It never applies to another vendor or to our own POs, and our own number always comes first."
+tests = ["test_vendor_parts.py::test_a_correction_is_suggested_once_and_used_only_after_a_yes", "test_vendor_parts.py::test_no_is_remembered_and_the_question_is_not_asked_again", "test_vendor_parts.py::test_forgetting_a_part_number_puts_the_question_back", "test_vendor_parts.py::test_a_part_number_belongs_to_its_vendor_only", "test_vendor_parts.py::test_what_is_never_suggested", "test_vendor_parts.py::test_our_own_number_comes_first_and_a_disagreement_goes_to_a_person", "test_vendor_parts.py::test_the_page_to_return_to_is_never_an_address"]
+
+[[case]]
+id = "TC-LEARN-07"
+area = "Health"
+title = "The silent record counts what the app would have accepted against what a person did"
+priority = "High"
+kind = "automated"
+refs = ["DEC-115"]
+steps = ["Covered by the tests named (made-up mail; a stub gives the model's answer)."]
+expected = "Each document read is counted once, by kind: accepted as read, corrected or its entry removed later, refused, accepted in one press (counted apart, because nobody opened it), still waiting, or needing a check. Nothing is accepted without a person."
+tests = ["test_silent_record.py::test_each_document_is_counted_once_by_what_a_person_did"]
+
+[[case]]
+id = "TC-LEARN-08"
+area = "Review screens"
+title = "In Chrome: a forwarded PO brings its vendor, clean documents are accepted in one press, and a part number is remembered"
+priority = "Critical"
+kind = "browser"
+refs = ["DEC-115"]
+steps = ["A colleague's forward of our made-up PO LV-7001, to a vendor the app does not have, waits on Review.", "Press Accept clean documents.", "Open the vendor under Vendors.", "Two invoices arrive that print the vendor's own part number GLX-77-B. Open the first, type line number 1 and accept it.", "Press Yes, remember.", "Wait a few seconds and open Review again (the script makes the app's look itself, because it runs the app without its clocks).", "Open the vendor again, then Health."]
+expected = "The vendor is saved with its email and postal address, and PO LV-7001 is created with the date inside the forward. After the first invoice the page asks whether to remember that GLX-77-B is our BLT-M8x40. After Yes, the second invoice has nothing to check and is offered by the button. The vendor's page lists the part number with a Forget button. Health shows the table of what the app would have accepted by itself."
+tests = ["test_vendor_parts.py::test_a_correction_is_suggested_once_and_used_only_after_a_yes"]
+
 # =====================================================================================================================
 # Defects. Logged the moment they are found (owner, 2026-11-07).
 
@@ -4843,9 +4931,9 @@ expected = "The key is accepted."
 actual = "The answer starts with a new line, so the check for `sk-ant-` refuses it and the install stops."
 cause = "deploy/install.sh prints the new line after a hidden prompt to standard output, which is where the answer is read from. TC-OPS-18 and TC-OPS-19 give the secrets with `--secrets-from`, so neither used the prompt."
 fix = "The new line goes to standard error. On the client's PC, v0.1.0 is installed with `--secrets-from` instead."
-fix_commit = "(this branch)"
+fix_commit = "5317353"
 retest = "30/12/2026, Claude: the same made-up key is accepted by the changed function. The whole installer has not been run again."
-status = "Fixed, not committed yet"
+status = "Fixed, not yet retested on a real release"
 
 [[defect]]
 id = "DEF-070"
@@ -4860,6 +4948,24 @@ expected = "The scan finishes and the position for the next scan is saved."
 actual = "Every scan of both folders fails with 'could not read the mailbox (GraphError)'. A read-only check on the PC (30/12/2026) got status 200 for both folders, with a delta link of the form users/ADDRESS/mailFolders('inbox')/messages/delta."
 cause = "src/po_dashboard/mail/graph.py accepted a next or delta link only if it began with exactly the address the app had asked for (users/ADDRESS-with-%40/mailFolders/inbox). Microsoft writes the same address its own way. The pretend Graph in the tests repeated the app's form, so no test could see it."
 fix = "The link is accepted when it names the same host, mailbox and folder in any of those forms, and only its query is used, on the app's own address; any other place is still refused. The pretend Graph now writes links as Microsoft does."
+fix_commit = "5317353"
+retest = "30/12/2026, Claude: tests/test_graph.py passes, and its new tests fail on the old code. 30/12/2026, on the client's PC with v0.1.1: the mailbox is read and the error is gone."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-071"
+found = "30/12/2026"
+found_by = "The owner, on the client's PC: the first documents sent to the real Claude"
+case = "TC-OPS-12"
+browser = "None: found on the pilot install"
+severity = "Critical"
+title = "Claude refuses every document: the form the app asks it to fill in is not one it accepts"
+steps = ["Install v0.1.1 with a real Claude key.", "Let the app read any email."]
+expected = "The document is read and waits on Review."
+actual = "All five documents landed on Failed documents with 'the model server gave no answer, even after 4 tries'. Repeated with a made-up order on 31/12/2026, Claude's reason was: Invalid schema: Enum value 'UPS' does not match declared type '['string', 'null']'."
+cause = "The carrier field listed its choices (UPS, FedEx ... or null) on a field declared as text or null. The local model's server accepts that; Claude's does not. The pretend Claude in the tests accepts any form, and no real call had been made before the pilot."
+fix = "strict_schema in src/po_dashboard/models/llm.py writes such a field as two alternatives with the same meaning. The local model's form is unchanged. A test now checks every form the app sends to Claude for this shape."
 fix_commit = "(this branch)"
-retest = "30/12/2026, Claude: tests/test_graph.py passes, and its new tests fail on the old code. Still to retest on the client's PC with the next release."
+retest = "31/12/2026, Claude: the real Claude refuses the old form and reads a made-up order with the new shape. Still to retest on the client's PC with v0.1.2."
 status = "Fixed, not committed yet"
+

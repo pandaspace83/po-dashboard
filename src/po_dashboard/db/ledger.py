@@ -29,6 +29,7 @@ class Vendor(Base):
     name: Mapped[str] = mapped_column(String(200), unique=True)
     contact_name: Mapped[str | None] = mapped_column(String(200), default=None)
     contact_email: Mapped[str | None] = mapped_column(String(254), default=None)
+    address: Mapped[str | None] = mapped_column(Text, default=None)  # postal, as printed on a PO (DEC-115)
     notes: Mapped[str | None] = mapped_column(Text, default=None)
     # Counts saves. A form carries the number it was drawn from, so a save from a stale page is refused (DEC-52).
     version: Mapped[int] = mapped_column(Integer, server_default="1")
@@ -46,6 +47,29 @@ class VendorDomain(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     vendor_id: Mapped[int] = mapped_column(ForeignKey("vendor.id", ondelete="CASCADE"), index=True)
     domain: Mapped[str] = mapped_column(String(253), unique=True)
+
+
+class VendorPart(Base):
+    """A vendor's own part number for one of our items (DEC-94, DEC-115 (3)). It counts only once a person approved
+    it. The keys are the items as compared (`extraction/matching.item_key`)."""
+
+    __tablename__ = "vendor_part"
+    __table_args__ = (
+        UniqueConstraint("vendor_id", "their_key", "our_key"),
+        CheckConstraint("state in ('proposed', 'approved', 'declined')", name="known_state"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    vendor_id: Mapped[int] = mapped_column(ForeignKey("vendor.id", ondelete="CASCADE"), index=True)
+    their_item: Mapped[str] = mapped_column(String(200))
+    their_key: Mapped[str] = mapped_column(String(200))
+    our_item: Mapped[str] = mapped_column(String(200))
+    our_key: Mapped[str] = mapped_column(String(200))
+    state: Mapped[str] = mapped_column(String(10))
+    document_id: Mapped[int | None] = mapped_column(ForeignKey("source_document.id", ondelete="SET NULL"), default=None)
+    decided_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"), default=None)
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
 
 
 class PurchaseOrder(Base):

@@ -111,7 +111,8 @@ Tables, with the fields that matter. Every table has `id`, `created_at`; accepte
 
 | Table | Holds |
 |---|---|
-| `vendor` | name, contact name and email, `vendor_domain` (many), notes |
+| `vendor` | name, contact name and email, postal address, `vendor_domain` (many), notes |
+| `vendor_part` | vendor_id, the vendor's own part number and our item, each as printed and as compared; state (proposed, approved, declined), document_id (where the correction was made), decided_by, decided_at (DEC-115, §6.5) |
 | `purchase_order` | po_number (unique), vendor_id, date_sent, currency, buyer, source (manual, csv, document, quickbooks), created_by; po_date, the PO's own date in QuickBooks from the starting load (DEC-46, migration 0003), never used as the date sent. No status column: status is computed (§5) |
 | `po_line` | po_id, line_no, item, description, ordered_qty, unit, unit_price, requested_date; customer, the customer a line is for when QuickBooks names one (DEC-46); closed_reason (received, short, cancelled), closed_at, closed_by and close_note, all empty while the line is open and all required together once it is closed by hand |
 | `mailbox` | address (lower case, unique), provider (gmail, graph, folder), location (the folder a folder mailbox reads), connected_by (emptied if that person is removed), connected_at, state (connected, needs_reconnect, disconnected), read_since (only mail from then on is read, DEC-51). Its token or secret is in the Keychain, never here. Built in PD-3.1 (migration 0004) |
@@ -422,6 +423,48 @@ rule (an earlier promised date on a first acknowledgement, say). That is why a p
 The 14b model's only misses were the per-line arrival dates on a shipment notice that gave one date for the whole
 shipment. That is why the schema has a shipment-level date (REQ-SHP-02). Four documents are too few to rely on; the
 golden set in Phase 2 re-scores it.
+
+### 6.5 Learning from email (DEC-115; built for v0.1.2, migration 0017)
+
+Everything here is plain code except one small extra question to the model. Accepting with no person stays off.
+
+**Who one of our POs is for** (`extraction/party.py`). For a document read as a purchase order that the company sent,
+the model is asked a second, separate question: who issued it, and the vendor's name, email and postal address as
+printed. The main form and its score do not change. Code then checks each value: one the document does not hold is
+dropped, the company itself is never the vendor, and a known vendor is found by email address, email domain, or name
+(ignoring "Inc.", dots and capitals). When these point at two vendors, nothing is chosen and a person decides.
+
+**When a vendor is saved with nobody asked.** All of these must hold: the message is proven to come from inside the
+company (below); the PO names the company as its issuer; it has lines; and it holds no planted instruction. Only empty
+details of a known vendor are filled in, and never an address at another domain than the vendor already has: a forged
+PO, forwarded in good faith, must not make its writer's mail look like a real vendor's. Otherwise the vendor shown on Review is saved when a person accepts the PO.
+Creating the PO itself always needs a person.
+
+**Proof of inside mail** (`intake/sender.py`). Every `X-MS-Exchange-Organization-AuthAs` header in the message must say
+`Internal`, and the mailbox must be a Microsoft 365 one. A From address alone proves nothing. Microsoft's article on
+the header firewall, written for Exchange 2013, says these headers are removed from mail that arrives from outside; no
+Microsoft page confirming it for Exchange Online was found, and it has not been checked on the client's tenant. If the
+header is missing, the app falls back to the person's Accept, with the check `sender_unproven`.
+
+**One place matches a stored document** (`extraction/stored.py`): when it is read, when it is looked at again, and when
+a person attaches it to a PO or chooses its vendor. A copy of a PO the app has, the same line for line, is filed with a
+note; any difference goes to a person.
+
+**Looking again** (`extraction/again.py`). Every five seconds the app compares a small fingerprint of the POs, the
+vendor domains and the approved part numbers. When it changed, Unmatched documents, and those waiting on a part number,
+go through the matching again. No model call; nothing is accepted.
+
+**Accept clean documents.** One press accepts the documents on the page with no check-level flag, oldest first, one
+transaction each. Each is matched again just before, because an earlier one in the same press can use up a PO line.
+
+**A vendor's part numbers** (`ledger/vendor_parts.py`). When a person types the PO line for a part number the app could
+not place, the pair is suggested once. After a Yes it counts as our item for that vendor only, with the note
+`vendor_part`; our own number always comes first, and a number that stands for two of our items on one PO goes to a
+person. It never applies to our own POs.
+
+**The silent record** (`extraction/silent_record.py`), on Health: documents that had nothing to check when read, beside
+what a person did. One accepted in the single press is counted apart, because nobody opened it and it proves nothing.
+DEC-96's gate needs this measurement.
 
 ## 7. Mail sources
 

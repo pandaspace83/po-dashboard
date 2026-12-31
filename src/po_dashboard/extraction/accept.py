@@ -25,13 +25,15 @@ from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
 from po_dashboard.db.models import AppUser
 from po_dashboard.db.types import Money
 from po_dashboard.extraction import matcher, review, schema, scoring
-from po_dashboard.extraction.matching import item_elsewhere, match_lines
+from po_dashboard.extraction import party as parties
+from po_dashboard.extraction.matching import item_elsewhere, item_lines, match_lines
 from po_dashboard.extraction.review import DEFAULT_CURRENCY, TOP_FIELDS, _message_of, _open, shown
 from po_dashboard.extraction.validate import NEEDS_TICK
-from po_dashboard.ledger import events, orders
+from po_dashboard.ledger import events, orders, vendor_parts
 from po_dashboard.ledger.errors import LedgerError, number, text
 
 LINE_KEYS = ("line_no", "item", "qty", "unit", "unit_price", "promised_date", "arrival_date", "requested_date")
+COPY_NOTE = "Same shipment as "  # starts the note on a copy filed when its twin was accepted
 MAX_LINES = 500  # the form is read only this far, whatever the model's answer holds
 SPLIT = re.compile(r"[,;\s]+")
 
@@ -70,7 +72,8 @@ def _assign(
         if elsewhere is not None:  # DEC-80: a number and a part number that disagree are never paired by Accept
             raise LedgerError(
                 f"Line {index + 1} says PO line {as_line['line_no']}, but its part number is on PO line {elsewhere}. "
-                "Type the PO line it belongs to, or tick 'Leave out'."
+                "Type the PO line it belongs to, or tick 'Leave out'. If that part number was remembered wrongly, "
+                "remove it on the vendor's page."
             )
         if matched is None or matched not in ids:
             raise LedgerError(
@@ -182,6 +185,28 @@ def _entry(
     return "invoice", invoice.id
 
 
+def _suggest_part_numbers(
+    db: Session, row: Any, answer: Mapping[str, Any], form: Mapping[str, str], actor: AppUser, client: str | None
+) -> None:
+    """A part number the app could not place, and the person did: suggest remembering it for this vendor (DEC-94). What
+    is suggested is the number the document prints and the item on the PO line the person chose."""
+    doc_type = str(answer.get("doc_type"))
+    po = db.get(PurchaseOrder, row.po_id) if row.po_id else None
+    if po is None or doc_type not in ("order_acknowledgement", "shipment_notice", "invoice"):
+        return
+    lines = [x for x in answer.get("lines") or [] if isinstance(x, Mapping)][:MAX_LINES]
+    po_lines = matcher.po_lines_for(db, po.id, doc_type)
+    alone = match_lines(lines, po_lines)
+    chosen = {line_id: n for n, line_id in _po_line_ids(db, po).items()}
+    items = {p.line_no: p.item for p in po_lines}
+    pairs = []
+    for index, line_id, _ in _assign(db, po, doc_type, form, len(lines)):
+        printed, ours = lines[index].get("item"), items.get(chosen[line_id])
+        if alone[index] != chosen[line_id] and printed and ours and not item_lines(lines[index], po_lines):
+            pairs.append((str(printed), ours))
+    vendor_parts.propose(db, po.vendor_id, pairs, document_id=row.document_id, actor=actor, client_address=client)
+
+
 def _repeats_a_shipment(db: Session, row: Any, answer: Mapping[str, Any], form: Mapping[str, str]) -> bool:
     """Whether the shipment notice, with the values in the form, repeats a shipment already recorded on its PO."""
     if str(answer.get("doc_type")) != "shipment_notice" or row.po_id is None:
@@ -207,6 +232,15 @@ def _new_po(
     message = db.get(SourceMessage, _message_of(db, row))
     if message is None or not matcher.from_company(message, matcher.own_domain_of(db, message)):
         raise LedgerError(review.PO_FROM_OUTSIDE)
+    party = parties.load(row.party)
+    new = any(f.get("flag") == matcher.VENDOR_NEW for f in json.loads(row.flags or "[]") if isinstance(f, dict))
+    # a vendor the app does not have yet is saved with the PO (DEC-115); one that was not clear is chosen by the person
+    if row.vendor_id is None and party is not None and new:
+        ours = matcher.own_domain_of(db, message)
+        sent_to = matcher.outside_addresses(message.recipients, {ours} if ours else ())
+        row.vendor_id = parties.learn(
+            db, party, sent_to, document_id=row.document_id, actor=actor, client_address=client_address
+        )
     if row.vendor_id is None:
         raise LedgerError(review.PO_NO_VENDOR)
     entries: list[orders.LineInput] = []
@@ -224,7 +258,7 @@ def _new_po(
         po_number=_field(form, "f_po_number"),
         vendor_id=row.vendor_id,
         currency=_field(form, "f_currency") or DEFAULT_CURRENCY,
-        date_sent=matcher.date_sent_of(message),
+        date_sent=matcher.date_sent_of(message, matcher.own_domain_of(db, message), party),
         buyer=None,
         lines=entries,
         source="document",
@@ -298,6 +332,9 @@ def accept(
     row.review_state, row.reviewed_by, row.reviewed_at = "accepted", actor.id, utcnow()
     row.entry_kind, row.entry_id = kind, entry_id
     row.final = _final(answer, form, needed)
+    changed = _changed(answer, form)
+    _suggest_part_numbers(db, row, answer, form, actor, client_address)
+    row.fields_changed = len(changed)
     try:
         db.flush()  # a second Accept racing this one fails here on the extraction's version, and nothing is kept
     except StaleDataError:
@@ -309,7 +346,7 @@ def accept(
         f"extraction:{row.id}",
         client_address,
         before={"state": before},
-        after={"entry": kind, "entry_id": entry_id, "changed": _changed(answer, form), "ticks": needed},
+        after={"entry": kind, "entry_id": entry_id, "changed": changed, "ticks": needed},
     )
     if kind == "shipment":
         _file_copies_of_the_shipment(
@@ -360,6 +397,6 @@ def _file_copies_of_the_shipment(
         if their_lines != recorded:  # DEC-102 (3): the same tracking number is not enough
             continue
         other.review_state, other.reviewed_by, other.reviewed_at = "rejected", actor.id, utcnow()
-        other.review_note = f"Same shipment as {accepted.filename}, filed when it was accepted."[:500]
+        other.review_note = f"{COPY_NOTE}{accepted.filename}, filed when it was accepted."[:500]
         audit(db, "extraction.reject", actor, f"extraction:{other.id}", client_address,
               before={"state": matcher.WAITING}, after={"auto": "same_shipment", "accepted": row.id})  # fmt: skip

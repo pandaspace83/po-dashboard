@@ -8,12 +8,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from sqlalchemy import func, select
 
+from po_dashboard.db.ledger import Vendor
 from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
 from po_dashboard.db.models import AppUser
 from po_dashboard.extraction import accept as accepting
-from po_dashboard.extraction import review
+from po_dashboard.extraction import again, review
 from po_dashboard.intake.store import FileStore
+from po_dashboard.ledger import vendor_parts
 from po_dashboard.ledger.errors import LedgerError, parse_seen
 from po_dashboard.pages import tables
 from po_dashboard.pages.common import CurrentUser, Db, render
@@ -39,7 +42,30 @@ def index(request: Request, db: Db, user: CurrentUser) -> HTMLResponse:
         show=show,
         titles=review.TITLES,
         counts=review.counts(db),
+        clean=[row for row, _, _ in page.rows if again.looks_clean(row)] if show == "waiting" else [],
+        parts=vendor_parts.waiting(db)[:20],
+        pressed={k: _count(request.query_params.get(k)) for k in ("accepted", "left")},
     )
+
+
+def _count(raw: str | None) -> int:
+    """A small number from the address, for the line that says what happened; anything else is 0."""
+    return int(raw) if raw and raw.isascii() and raw.isdigit() and len(raw) < 5 else 0
+
+
+@router.post("/accept-clean", response_class=HTMLResponse, response_model=None)
+async def accept_clean(request: Request, db: Db, user: CurrentUser) -> Response:
+    """Accept every document the page showed with nothing to check (DEC-115 (5)); each is checked again first."""
+    shown: list[tuple[int, int]] = []
+    for value in (await request.form()).getlist("doc")[: tables.PAGE_SIZE]:
+        ident, _, version = value.partition(":") if isinstance(value, str) else ("", "", "")
+        if ident.isascii() and ident.isdigit() and version.isascii() and version.isdigit():
+            shown.append((int(ident), int(version)))
+    client = request.client.host if request.client else None
+    done = again.accept_clean(db, _store(request), shown, user, client)
+    if done.accepted:
+        alerts.refresh_quietly(db)
+    return RedirectResponse(f"/review?accepted={done.accepted}&left={done.left}", status_code=303)
 
 
 def _message_page(
@@ -49,7 +75,11 @@ def _message_page(
     if found is None:
         raise HTTPException(404)
     message, documents = found
-    return render(request, "review_message.html", user, status, message=message, documents=documents, error=error)
+    vendors = db.scalars(select(Vendor).order_by(func.lower(Vendor.name))).all() if any(
+        d.can_choose_vendor for d in documents) else []  # fmt: skip
+    return render(request, "review_message.html", user, status, message=message, documents=documents, error=error,
+                  vendors=vendors,
+                  parts=vendor_parts.waiting(db, document_ids=[d.document.id for d in documents]))  # fmt: skip
 
 
 @router.get("/message/{message_id}", response_class=HTMLResponse)
@@ -127,6 +157,17 @@ def attach(
     def act() -> None:
         found = review.find_po(db, po_id, po_number)
         review.attach(db, _store(request), extraction_id, parse_seen(version), found, user)
+
+    return _then(db, request, user, extraction_id, act, lambda message_id: f"/review/message/{message_id}")
+
+
+@router.post("/{extraction_id}/vendor", response_class=HTMLResponse, response_model=None)
+def choose_vendor(
+    request: Request, db: Db, user: CurrentUser, extraction_id: int, version: Annotated[str, Form()] = "",
+    vendor_id: Annotated[str, Form()] = "",
+) -> Response:  # fmt: skip
+    def act() -> None:
+        review.choose_vendor(db, _store(request), extraction_id, parse_seen(version), vendor_id, user)
 
     return _then(db, request, user, extraction_id, act, lambda message_id: f"/review/message/{message_id}")
 
