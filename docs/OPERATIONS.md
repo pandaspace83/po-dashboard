@@ -116,7 +116,8 @@ for 30 minutes.
 ## 7. Update (PD-6.5)
 
 `git pull`, then restart the service. **Run exactly one copy of the app**: the scanner, the SQLite file and the held upload previews all assume a single process, and a second copy would break them. On start the app backs up the database (§6), then applies migrations. If a migration
-fails the app does not start and says why; restore the backup and report it. After an update, reload each open tab once
+fails the app does not start and says why; restore the backup and report it. An older version refuses a database that a
+newer one has changed, so after a release with a migration there is no going back by image alone (DEF-073). After an update, reload each open tab once
 with Cmd-Shift-R (Safari: Cmd-Option-R) so the browser picks up the new stylesheet and script.
 
 ## 8. Moving to another machine
@@ -309,8 +310,8 @@ Status: `[ ]` open, `[x]` done and checked. **Written 2026-12-04. A1 to A5 ticke
 
 | # | Check | How we know | Who | Status |
 |---|---|---|---|---|
-| B1 | The app is registered by the client's administrator with a certificate and **no permission in Entra at all** (the default `User.Read` removed); its only access is the Exchange role `Application Mail.Read`, scoped in B2. | The registration's API permissions list is empty; the certificate is listed with the expected thumbprint. | Client's admin | [ ] |
-| B2 | An Exchange access policy limits that registration to the purchasing mailbox. | `po-dashboard mailbox check --mailbox <purchasing> --other <another mailbox>` exits 0: the own mailbox reads and the other is refused. **Run on the PC; keep the output.** | Owner + admin | [ ] |
+| B1 | The app is registered by the client's administrator with a certificate and **no permission in Entra at all** (the default `User.Read` removed); its only access is the Exchange role `Application Mail.Read`, scoped in B2. | The registration's API permissions list is empty; the certificate is listed with the expected thumbprint. | Client's admin | [x] 2026-12-30, owner + admin (list empty, thumbprints match) |
+| B2 | An Exchange access policy limits that registration to the purchasing mailbox. | `po-dashboard mailbox check --mailbox <purchasing> --other <another mailbox>` exits 0: the own mailbox reads and the other is refused. **Run on the PC; keep the output.** | Owner + admin | [x] 2026-12-30, owner (the installer's own check passed) |
 | B3 | The certificate's private key is in the secrets folder only, and the client holds a copy of the key and its renewal date. | `ls -l /run/secrets` shows mode 0400 owned by the app; the renewal date is in the client's calendar. | Client's admin | [ ] |
 
 **The visit, in order:** this list is in the order things are done (the printable sheet was dropped, owner 2026-12-28). Two orders matter: systemd and Docker Engine go in **before** `install.sh` (it checks Docker first), and the tailnet's DNS name is read from Tailscale's admin console **before** `install.sh` (its `--host` is `po-dashboard.<tailnet name>`). The client's CFO sits in and signs in; Microsoft 365 steps need a Global Administrator (or Application plus Exchange Administrator).
@@ -324,6 +325,10 @@ Look at the price list again on the day of the visit; if it changed, change `eva
 **On the client's PC since 2026-12-30:** `v0.1.1`, digest `ghcr.io/pandaspace83/po-dashboard@sha256:4a2b61639e1d0e582a9b2e6e9f0a1adea2652f22dfb16d7d73008354e0e17cf0`.
 
 **Published 2026-12-31, not yet on the client's PC:** `v0.1.2` (DEC-115, DEF-071), digest `ghcr.io/pandaspace83/po-dashboard@sha256:35962280a4f4f81a6d5d0fb3f3a88486852b1bf9ff0bcc88dc4157eb32e5e30b`, built from `96be0d5`. Install it with `--image` set to exactly that when someone is at the PC, then press Retry on the documents that failed there (nobody presses Dismiss).
+
+**Never use `support.sh rollback` after installing v0.1.2 (DEF-073).** v0.1.2 changes the database, and v0.1.1 refuses to start on a changed one. Run `backup-now` before the install; if the install goes wrong, leave it as it is and call the owner. Going back means restoring the safety copy the app makes before the change.
+
+**Still open after the visit (2026-12-30):** C5, automatic start (DEF-074, DEF-075); until then the app's Windows account stays signed in with Ubuntu open. Also A7 (not needed, DEC-113), B3, C1, C4, C6, all of D and E, and the soak.
 
 **The first pilot image (2026-12-28):** `v0.1.0`, digest `ghcr.io/pandaspace83/po-dashboard@sha256:0febce2d36b03379e7091c0b9752f8807a0c44845be7a891c0216b106d61e3e9`. Install with `--image` set to exactly that, never to the tag.
 
@@ -348,8 +353,8 @@ If B1 to B3 cannot be finished on the day, start with a folder of `.eml` files a
 |---|---|---|---|---|
 | C1 | The PC is Windows 11, on all the time, with 32 GB or the memory the app needs, disk encrypted (BitLocker or the Windows equivalent) and Windows Update on. | System info; the encryption screen. | Owner | [ ] |
 | C6 | **Before C2:** WSL belongs to a Windows account kept for the app only: a local account with a strong password, not an administrator, that nobody uses for email, browsing or daily work. That account can become root inside Linux (`wsl -u root`, no password), so whoever controls it, or can reset its password (any administrator of the PC), reaches the secrets and all the data; keep the PC's administrators to the few who need it. An administrator turns on the WSL feature; then, signed in as this account, install Ubuntu and run C2 to C4 there; `register-keep-wsl-task.ps1 -Account <PC>\<account>` makes the task run as it. | `check-after-restart.ps1` says the task's account is not an administrator; signed in as anyone else, `wsl -l` lists no Ubuntu. | Owner + client's admin | [ ] |
-| C2 | WSL2 with Ubuntu and systemd on; `/etc/wsl.conf` has `automount` off (Linux cannot see C: and QuickBooks), `interop` off and `mountFsTab` on. | In WSL: `ls /mnt/c` is empty or missing; `ls /proc/sys/fs/binfmt_misc` has no WSLInterop entry. | Owner | [ ] |
-| C3 | Docker Engine (not Docker Desktop) runs in WSL; the app and reader containers start from the pinned image. | `docker ps` shows both healthy; the image digest is the one written in the install notes. | Owner | [ ] |
+| C2 | WSL2 with Ubuntu and systemd on; `/etc/wsl.conf` has `automount` off (Linux cannot see C: and QuickBooks), `interop` off and `mountFsTab` on. | In WSL: `ls /mnt/c` is empty or missing; `ls /proc/sys/fs/binfmt_misc` has no WSLInterop entry. | Owner | [x] 2026-12-30, owner (C: not visible, the install script's checks passed) |
+| C3 | Docker Engine (not Docker Desktop) runs in WSL; the app and reader containers start from the pinned image. | `docker ps` shows both healthy; the image digest is the one written in the install notes. | Owner | [x] 2026-12-30, owner (v0.1.1, both healthy) |
 | C4 | The app is reached only over Tailscale, signed in with the client's Microsoft accounts. **Never Funnel**, no router port forwarded. Set up with `deploy/tailscale-setup.sh`; the administrator's part is in `docs/TAILSCALE.md`. | From a laptop on the tailnet the page opens; from a phone off the tailnet it does not; `tailscale funnel status` shows off; the app listens on 127.0.0.1 only, and Windows itself cannot open it: `localhostForwarding=false` in the WSL account's `.wslconfig` (set by `register-keep-wsl-task.ps1`; `check-after-restart.ps1` checks it). Someone who wants the app on the PC itself installs Tailscale on Windows too. | Owner | [ ] |
 | C5 | After a Windows restart, with nobody signed in, everything comes back by itself, including after an update restart. The scheduled task is made once by `deploy/windows/register-keep-wsl-task.ps1`; `deploy/windows/check-after-restart.ps1` is the check. | Restart the PC, wait 10 minutes, open the page from a laptop. Do it twice. | Owner | [ ] |
 

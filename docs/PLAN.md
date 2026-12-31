@@ -824,6 +824,33 @@ first parts of PD-10.3 to PD-10.6 and PD-10.8. Accepting without a person (PD-10
   scenarios with screenshots on one test PO; the full Open POs report uploaded weekly.
   Written 2026-12-31. Left: the owner's read-through.
 
+## Feedback for future installations (owner, 2026-12-30, from the first install; recorded 2026-12-31)
+
+**Recorded, not planned: nothing here changes v0.1.2.** Each line becomes a task only after the owner's go-ahead.
+
+- **FB-1 Too much work for the administrator.** The steps were clear, but there were too many.
+- **FB-2 It must work without an administrator present.** When someone who is not technical (an owner or a CFO) has to do
+  the steps, the client's confidence is lost at once.
+- **FB-3 An easy, smooth install with few steps.** Two ways. **Chosen 2026-12-31 (owner): (b), for every future client
+  (DEC-116).** Not started; it waits for the owner's go-ahead.
+  - **(a) One script, run once,** that does everything itself, including switching between the Windows accounts. People set
+    only the passwords, or the script makes strong, unique ones.
+  - **(b) Fully web-based:** nobody at the client installs anything.
+- **FB-4 No backups to set up.** The client sees the mailbox as the copy. Find a workaround for the backup folder and the
+  backup password the install asks for.
+- **FB-5 The app still says Gmail** where it should say Microsoft 365 (DEF-076).
+
+**Claude's notes for when this is planned (not decisions):**
+
+- (b) answers FB-1 to FB-4 together, and most of it is built: Track B (PT-B.1 to PT-B.3), paused since 2026-12-28. Left are
+  PT-B.3.5 (security review), PT-B.4 (rehearsal with made-up data) and PT-B.5 (the package). Someone still sets up and pays for the server.
+- With (a) or (b), an administrator of the client's Microsoft 365 must still approve the app's access to the one mailbox. It can be
+  made shorter, not removed.
+- For (a): a password the script makes must be shown once and kept by the client; DEF-074 and DEF-075 are part of it.
+- FB-4: the mailbox does not hold what people did in the app (accepted, corrected, typed, uploaded, accounts). Ideas:
+  automatic backups with nothing to type (the server in (b) has them), or an install that runs without backups after the
+  client is told, in writing, what a broken PC would lose.
+
 ## Phase 10: Email only: the app does the heavy lifting (owner, 2026-12-02)
 
 Goal: everything comes from the mailbox (DEC-88). The app reads each email completely, tells our POs from vendor replies
