@@ -211,8 +211,10 @@ until Create is pressed. The app's own import file uploaded on **Load from Quick
 What it does: currency USD, unit EA; the QuickBooks date is kept as the **PO date (QuickBooks)** and the date sent is left
 empty, so the app does not flag a missing acknowledgement it never had the chance to see; a customer named on a line is
 shown as "· for <customer>"; a line partly received gets "received N per QuickBooks export of <date>". What it never
-does: create vendors, change a PO already in the app, read `Other 1`, `Print` or the delivery dates (those come from
-emails), or close anything. Closing from the weekly export waits for OPEN-20.
+does: create vendors, change a PO already in the app, or read `Other 1`, `Print` or the delivery dates (those come from
+emails). What it closes (DEC-104): the report is the final word on what is open, so an open PO, or a line of one, that is
+not on the uploaded report is closed as soon as **Show what it would do** is pressed, with no preview. A PO dated after the
+report is left open, a file with an unreadable row closes nothing, and a closed line can be reopened with a reason.
 
 
 ## 15a. Customer orders (PD-8.2)
@@ -319,7 +321,9 @@ $2 in and $10 out per million tokens) the daily ceiling is a few dollars at most
 own key at the PC (it is asked for without echo). The app refuses to start on any other provider, a non-Claude model, a missing effort or a missing ceiling (TC-OPS-07, TC-OPS-12).
 Look at the price list again on the day of the visit; if it changed, change `evals/prices.toml` first.
 
-**On the client's PC since 2026-12-30:** `v0.1.1`, digest `ghcr.io/pandaspace83/po-dashboard@sha256:4a2b61639e1d0e582a9b2e6e9f0a1adea2652f22dfb16d7d73008354e0e17cf0`. The next is `v0.1.2` (DEC-115); its digest is recorded here once it is published.
+**On the client's PC since 2026-12-30:** `v0.1.1`, digest `ghcr.io/pandaspace83/po-dashboard@sha256:4a2b61639e1d0e582a9b2e6e9f0a1adea2652f22dfb16d7d73008354e0e17cf0`.
+
+**Published 2026-12-31, not yet on the client's PC:** `v0.1.2` (DEC-115, DEF-071), digest `ghcr.io/pandaspace83/po-dashboard@sha256:35962280a4f4f81a6d5d0fb3f3a88486852b1bf9ff0bcc88dc4157eb32e5e30b`, built from `96be0d5`. Install it with `--image` set to exactly that when someone is at the PC, then press Retry on the documents that failed there (nobody presses Dismiss).
 
 **The first pilot image (2026-12-28):** `v0.1.0`, digest `ghcr.io/pandaspace83/po-dashboard@sha256:0febce2d36b03379e7091c0b9752f8807a0c44845be7a891c0216b106d61e3e9`. Install with `--image` set to exactly that, never to the tag.
 

@@ -76,7 +76,8 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-068](#def-068) | 22/12/2026 | [TC-OPS-15](TEST_CASES.md#tc-ops-15) | High | The nightly backups never trim old copies: every night's copy is kept for ever, not 35 | Fixed and retested |
 | [DEF-069](#def-069) | 30/12/2026 | [TC-OPS-18](TEST_CASES.md#tc-ops-18) | High | The installer refuses a valid Anthropic key typed at its hidden prompt | Fixed, not yet retested on a real release |
 | [DEF-070](#def-070) | 30/12/2026 | [TC-OPS-11](TEST_CASES.md#tc-ops-11) | Critical | No mail is read from a real Microsoft 365 mailbox: the app refuses Microsoft's own link to the next read | Fixed and retested |
-| [DEF-071](#def-071) | 30/12/2026 | [TC-OPS-12](TEST_CASES.md#tc-ops-12) | Critical | Claude refuses every document: the form the app asks it to fill in is not one it accepts | Fixed, not committed yet |
+| [DEF-071](#def-071) | 30/12/2026 | [TC-OPS-12](TEST_CASES.md#tc-ops-12) | Critical | Claude refuses every document: the form the app asks it to fill in is not one it accepts | Fixed, waiting for the owner's retest |
+| [DEF-072](#def-072) | 31/12/2026 | [TC-ACC-09](TEST_CASES.md#tc-acc-09) | Low | An accepted document still says No PO line matched when a person typed the line number | Open |
 
 <a id="def-001"></a>
 
@@ -1708,7 +1709,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-071: Claude refuses every document: the form the app asks it to fill in is not one it accepts
 
-**Found:** 30/12/2026 by The owner, on the client's PC: the first documents sent to the real Claude · **Case:** TC-OPS-12 · **Browser:** None: found on the pilot install · **Severity:** Critical · **Status:** Fixed, not committed yet
+**Found:** 30/12/2026 by The owner, on the client's PC: the first documents sent to the real Claude · **Case:** TC-OPS-12 · **Browser:** None: found on the pilot install · **Severity:** Critical · **Status:** Fixed, waiting for the owner's retest
 
 **Steps to reproduce**
 
@@ -1721,6 +1722,29 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** The carrier field listed its choices (UPS, FedEx ... or null) on a field declared as text or null. The local model's server accepts that; Claude's does not. The pretend Claude in the tests accepts any form, and no real call had been made before the pilot.
 
-**Fix:** strict_schema in src/po_dashboard/models/llm.py writes such a field as two alternatives with the same meaning. The local model's form is unchanged. A test now checks every form the app sends to Claude for this shape. Commit (this branch).
+**Fix:** strict_schema in src/po_dashboard/models/llm.py writes such a field as two alternatives with the same meaning. The local model's form is unchanged. A test now checks every form the app sends to Claude for this shape. Commit 96be0d5.
 
-**Retest:** 31/12/2026, Claude: the real Claude refuses the old form and reads a made-up order with the new shape. Still to retest on the client's PC with v0.1.2.
+**Retest:** 31/12/2026, Claude: the real Claude refuses the old form and reads a made-up order with the new shape. Released in v0.1.2 the same day. Still to retest on the client's PC.
+
+
+<a id="def-072"></a>
+
+## DEF-072: An accepted document still says No PO line matched when a person typed the line number
+
+**Found:** 31/12/2026 by Claude, while making the pictures for the client's guide · **Case:** TC-ACC-09 · **Browser:** Chrome · **Severity:** Low · **Status:** Open
+
+**Steps to reproduce**
+
+1. Open a document whose item is the vendor's own code and that states no line number.
+2. Type the PO line number and press Accept.
+3. Open the document again.
+
+**Expected:** The line shows the PO line it was recorded on.
+
+**Actual:** The entry is recorded on the right PO line, but the document's page says No PO line matched. Repeated on 31/12/2026 with a temporary test and made-up data.
+
+**Cause:** The accepted values are kept as text, so the line number is '1', and the matcher takes only a whole number (_stated in src/po_dashboard/extraction/matching.py). The page then matches on the item alone. TC-ACC-09 covers a retyped item, not a typed line number.
+
+**Fix:** Not fixed yet: the page only, no record is wrong. For the release after v0.1.2, with a test that types the line number. Not committed yet.
+
+**Retest:** Not yet.
