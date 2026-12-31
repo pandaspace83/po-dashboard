@@ -819,8 +819,10 @@ first parts of PD-10.3 to PD-10.6 and PD-10.8. Accepting without a person (PD-10
 - [x] LE-6 (2026-12-31) "Accept all clean documents" on Review.
 - [x] LE-7 (2026-12-31) The silent record of what the app would have accepted, with a report per kind of document.
 - [ ] LE-8 Test cases, Chrome evidence, security review, release v0.1.2; installed when someone is at the client's PC.
+  Released 2026-12-31 (digest in OPERATIONS 17). Left: the install, and the retest of DEF-071 there.
 - [ ] LE-9 The client's guide (Word and PDF, laptop only): preparing the vendor and PO files, every screen, and test
   scenarios with screenshots on one test PO; the full Open POs report uploaded weekly.
+  Written 2026-12-31. Left: the owner's read-through.
 
 ## Phase 10: Email only: the app does the heavy lifting (owner, 2026-12-02)
 
