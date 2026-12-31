@@ -2899,13 +2899,13 @@ result = "22/12/2026, Claude: the tests pass, and each of six deliberate breaks 
 [[case]]
 id = "TC-OPS-28"
 area = "Operations"
-title = "The backup template lets in only the server's subnet, keeps point-in-time restore, reports a missed backup and any change to its protection, and has no shared key"
+title = "The backup template lets in only the server's subnet, keeps point-in-time restore, reports a missed backup, deleted backups and any change to its protection, and has no shared key"
 priority = "Critical"
 kind = "automated"
 refs = ["GL-7", "PT-B.3.3", "DEC-111", "OPEN-59", "OPEN-61", "ARCHITECTURE 19.5", "ARCHITECTURE 19.8"]
 steps = ["uv run pytest tests/test_azure_template.py (needs the Bicep command; CI requires it)", "Undo each of the main settings in backup.bicep and main.bicep in turn (shared key, the subnet rule, change feed, the logged category, the alert's operator, the storage service endpoint, a watched operation) and run the tests again."]
-expected = "main.bicep puts a Microsoft.Storage service endpoint on the server's subnet beside the Key Vault's and outputs its id. backup.bicep lets in that subnet only (default action Deny, no bypass), takes the address list empty by default, and has no shared-key parameter: the account is written with shared key off. The blob service has versioning, change feed and point-in-time restore one day shorter than soft delete, for the container as well. The account's write log (and no other category) goes to a Log Analytics workspace with a daily cap; a log search alert every 15 minutes fires when no successful write was seen for 36 hours and counts a missing log as no writes; the activity log alert reports changes to the account, its blob service, lifecycle rule, lock, roles, log setting, alert and workspace, and a restore. Each alert has an action group with the named people. The server still holds one role on one container and nothing that reads or leaks a key."
-tests = ["test_azure_template.py::test_only_the_servers_subnet_is_let_in_and_the_server_has_a_way_there", "test_azure_template.py::test_a_wiped_container_can_be_brought_back_in_one_step", "test_azure_template.py::test_a_night_without_a_backup_is_reported_from_a_log_the_server_cannot_reach", "test_azure_template.py::test_anyone_turning_the_protection_or_the_alerts_off_is_reported", "test_azure_template.py::test_the_backup_template_still_gives_the_server_no_more_than_one_container", "test_azure_template.py::test_the_backup_storage_cannot_be_reached_or_damaged_from_the_server"]
+expected = "main.bicep puts a Microsoft.Storage service endpoint on the server's subnet beside the Key Vault's and outputs its id. backup.bicep lets in that subnet only (default action Deny, no bypass), takes the address list empty by default, and has no shared-key parameter: the account is written with shared key off. The blob service has versioning, change feed and point-in-time restore one day shorter than soft delete, for the container as well. No rule removes old versions (DEF-077). The account's write and delete log (never reads) goes to a Log Analytics workspace with a daily cap; a log search alert every 15 minutes fires when no successful write was seen for 36 hours and counts a missing log as no writes; a second fires when the container, or 50 or more backup files, was deleted within a day; both email once a day; the activity log alert reports changes to the account, its blob service, lifecycle rule, lock, roles, log setting, alert and workspace, and a restore. Each alert has an action group with the named people. The server still holds one role on one container and nothing that reads or leaks a key."
+tests = ["test_azure_template.py::test_only_the_servers_subnet_is_let_in_and_the_server_has_a_way_there", "test_azure_template.py::test_a_wiped_container_can_be_brought_back_in_one_step", "test_azure_template.py::test_a_night_without_a_backup_is_reported_from_a_log_the_server_cannot_reach", "test_azure_template.py::test_anyone_turning_the_protection_or_the_alerts_off_is_reported", "test_azure_template.py::test_the_backup_template_still_gives_the_server_no_more_than_one_container", "test_azure_template.py::test_the_backup_storage_cannot_be_reached_or_damaged_from_the_server", "test_azure_template.py::test_a_server_that_deletes_the_backups_and_keeps_writing_is_reported", "test_azure_template.py::test_a_new_role_a_command_or_a_disk_copy_on_the_server_is_reported"]
 result = "23/12/2026, Claude: the tests pass, and each of seven deliberate breaks fails them. Both templates compile and lint with no warning (Bicep 0.49.2). Not proved here, only at the rehearsal (PT-B.4): that Azure accepts the cross-subscription subnet rule, that change feed and point-in-time restore work together, that the log reaches the workspace, and that the alert fires and does not fire early."
 
 [[case]]
@@ -5053,3 +5053,88 @@ fix = "Not fixed yet (v0.1.2 stays as it is). For the next version: with a Micro
 fix_commit = ""
 retest = "Not yet."
 status = "Open"
+
+[[defect]]
+id = "DEF-077"
+found = "31/12/2026"
+found_by = "Claude, the security review PT-B.3.5"
+case = "TC-OPS-28"
+browser = "None: found by reading the code"
+severity = "High"
+title = "The rule that removes old versions of the backups would undo the 35-day protection"
+steps = ["Read backup.bicep's lifecycle rule beside Microsoft's page on how a version's age is counted."]
+expected = "A backup file that a stolen server deletes can be brought back for 35 days."
+actual = "Azure counts a version's age from its first write. A file older than 35 days that is deleted today becomes a version that is already too old, and the rule removes it at its next run. It would then be only soft-deleted, outside what Microsoft says point-in-time restore uses."
+cause = "The rule was written as if the age started when the file was replaced or deleted."
+fix = "The rule is removed. Pruned files stay as versions; the budget alert watches the cost."
+fix_commit = ""
+retest = "31/12/2026, Claude: the template has no such rule, and putting one back fails the test. Bringing deleted files back on real Azure is the rehearsal's proof (PT-B.4)."
+status = "Fixed, waiting for the rehearsal (PT-B.4)"
+
+[[defect]]
+id = "DEF-078"
+found = "31/12/2026"
+found_by = "Claude, the security review PT-B.3.5"
+case = "TC-OPS-28"
+browser = "None: found by reading the code"
+severity = "Medium"
+title = "The missed-backup alert uses a window Azure does not list, and would email every 15 minutes"
+steps = ["Compare the alert's windowSize with the values the Terraform provider for Azure documents."]
+expected = "Azure accepts the template, and a missed backup sends one email a day."
+actual = "The window is 36 hours; the listed values go from 24 to 48. The rule does not close itself and had no pause, so it could notify at every 15-minute check."
+cause = "Bicep checks only that the window is text, and nothing has been deployed yet."
+fix = "The window is 48 hours and the query looks back 36; actions pause for a day after each email. That Azure accepts it is the rehearsal's proof."
+fix_commit = ""
+retest = "31/12/2026, Claude: the template compiles and lints clean, and the old window fails the test. That Azure accepts it and emails once a day is the rehearsal's proof (PT-B.4)."
+status = "Fixed, waiting for the rehearsal (PT-B.4)"
+
+[[defect]]
+id = "DEF-079"
+found = "31/12/2026"
+found_by = "Claude, the security review PT-B.3.5"
+case = "TC-OPS-28"
+browser = "None: found by reading the code"
+severity = "High"
+title = "A stolen server that deletes the backups and keeps writing raises no alert"
+steps = ["Follow what is logged when a blob or the container is deleted straight at the storage, with the server's own identity."]
+expected = "Both people are told in time to bring the copies back."
+actual = "Only writes were logged, so deletes left no trace, and the missed-backup alert stays quiet while anything is written. Changes to the alerts' own email list, a new role on the Key Vault, Run Command and disk copies were not reported either."
+cause = "The alerts were designed for a backup that stops, not for one that is destroyed."
+fix = "Deletes are logged and have their own alert; both change alerts watch the operations that were missing."
+fix_commit = ""
+retest = "31/12/2026, Claude: undoing the log, the alert or a watched operation each fails a test. That the emails arrive is the rehearsal's proof (PT-B.4)."
+status = "Fixed, waiting for the rehearsal (PT-B.4)"
+
+[[defect]]
+id = "DEF-080"
+found = "31/12/2026"
+found_by = "Claude, the security review PT-B.3.5"
+case = "TC-OPS-27"
+browser = "None: found by reading the code"
+severity = "Medium"
+title = "A restore from the nightly copies unpacks into memory"
+steps = ["Read restore_from_restic beside compose.yaml, where /tmp is a tmpfs."]
+expected = "A restore of any size that fits on the data disk works."
+actual = "The copy is unpacked in /tmp, which is the container's memory: a few gigabytes of originals would fill it and the restore would fail on the day it is needed. The pilot is the same (v0.1.2 and before)."
+cause = "The scratch folder was left at Python's default place."
+fix = "The copy is unpacked in the target folder, on the data disk, and removed at the end. In the next version; v0.1.2 is unchanged."
+fix_commit = ""
+retest = "31/12/2026, Claude: the test fails on the old code. scripts/azure_backup_check.sh restores in the real container with the new code. A copy larger than memory was not tried."
+status = "Fixed and retested"
+
+[[defect]]
+id = "DEF-081"
+found = "31/12/2026"
+found_by = "Claude, the security review PT-B.3.5"
+case = "TC-OPS-29"
+browser = "None: found by reading the code"
+severity = "High"
+title = "The runbook's steps after a break-in would lock the app out of its own backups"
+steps = ["Follow OPERATIONS section 20 A and D for a stolen server."]
+expected = "The steps stop the thief and keep the copies readable."
+actual = "They said to change the Key Vault's secrets, which includes the backup password: with a new one no copy can be read and every night fails. They also did not take away the server's right to the backups, and a sign-in already given outlives a stopped server."
+cause = "The two parts of the page were written separately; part C says the password must stay the same."
+fix = "A new part F gives the order: remove the server's role, stop it, change every secret except the backup password, then check and restore."
+fix_commit = ""
+retest = "31/12/2026, Claude: a test holds both steps in the page. The commands are walked at the rehearsal (PT-B.4)."
+status = "Fixed, waiting for the rehearsal (PT-B.4)"

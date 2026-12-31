@@ -283,7 +283,9 @@ def restore_from_restic(
         raise OffsiteError("a snapshot is 'latest' or its id")
     if (data_dir / backup.DB_NAME).exists() or (data_dir / backup.ORIGINALS).exists():
         raise OffsiteError("that data folder already has a database or stored originals: restore into an empty one")
-    with tempfile.TemporaryDirectory(prefix="po-restore-") as scratch:
+    # On the data disk, where it is going: in the container /tmp is memory, too small for years of originals (DEF-080)
+    backup.private_folder(data_dir, data_dir)
+    with tempfile.TemporaryDirectory(prefix=".po-restore-", dir=data_dir) as scratch:
         _restic(repo, password, ["restore", snapshot, "--target", scratch], run, step="restore the copy")
         found = sorted(Path(scratch).rglob(backup.MANIFEST))
         if len(found) != 1:

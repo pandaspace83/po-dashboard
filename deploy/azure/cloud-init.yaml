@@ -150,7 +150,7 @@ write_files:
     permissions: "0644"
     content: |
       [Unit]
-      Description=Only root may ask Azure for the server's identity (ARCHITECTURE 19.4)
+      Description=Only root and the app's user may ask Azure for the server's identity (ARCHITECTURE 19.4)
       Before=docker.service
 
       [Service]

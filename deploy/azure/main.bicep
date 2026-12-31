@@ -558,6 +558,16 @@ var watchedOperations = [
   'Microsoft.KeyVault/vaults/delete'
   'Microsoft.Authorization/locks/write'
   'Microsoft.Authorization/locks/delete'
+  'Microsoft.Authorization/roleAssignments/write' // someone new who may read the Key Vault
+  'Microsoft.Authorization/roleAssignments/delete'
+  'Microsoft.Compute/virtualMachines/runCommand/action' // root on the server: the administrator's way in
+  'Microsoft.Compute/virtualMachines/extensions/write' // another way to run a program as root
+  'Microsoft.Compute/disks/write' // the data disk's network access
+  'Microsoft.Compute/snapshots/write' // a copy of the data disk
+  'Microsoft.Insights/activityLogAlerts/write'
+  'Microsoft.Insights/activityLogAlerts/delete'
+  'Microsoft.Insights/actionGroups/write'
+  'Microsoft.Insights/actionGroups/delete'
 ]
 
 resource changeAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' = {
@@ -565,7 +575,7 @@ resource changeAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' = {
   location: 'global'
   tags: tags
   properties: {
-    description: 'Someone changed the network rule, the server, the Key Vault or a lock.'
+    description: 'Someone changed the network rule, the server, the Key Vault, a lock, a role or the alerts, copied a disk, or ran a command on the server.'
     enabled: true
     scopes: [resourceGroup().id]
     condition: {

@@ -82,6 +82,11 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-074](#def-074) | 30/12/2026 | [TC-OPS-22](TEST_CASES.md#tc-ops-22) | High | After a Windows restart the app does not come back: the scheduled task never runs | Open |
 | [DEF-075](#def-075) | 30/12/2026 | [TC-OPS-22](TEST_CASES.md#tc-ops-22) | Medium | The start-up task cannot write its own log | Open |
 | [DEF-076](#def-076) | 30/12/2026 | [TC-OPS-11](TEST_CASES.md#tc-ops-11) | Medium | With a Microsoft 365 mailbox connected, the app still talks about Gmail and Google | Open |
+| [DEF-077](#def-077) | 31/12/2026 | [TC-OPS-28](TEST_CASES.md#tc-ops-28) | High | The rule that removes old versions of the backups would undo the 35-day protection | Fixed, waiting for the rehearsal (PT-B.4) |
+| [DEF-078](#def-078) | 31/12/2026 | [TC-OPS-28](TEST_CASES.md#tc-ops-28) | Medium | The missed-backup alert uses a window Azure does not list, and would email every 15 minutes | Fixed, waiting for the rehearsal (PT-B.4) |
+| [DEF-079](#def-079) | 31/12/2026 | [TC-OPS-28](TEST_CASES.md#tc-ops-28) | High | A stolen server that deletes the backups and keeps writing raises no alert | Fixed, waiting for the rehearsal (PT-B.4) |
+| [DEF-080](#def-080) | 31/12/2026 | [TC-OPS-27](TEST_CASES.md#tc-ops-27) | Medium | A restore from the nightly copies unpacks into memory | Fixed and retested |
+| [DEF-081](#def-081) | 31/12/2026 | [TC-OPS-29](TEST_CASES.md#tc-ops-29) | High | The runbook's steps after a break-in would lock the app out of its own backups | Fixed, waiting for the rehearsal (PT-B.4) |
 
 <a id="def-001"></a>
 
@@ -1840,3 +1845,108 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Fix:** Not fixed yet (v0.1.2 stays as it is). For the next version: with a Microsoft 365 mailbox, no Connect card, no Gmail setting, and neutral words for where mail is stored. Not committed yet.
 
 **Retest:** Not yet.
+
+
+<a id="def-077"></a>
+
+## DEF-077: The rule that removes old versions of the backups would undo the 35-day protection
+
+**Found:** 31/12/2026 by Claude, the security review PT-B.3.5 · **Case:** TC-OPS-28 · **Browser:** None: found by reading the code · **Severity:** High · **Status:** Fixed, waiting for the rehearsal (PT-B.4)
+
+**Steps to reproduce**
+
+1. Read backup.bicep's lifecycle rule beside Microsoft's page on how a version's age is counted.
+
+**Expected:** A backup file that a stolen server deletes can be brought back for 35 days.
+
+**Actual:** Azure counts a version's age from its first write. A file older than 35 days that is deleted today becomes a version that is already too old, and the rule removes it at its next run. It would then be only soft-deleted, outside what Microsoft says point-in-time restore uses.
+
+**Cause:** The rule was written as if the age started when the file was replaced or deleted.
+
+**Fix:** The rule is removed. Pruned files stay as versions; the budget alert watches the cost. Not committed yet.
+
+**Retest:** 31/12/2026, Claude: the template has no such rule, and putting one back fails the test. Bringing deleted files back on real Azure is the rehearsal's proof (PT-B.4).
+
+
+<a id="def-078"></a>
+
+## DEF-078: The missed-backup alert uses a window Azure does not list, and would email every 15 minutes
+
+**Found:** 31/12/2026 by Claude, the security review PT-B.3.5 · **Case:** TC-OPS-28 · **Browser:** None: found by reading the code · **Severity:** Medium · **Status:** Fixed, waiting for the rehearsal (PT-B.4)
+
+**Steps to reproduce**
+
+1. Compare the alert's windowSize with the values the Terraform provider for Azure documents.
+
+**Expected:** Azure accepts the template, and a missed backup sends one email a day.
+
+**Actual:** The window is 36 hours; the listed values go from 24 to 48. The rule does not close itself and had no pause, so it could notify at every 15-minute check.
+
+**Cause:** Bicep checks only that the window is text, and nothing has been deployed yet.
+
+**Fix:** The window is 48 hours and the query looks back 36; actions pause for a day after each email. That Azure accepts it is the rehearsal's proof. Not committed yet.
+
+**Retest:** 31/12/2026, Claude: the template compiles and lints clean, and the old window fails the test. That Azure accepts it and emails once a day is the rehearsal's proof (PT-B.4).
+
+
+<a id="def-079"></a>
+
+## DEF-079: A stolen server that deletes the backups and keeps writing raises no alert
+
+**Found:** 31/12/2026 by Claude, the security review PT-B.3.5 · **Case:** TC-OPS-28 · **Browser:** None: found by reading the code · **Severity:** High · **Status:** Fixed, waiting for the rehearsal (PT-B.4)
+
+**Steps to reproduce**
+
+1. Follow what is logged when a blob or the container is deleted straight at the storage, with the server's own identity.
+
+**Expected:** Both people are told in time to bring the copies back.
+
+**Actual:** Only writes were logged, so deletes left no trace, and the missed-backup alert stays quiet while anything is written. Changes to the alerts' own email list, a new role on the Key Vault, Run Command and disk copies were not reported either.
+
+**Cause:** The alerts were designed for a backup that stops, not for one that is destroyed.
+
+**Fix:** Deletes are logged and have their own alert; both change alerts watch the operations that were missing. Not committed yet.
+
+**Retest:** 31/12/2026, Claude: undoing the log, the alert or a watched operation each fails a test. That the emails arrive is the rehearsal's proof (PT-B.4).
+
+
+<a id="def-080"></a>
+
+## DEF-080: A restore from the nightly copies unpacks into memory
+
+**Found:** 31/12/2026 by Claude, the security review PT-B.3.5 · **Case:** TC-OPS-27 · **Browser:** None: found by reading the code · **Severity:** Medium · **Status:** Fixed and retested
+
+**Steps to reproduce**
+
+1. Read restore_from_restic beside compose.yaml, where /tmp is a tmpfs.
+
+**Expected:** A restore of any size that fits on the data disk works.
+
+**Actual:** The copy is unpacked in /tmp, which is the container's memory: a few gigabytes of originals would fill it and the restore would fail on the day it is needed. The pilot is the same (v0.1.2 and before).
+
+**Cause:** The scratch folder was left at Python's default place.
+
+**Fix:** The copy is unpacked in the target folder, on the data disk, and removed at the end. In the next version; v0.1.2 is unchanged. Not committed yet.
+
+**Retest:** 31/12/2026, Claude: the test fails on the old code. scripts/azure_backup_check.sh restores in the real container with the new code. A copy larger than memory was not tried.
+
+
+<a id="def-081"></a>
+
+## DEF-081: The runbook's steps after a break-in would lock the app out of its own backups
+
+**Found:** 31/12/2026 by Claude, the security review PT-B.3.5 · **Case:** TC-OPS-29 · **Browser:** None: found by reading the code · **Severity:** High · **Status:** Fixed, waiting for the rehearsal (PT-B.4)
+
+**Steps to reproduce**
+
+1. Follow OPERATIONS section 20 A and D for a stolen server.
+
+**Expected:** The steps stop the thief and keep the copies readable.
+
+**Actual:** They said to change the Key Vault's secrets, which includes the backup password: with a new one no copy can be read and every night fails. They also did not take away the server's right to the backups, and a sign-in already given outlives a stopped server.
+
+**Cause:** The two parts of the page were written separately; part C says the password must stay the same.
+
+**Fix:** A new part F gives the order: remove the server's role, stop it, change every secret except the backup password, then check and restore. Not committed yet.
+
+**Retest:** 31/12/2026, Claude: a test holds both steps in the page. The commands are walked at the rehearsal (PT-B.4).
