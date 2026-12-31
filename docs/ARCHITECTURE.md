@@ -1876,7 +1876,7 @@ public name. Without them, the two certificate secrets or the code secret, the a
 - **Where:** a storage account in a second subscription of the client's tenant, used for nothing else, in the same
   region as the server (OPEN-59, the owner, 2026-12-21). Blob versioning, 35 days of blob and container soft delete,
   change feed with point-in-time restore for 34 days, no public access, TLS 1.2 or later, no shared key, and a delete
-  lock on the account. A lifecycle rule removes versions older than 35 days, so the cost does not creep. A disaster
+  lock on the account. No rule removes old versions (DEC-117: such a rule undid the 35 days). A disaster
   that destroyed the region's storage would reach the server and the copies alike; the owner accepted that rather than
   a second region.
 - **The firewall (found while planning PT-B.3).** Azure ignores address rules for requests from the same region: "IP
@@ -1951,6 +1951,18 @@ public name. Without them, the two certificate secrets or the code secret, the a
   role, so `backup.bicep` is deployed again); a deleted container (undelete first: Microsoft says point-in-time restore cannot bring
   back a container removed with Delete Container) and spoiled copies (point-in-time restore, no range needed, the account holds only
   the `restic` container); the monthly drill and a quarterly check. The container-undelete CLI's output field is confirmed at the rehearsal.
+- **Reviewed on Opus 2026-12-31 (PT-B.3.5; DEC-117).** The server's rights are as designed: one role on one container, no key, no way to
+  remove a version or turn the protection off, and Caddy still cannot ask for the identity. Five findings, all fixed:
+  (1) DEF-077: Azure counts a version's age from its first write, "not when the version became a previous version" (Microsoft's lifecycle page, read
+  that day), so the rule for versions older than 35 days would have removed the old files a stolen server had just deleted. The rule is
+  gone; pruned files stay as versions, a little each night. (2) DEF-078: 36 hours is not an alert window Azure lists, so the window is 48 hours and the query looks back 36; one email
+  a day, not one every 15 minutes. (3) DEF-079: a server that deleted the copies and kept writing raised nothing. Deletes are now logged and have an alert
+  (`<prefix>-backup-deleted`), and both change alerts also watch the alerts themselves, new roles, Run Command and disk copies.
+  (4) DEF-080: a restore unpacked into memory (`/tmp` in the container); it now unpacks on the data disk. (5) DEF-081: the runbook said to
+  change every secret after a break-in, which would have locked the app out of its own backups, and did not take away the server's sign-in.
+  **What remains:** a stolen server can read all the copies (it holds the same data and the password), and can spoil them by overwriting, which raises no alert.
+  They come back by point-in-time restore for 34 days, which is why the monthly drill may not be skipped. Its sign-in also works against Azure's own address
+  from anywhere, where it can delete the container; that is in the Activity Log and is reported.
 - **Restore drill:** at the rehearsal, onto a fresh VM (which also proves the move from the PC, §19.10), and a wiped
   container brought back by point-in-time restore; then monthly, as in OPERATIONS.
 - **Proved before the rehearsal (PT-B.3.2):** in a container on the Mac and in CI, restic signs in through a stand-in
@@ -2021,7 +2033,8 @@ public name. Without them, the two certificate secrets or the code secret, the a
   written for a day and a half. A metric alert cannot do this: Azure sends no metric when nothing happens, and
   Microsoft's troubleshooting page warns that such sparse metrics do not fire rules as expected. The rule costs $0.50
   a month at Azure's lowest listed frequency (15 minutes; Azure's price list, 2026-12-21), and the log is a few
-  megabytes a month. It sits in the backup subscription, so a stolen server cannot silence it. The server's own logs
+  megabytes a month. It sits in the backup subscription, so a stolen server cannot silence it. **A second rule (DEC-117), another $0.50 a month,** reports the container
+  or 50 or more backup files deleted within a day. The server's own logs
   still stay on the server.
 - **Not chosen (OPEN-61 (b), the owner, 2026-12-21): an outside check of the app.** An Application Insights standard test opening
   `/health` every 15 minutes from three places would cost about $4.30 a month ($0.0005 a run, price list, 2026-12-21).

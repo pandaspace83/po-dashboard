@@ -599,7 +599,7 @@ the build steps suit Sonnet.
 
 ## Pilot build (owner, 2026-12-28): the client asked for the pilot on their PC now
 
-*Proposed 2026-12-28, on Sonnet; waits for the owner's go-ahead. Track B (the cloud package) is paused: PT-B.3.5 and PT-B.4 wait until the pilot is running.*
+*Proposed 2026-12-28, on Sonnet; waits for the owner's go-ahead. Track B (the cloud package) was paused until the pilot was running; **the owner restarted it on 2026-12-31** (DEC-116).*
 
 **The owner's answers, 2026-12-28.** (1) The AI is Claude, a Sonnet-class model pinned by name, with no routing (GL-2.4 stays off); the bake-off is not a gate for
 the pilot, and the client enters their own key at the PC (A2 and A4 are ticked). (2) DEF-067 is fixed before the first tag. (3) Mail comes from the
@@ -750,7 +750,9 @@ and never touches what is installed.
     Written before anything is deployed: the Azure commands are Microsoft's documented route, and the rehearsal (PT-B.4) walks them. Found
     while writing: a container removed with Delete Container cannot be brought back by point-in-time restore, so the order is
     undelete first, then restore the blobs. Two tests keep the page and the templates in step (every alert is explained; the commands and their order).
-  - [ ] PT-B.3.5 A security review on Opus of what PT-B.3 changed: the fence, restic's sign-in, the template's rights.
+  - [x] PT-B.3.5 (done 2026-12-31) A security review on Opus of what PT-B.3 changed: the fence, restic's sign-in, the template's rights. The fence,
+    the sign-in and the rights hold. Five findings, all fixed: DEF-077 to DEF-081 (ARCHITECTURE §19.5, DEC-117). The owner agreed the same day: old
+    versions are never removed by a rule, and a second alert at $0.50 a month.
 
   **Proved only at the rehearsal (PT-B.4):** the server's identity writes a backup and cannot delete a version; a wiped
   container comes back by point-in-time restore; a skipped night raises the missed-backup alert; what it all costs.
@@ -832,7 +834,7 @@ first parts of PD-10.3 to PD-10.6 and PD-10.8. Accepting without a person (PD-10
 - **FB-2 It must work without an administrator present.** When someone who is not technical (an owner or a CFO) has to do
   the steps, the client's confidence is lost at once.
 - **FB-3 An easy, smooth install with few steps.** Two ways. **Chosen 2026-12-31 (owner): (b), for every future client
-  (DEC-116).** Not started; it waits for the owner's go-ahead.
+  (DEC-116).** **Go-ahead given the same day:** PT-B.3.5, then PT-B.4 and PT-B.5.
   - **(a) One script, run once,** that does everything itself, including switching between the Windows accounts. People set
     only the passwords, or the script makes strong, unique ones.
   - **(b) Fully web-based:** nobody at the client installs anything.

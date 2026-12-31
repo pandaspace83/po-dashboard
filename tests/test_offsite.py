@@ -352,6 +352,10 @@ def test_a_restore_from_restic_gives_back_the_database_and_every_original(tmp_pa
         run=restic,
     )
     assert report.files == 3 and (target / backup.DB_NAME).is_file()
+    (restore,) = [call for call in restic.calls if "restore" in call]
+    scratch = Path(restore[restore.index("--target") + 1])
+    assert scratch.parent == target, "unpacked on the data disk: /tmp is memory in the container (DEF-080)"
+    assert not scratch.exists() and sorted(p.name for p in target.iterdir()) == ["originals", backup.DB_NAME]
     originals = sorted(p.name for p in (target / "originals").rglob("*") if p.is_file())
     assert originals == sorted(p.name for p in (settings.data_dir / "originals").rglob("*") if p.is_file())
     assert stat.S_IMODE((target / backup.DB_NAME).stat().st_mode) == 0o600

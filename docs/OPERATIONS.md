@@ -473,13 +473,14 @@ All go by email to the owner and the client's administrator. The names start wit
 |---|---|---|---|
 | `-cpu-high` | CPU over 90 % for 30 minutes | A large scan is running, or something is stuck | Open the Health page (`/system`). A scan in progress: wait. Nothing running and CPU still high after an hour: tell the owner; restart the app container (`docker compose restart app`) |
 | `-vm-health` | Azure reports the server unavailable or degraded | Azure's side, or the VM stopped | Azure portal: the VM's Resource Health says why. If Azure's fault, wait for it. If the VM is stopped or stuck, restart it from the portal: the data disk is kept, the secrets are fetched again, Docker starts only after the firewall rules |
-| `-changes` | Someone changed the network rule, the server, the Key Vault or a lock | Expected after the administrator deploys or updates the templates. **Unexpected otherwise** | Azure portal, Activity log: who, when, what. Not the administrator's own work: treat it as a security event (change the Key Vault's secrets, redeploy `main.bicep` to put the settings back) and tell the owner |
+| `-changes` | Someone changed the network rule, the server, the Key Vault, a lock, a role or the alerts, copied a disk, or ran a command on the server (Run Command) | Expected after the administrator deploys or updates the templates, or uses Run Command. **Unexpected otherwise** | Azure portal, Activity log: who, when, what. Not the administrator's own work: treat it as a security event (F below), redeploy `main.bicep` to put the settings back, and tell the owner |
 | `-monthly` and `-backups-monthly` (budgets) | Spending at 80 % and at 100 % of the month's figure | A cost the plan did not expect | Cost analysis in the portal, by resource group. A VM left at a bigger size, a disk, or a log is the usual cause |
 | `-backup-missed` | Nothing was written to the backup storage for 36 hours | **The backups have stopped reaching Azure.** The app's own banner says the same ("no backup has worked for 36 hours") | See B below |
+| `-backup-deleted` | The backup container, or 50 or more of its files, was deleted within a day | **Someone or something is deleting the backups.** A normal night deletes a few files. After a long gap in backups, one large clean-up can also do it | See D below, at once: the copies can be brought back for 34 days |
 | `-backup-changes` | Someone changed the backup storage's settings (versioning, soft delete, change feed, point-in-time restore, the firewall), its lifecycle rule, lock, roles, log, alerts or workspace, or ran a restore | Expected when the administrator deploys `backup.bicep` (it reports itself once) or restores (§C). **Unexpected otherwise: the protection of the only copies apart from the server may have been turned off** | See D below |
 
 Two things to know. **An alert does not close itself:** after the cause is fixed, close it in Azure Monitor so the next one is
-noticed. **The first night:** `-backup-missed` may fire once if the first backup is more than 36 hours after
+noticed. The two backup alerts email once a day while the cause lasts. **The first night:** `-backup-missed` may fire once if the first backup is more than 36 hours after
 `backup.bicep` was deployed.
 
 ### B. `-backup-missed`: the backups stopped
@@ -519,7 +520,8 @@ The server's identity cannot delete versions or soft-deleted copies, and cannot 
 rights on the backup subscription can. So this means a person did it, or a stolen server overwrote or deleted current blobs
 or the container. Nothing is lost for 35 days. **Do these in this order.**
 
-1. **Stop the damage:** find who and what in the Activity log. If a stolen server is suspected, stop the VM and change the Key Vault's secrets first (§A, `-changes`).
+1. **Stop the damage:** find who and what in the Activity log, and in the storage's own log (the `-backup-logs` workspace: deletes made
+   straight to the storage are only there). If a stolen server is suspected, do F first.
 2. **If the container itself is deleted: undelete it first.** Microsoft: a container removed with Delete Container
    cannot be brought back by point-in-time restore; only container soft delete can. Portal: the storage account, Containers, "Show deleted
    containers", the `restic` container, **Undelete**. With the CLI: `az storage container list --include-deleted --account-name <name> --auth-mode login`
@@ -540,7 +542,8 @@ or the container. Nothing is lost for 35 days. **Do these in this order.**
 
 ### E. The monthly drill, and the quarterly check (the pilot's E2 and E3 in §17, for the cloud; the rehearsal does the first)
 
-**Monthly** (the first working day; the administrator, with the owner watching), about ten minutes:
+**Monthly** (the first working day; the administrator, with the owner watching), about ten minutes. **Never skip a month:** damaged copies can be
+brought back for 34 days, so a drill missed is damage that may be found too late:
 1. On the server, restore the latest night into a scratch folder: `po-dashboard restore --from-restic azure:restic:/ --password-file /run/secrets/backup-password --into /data/drill-<yyyymm>`. It must say how many stored originals it restored, and nothing about a failure.
 2. Delete the scratch folder. Write the date, who ran it and what it said in the client's records.
 3. Look at the Health page: last backup under 36 hours old, and `-backup-missed` quiet since the last drill.
@@ -549,3 +552,13 @@ or the container. Nothing is lost for 35 days. **Do these in this order.**
 protection is still on: `az storage account blob-service-properties show --account-name <name> --resource-group <group>` shows versioning, change
 feed and the restore policy enabled and both soft-delete periods at 35 days. The change alert should have been quiet apart from known deployments.
 
+### F. If the server may have been stolen or broken into
+
+In this order (the administrator; none of it loses data):
+1. **Take away its right to the backups.** A sign-in it already holds can work for up to a day after the VM stops, so stopping the VM is not enough:
+   `az role assignment delete --assignee <vmPrincipalId> --scope <the restic container's resource id>`. It reports itself on `-backup-changes`.
+2. Stop the VM (Deallocate).
+3. Replace the secrets where they were made, then in the Key Vault: the AI key, the two certificates, the break-glass code.
+   **Never change `backup-password`** in the vault: the copies are locked with the old one, and a new one locks the app out of
+   all of them. Whoever had the server may know it, but without step 1's right they cannot reach the copies.
+4. Check the copies (D), build a new server and restore onto it (C), from a night before the break-in (`--snapshot`).

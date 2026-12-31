@@ -302,8 +302,8 @@ def test_the_backup_storage_cannot_be_reached_or_damaged_from_the_server(backup:
     (lock,) = _of_type(backup, "Microsoft.Authorization/locks")
     assert lock["properties"]["level"] == "CanNotDelete"
     assert lock["scope"].startswith("[resourceId('Microsoft.Storage/storageAccounts'")
-    (policy,) = _of_type(backup, "Microsoft.Storage/storageAccounts/managementPolicies")
-    assert policy["properties"]["policy"]["rules"][0]["definition"]["actions"]["version"]["delete"]
+    assert _of_type(backup, "Microsoft.Storage/storageAccounts/managementPolicies") == [], \
+        "Azure counts a version's age from its first write, so such a rule removes what was just deleted (DEF-077)"
 
 
 def test_the_server_may_write_into_one_container_and_nothing_else_of_the_backups(backup: dict[str, Any]) -> None:
@@ -315,8 +315,13 @@ def test_the_server_may_write_into_one_container_and_nothing_else_of_the_backups
         assert guid not in text, f"{role} is given somewhere"
 
 
-def _query(backup: dict[str, Any]) -> str:
-    (rule,) = _of_type(backup, "Microsoft.Insights/scheduledQueryRules")
+def _rule(backup: dict[str, Any], ending: str) -> dict[str, Any]:
+    (rule,) = [r for r in _of_type(backup, "Microsoft.Insights/scheduledQueryRules") if ending in r["name"]]
+    return rule
+
+
+def _query(backup: dict[str, Any], ending: str) -> str:
+    rule = _rule(backup, ending)
     (criterion,) = rule["properties"]["criteria"]["allOf"]
     name = re.search(r"variables\('(\w+)'\)", criterion["query"])
     assert name
@@ -358,10 +363,11 @@ def test_a_night_without_a_backup_is_reported_from_a_log_the_server_cannot_reach
     assert workspace["properties"]["workspaceCapping"]["dailyQuotaGb"] > 0, "a runaway log must not run up the bill"
     (setting,) = _of_type(backup, "Microsoft.Insights/diagnosticSettings")
     assert setting["scope"].startswith("[resourceId('Microsoft.Storage/storageAccounts/blobServices'")
-    assert setting["properties"]["logs"] == [{"category": "StorageWrite", "enabled": True}], "writes only"
+    assert setting["properties"]["logs"] == [
+        {"category": "StorageWrite", "enabled": True}, {"category": "StorageDelete", "enabled": True},
+    ], "writes and deletes, never what was read"
     assert "metrics" not in setting["properties"]
-    (rule,) = _of_type(backup, "Microsoft.Insights/scheduledQueryRules")
-    props = rule["properties"]
+    props = _rule(backup, "-backup-missed")["properties"]
     assert props["enabled"] is True
     (scope,) = props["scopes"]
     assert scope.startswith("[resourceId('Microsoft.OperationalInsights/workspaces'")
@@ -369,10 +375,11 @@ def test_a_night_without_a_backup_is_reported_from_a_log_the_server_cannot_reach
     assert (criterion["operator"], criterion["threshold"]) == ("LessThan", 1)
     assert criterion["metricMeasureColumn"] == "Writes"
     assert props["evaluationFrequency"] == "PT15M", "the lowest frequency Azure lists, $0.50 a month"
-    assert props["windowSize"] == "[format('PT{0}H', parameters('missedBackupHours'))]"
+    assert props["windowSize"] == "P2D", "Azure takes fixed windows only: 36 hours is not one of them (DEF-078)"
+    assert props["muteActionsDuration"] == "P1D" and props["autoMitigate"] is False, "one email a day, not 96"
     assert backup["parameters"]["missedBackupHours"]["defaultValue"] == 36
     assert props["actions"]["actionGroups"], "an alert with nobody to tell is no alert"
-    query = _query(backup)
+    query = _query(backup, "-backup-missed")
     assert "isfuzzy=true" in query, "a log that does not exist yet counts as no writes"
     assert "summarize Writes = count()" in query and "ago({0}h)" in query
     assert all(f"''{name}''" in query for name in ("PutBlob", "PutBlock", "PutBlockList"))
@@ -397,7 +404,37 @@ def test_anyone_turning_the_protection_or_the_alerts_off_is_reported(backup: dic
         "Microsoft.Insights/diagnosticSettings/delete",  # silencing the log
         "Microsoft.Insights/scheduledQueryRules/delete",  # silencing the alert
         "Microsoft.OperationalInsights/workspaces/delete",
+        "Microsoft.Insights/activityLogAlerts/delete",  # silencing this very alert
+        "Microsoft.Insights/actionGroups/write",  # sending the emails to somebody else
     } <= watched
+
+
+def test_a_server_that_deletes_the_backups_and_keeps_writing_is_reported(backup: dict[str, Any]) -> None:
+    """The missed-backup alert stays quiet while anything is written, so deletes have their own (DEF-079)."""
+    props = _rule(backup, "-backup-deleted")["properties"]
+    assert props["enabled"] is True and props["severity"] == 0
+    assert (props["windowSize"], props["evaluationFrequency"]) == ("P1D", "PT15M")
+    assert props["muteActionsDuration"] == "P1D" and props["autoMitigate"] is False
+    assert props["actions"]["actionGroups"]
+    (criterion,) = props["criteria"]["allOf"]
+    assert criterion["operator"] == "GreaterThanOrEqual" and criterion["metricMeasureColumn"] == "Deleted"
+    assert criterion["threshold"] == "[parameters('deletedFilesLimit')]"
+    query = _query(backup, "-backup-deleted")
+    assert "isfuzzy=true" in query, "a log that does not exist yet is no deletes, not an error"
+    assert "DeleteBlob" in query and "DeleteContainer" in query
+    assert "/data/" in query and "Containers * {" in query, "one deleted container reaches the limit alone"
+
+
+def test_a_new_role_a_command_or_a_disk_copy_on_the_server_is_reported(main: dict[str, Any]) -> None:
+    assert {
+        "Microsoft.Authorization/roleAssignments/write",
+        "Microsoft.Compute/virtualMachines/runCommand/action",
+        "Microsoft.Compute/virtualMachines/extensions/write",
+        "Microsoft.Compute/disks/write",
+        "Microsoft.Compute/snapshots/write",
+        "Microsoft.Insights/activityLogAlerts/delete",
+        "Microsoft.Insights/actionGroups/write",
+    } <= set(main["variables"]["watchedOperations"])
 
 
 def test_the_backup_template_still_gives_the_server_no_more_than_one_container(backup: dict[str, Any]) -> None:
@@ -445,4 +482,6 @@ def test_the_runbook_gets_the_restore_commands_and_their_order_right() -> None:
     # Microsoft: a container removed with Delete Container cannot come back by point-in-time restore: undelete first
     assert text.index("undelete it first") < text.index("point-in-time restore.")
     assert "Never make a new repository by hand" in text
+    assert "Never change `backup-password`" in text, "a new one locks the app out of every copy (DEF-081)"
+    assert "az role assignment delete" in text, "a stolen server's sign-in outlives the server (DEF-081)"
     assert "34 days" in text and "35 days" in text, "the two windows (restore 34, soft delete 35) must both be named"

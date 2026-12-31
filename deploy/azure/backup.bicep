@@ -53,6 +53,11 @@ param logDays int = 30
 @maxValue(48)
 param missedBackupHours int = 36
 
+@description('This many backup files deleted within a day raises the deleted-backups alert. A normal night prunes a few; the rehearsal measures it.')
+@minValue(10)
+@maxValue(1000)
+param deletedFilesLimit int = 50
+
 param tags object = {}
 
 var storageBlobDataContributorRole = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
@@ -123,34 +128,10 @@ resource container 'Microsoft.Storage/storageAccounts/blobServices/containers@20
   }
 }
 
-// Old versions go after recoveryDays, so the cost does not creep up. restic's own copies (35 nightly) are in the current blobs.
-resource lifecycle 'Microsoft.Storage/storageAccounts/managementPolicies@2023-05-01' = {
-  parent: account
-  name: 'default'
-  properties: {
-    policy: {
-      rules: [
-        {
-          name: 'remove-old-versions'
-          enabled: true
-          type: 'Lifecycle'
-          definition: {
-            filters: {
-              blobTypes: ['blockBlob']
-            }
-            actions: {
-              version: {
-                delete: {
-                  daysAfterCreationGreaterThan: recoveryDays
-                }
-              }
-            }
-          }
-        }
-      ]
-    }
-  }
-}
+// No rule removes old versions, on purpose (DEF-077). Azure counts a version's age from the day it was first written, not
+// from the day it was replaced, so "older than 35 days" would remove, within a day or so, the version a stolen server has
+// just deleted, if the blob was an old one: most of restic's files are. What restic prunes therefore stays as versions; it is a
+// little each night, and the budget below says if that ever stops being true.
 
 // The server's identity: write and delete the current blobs of this one container (restic prunes). Not "Data Owner":
 // deleting a version or a soft-deleted copy needs a right that this role does not have.
@@ -192,15 +173,19 @@ resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   }
 }
 
-// Writes only: the operation, the time, the caller's address and the blob's name (random, from restic). No data.
+// Writes and deletes: the operation, the time, the caller's address and the blob's name (random, from restic). No data.
 resource storageLog 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
   scope: blobService
-  name: 'writes-to-the-log'
+  name: 'changes-to-the-log'
   properties: {
     workspaceId: logs.id
     logs: [
       {
         category: 'StorageWrite'
+        enabled: true
+      }
+      {
+        category: 'StorageDelete'
         enabled: true
       }
     ]
@@ -238,8 +223,9 @@ resource missedBackup 'Microsoft.Insights/scheduledQueryRules@2022-06-15' = {
     severity: 1
     scopes: [logs.id]
     evaluationFrequency: 'PT15M'
-    windowSize: 'PT${missedBackupHours}H'
+    windowSize: 'P2D' // Azure takes only fixed windows (24 or 48 hours, not 36); the query itself looks back missedBackupHours
     autoMitigate: false
+    muteActionsDuration: 'P1D' // one email a day while it lasts, not one every 15 minutes
     criteria: {
       allOf: [
         {
@@ -248,6 +234,48 @@ resource missedBackup 'Microsoft.Insights/scheduledQueryRules@2022-06-15' = {
           metricMeasureColumn: 'Writes'
           operator: 'LessThan'
           threshold: 1
+          failingPeriods: {
+            numberOfEvaluationPeriods: 1
+            minFailingPeriodsToAlert: 1
+          }
+        }
+      ]
+    }
+    actions: {
+      actionGroups: [actionGroup.id]
+    }
+  }
+  dependsOn: [storageLog]
+}
+
+// A stolen server may delete the current copies or the container and go on writing, so "nothing was written" stays quiet, and a
+// delete made through the storage's own address is not in the Activity Log. Every copy can still be brought back for recoveryDays,
+// but only if somebody knows. A deleted container counts as reaching the limit by itself.
+var deletedBackupsQuery = 'union isfuzzy=true StorageBlobLogs, (print TimeGenerated = datetime(2000-01-01), OperationName = \'\', StatusCode = \'\', Uri = \'\')\n| where TimeGenerated > ago(24h) and StatusCode startswith \'2\'\n| summarize Files = countif(OperationName == \'DeleteBlob\' and Uri contains \'/data/\'), Containers = countif(OperationName == \'DeleteContainer\')\n| project Deleted = Files + Containers * ${deletedFilesLimit}'
+
+resource deletedBackups 'Microsoft.Insights/scheduledQueryRules@2022-06-15' = {
+  name: '${namePrefix}-backup-deleted'
+  location: location
+  tags: tags
+  kind: 'LogAlert'
+  properties: {
+    displayName: '${namePrefix}: backups were deleted'
+    description: 'The backup container, or ${deletedFilesLimit} or more of its files, was deleted within a day. A normal night deletes a few. The copies can be brought back for ${recoveryDays - 1} days.'
+    enabled: true
+    severity: 0
+    scopes: [logs.id]
+    evaluationFrequency: 'PT15M'
+    windowSize: 'P1D'
+    autoMitigate: false
+    muteActionsDuration: 'P1D'
+    criteria: {
+      allOf: [
+        {
+          query: deletedBackupsQuery
+          timeAggregation: 'Total'
+          metricMeasureColumn: 'Deleted'
+          operator: 'GreaterThanOrEqual'
+          threshold: deletedFilesLimit
           failingPeriods: {
             numberOfEvaluationPeriods: 1
             minFailingPeriodsToAlert: 1
@@ -279,6 +307,10 @@ var watchedOperations = [
   'Microsoft.Insights/diagnosticSettings/delete'
   'Microsoft.Insights/scheduledQueryRules/write'
   'Microsoft.Insights/scheduledQueryRules/delete'
+  'Microsoft.Insights/activityLogAlerts/write'
+  'Microsoft.Insights/activityLogAlerts/delete'
+  'Microsoft.Insights/actionGroups/write'
+  'Microsoft.Insights/actionGroups/delete'
   'Microsoft.OperationalInsights/workspaces/write'
   'Microsoft.OperationalInsights/workspaces/delete'
 ]
