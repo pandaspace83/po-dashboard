@@ -831,7 +831,8 @@ first parts of PD-10.3 to PD-10.6 and PD-10.8. Accepting without a person (PD-10
 - **FB-1 Too much work for the administrator.** The steps were clear, but there were too many.
 - **FB-2 It must work without an administrator present.** When someone who is not technical (an owner or a CFO) has to do
   the steps, the client's confidence is lost at once.
-- **FB-3 An easy, smooth install with few steps.** Two ways, one to be chosen:
+- **FB-3 An easy, smooth install with few steps.** Two ways. **Chosen 2026-12-31 (owner): (b), for every future client
+  (DEC-116).** Not started; it waits for the owner's go-ahead.
   - **(a) One script, run once,** that does everything itself, including switching between the Windows accounts. People set
     only the passwords, or the script makes strong, unique ones.
   - **(b) Fully web-based:** nobody at the client installs anything.
