@@ -7,8 +7,9 @@ needs: it can read one mailbox, and nothing else, in Microsoft 365. It cannot se
 You will hand over five things at the end (step 5). None of them is anyone's password. Steps 1 and 3 need a Global
 Administrator, or an Application Administrator plus an Exchange Administrator.
 
-> **Status (2026-12-04):** written from Microsoft's and Anthropic's documentation; not yet followed against a real
-> tenant. Microsoft renames screens from time to time. If a name below differs, the aim of each step is stated so you
+> **Status (2026-12-30):** steps 1 to 3 were followed on a real tenant and worked, with two corrections, now made here:
+> the Exchange module had to be installed first, and step 2 needs the PC's Ubuntu, so it comes after Ubuntu is installed
+> (do steps 1 and 3 first: the mailbox limit can take an hour). Microsoft renames screens from time to time. If a name below differs, the aim of each step is stated so you
 > can find its equivalent, and please tell us what you saw so this page is corrected.
 
 ## 1. Register the app (Microsoft Entra admin centre)
@@ -39,6 +40,8 @@ openssl x509 -in po-cert.pem -noout -fingerprint -sha1
   before. The app stops reading mail the day the certificate expires.
 
 ## 3. Limit the app to the purchasing mailbox (Exchange Online PowerShell)
+
+If `Connect-ExchangeOnline` is not recognised, run `Install-Module ExchangeOnlineManagement -Scope CurrentUser` first.
 
 ```
 Connect-ExchangeOnline

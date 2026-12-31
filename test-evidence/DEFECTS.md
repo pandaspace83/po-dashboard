@@ -78,6 +78,9 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-070](#def-070) | 30/12/2026 | [TC-OPS-11](TEST_CASES.md#tc-ops-11) | Critical | No mail is read from a real Microsoft 365 mailbox: the app refuses Microsoft's own link to the next read | Fixed and retested |
 | [DEF-071](#def-071) | 30/12/2026 | [TC-OPS-12](TEST_CASES.md#tc-ops-12) | Critical | Claude refuses every document: the form the app asks it to fill in is not one it accepts | Fixed, waiting for the owner's retest |
 | [DEF-072](#def-072) | 31/12/2026 | [TC-ACC-09](TEST_CASES.md#tc-acc-09) | Low | An accepted document still says No PO line matched when a person typed the line number | Open |
+| [DEF-073](#def-073) | 31/12/2026 | [TC-OPS-18](TEST_CASES.md#tc-ops-18) | High | Rollback cannot go back past a release that changed the database | Open |
+| [DEF-074](#def-074) | 30/12/2026 | [TC-OPS-22](TEST_CASES.md#tc-ops-22) | High | After a Windows restart the app does not come back: the scheduled task never runs | Open |
+| [DEF-075](#def-075) | 30/12/2026 | [TC-OPS-22](TEST_CASES.md#tc-ops-22) | Medium | The start-up task cannot write its own log | Open |
 
 <a id="def-001"></a>
 
@@ -1746,5 +1749,71 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Cause:** The accepted values are kept as text, so the line number is '1', and the matcher takes only a whole number (_stated in src/po_dashboard/extraction/matching.py). The page then matches on the item alone. TC-ACC-09 covers a retyped item, not a typed line number.
 
 **Fix:** Not fixed yet: the page only, no record is wrong. For the release after v0.1.2, with a test that types the line number. Not committed yet.
+
+**Retest:** Not yet.
+
+
+<a id="def-073"></a>
+
+## DEF-073: Rollback cannot go back past a release that changed the database
+
+**Found:** 31/12/2026 by Claude, while writing the v0.1.2 install steps · **Case:** TC-OPS-18 · **Browser:** None · **Severity:** High · **Status:** Open
+
+**Steps to reproduce**
+
+1. Install a release with a migration over an older one.
+2. Run support.sh rollback.
+
+**Expected:** The earlier version runs again, or the script says why it cannot.
+
+**Actual:** The script starts the earlier image, which refuses to start: 'This database was changed by a newer version of the app (revision 0017)'. Repeated on 31/12/2026 with the code of v0.1.1 on a database upgraded by v0.1.2.
+
+**Cause:** deploy/support.sh changes the image only. The app's safety copy from before the migration is not put back.
+
+**Fix:** Not fixed yet. OPERATIONS 7 and 17 now warn. For a later release: rollback says so before it stops anything, and offers the safety copy. Not committed yet.
+
+**Retest:** Not yet.
+
+
+<a id="def-074"></a>
+
+## DEF-074: After a Windows restart the app does not come back: the scheduled task never runs
+
+**Found:** 30/12/2026 by The owner, on the client's PC: the first restart · **Case:** TC-OPS-22 · **Browser:** None · **Severity:** High · **Status:** Open
+
+**Steps to reproduce**
+
+1. Run register-keep-wsl-task.ps1 for the app's own Windows account.
+2. Restart Windows, or start the task by hand.
+
+**Expected:** The task starts Ubuntu and the page opens with nobody signed in.
+
+**Actual:** The page did not load after 10 minutes. The task's last result is 267011 (it has never run), also when started by hand.
+
+**Cause:** Not confirmed. Likely: a standard account has no 'Log on as a batch job' right, which the script neither gives nor checks.
+
+**Fix:** Not fixed yet. Workaround in use: the app's Windows account stays signed in with Ubuntu open. Not committed yet.
+
+**Retest:** Not yet.
+
+
+<a id="def-075"></a>
+
+## DEF-075: The start-up task cannot write its own log
+
+**Found:** 30/12/2026 by The owner, on the client's PC: looking for the task's log · **Case:** TC-OPS-22 · **Browser:** None · **Severity:** Medium · **Status:** Open
+
+**Steps to reproduce**
+
+1. Run register-keep-wsl-task.ps1 for a standard account.
+2. Look for C:\ProgramData\po-dashboard\keep-wsl.log.
+
+**Expected:** The log exists and says what the task did.
+
+**Actual:** There is no log file. It was created and opened to the account by hand.
+
+**Cause:** The script gives the account read-only rights on the folder in which the task writes its log.
+
+**Fix:** Not fixed yet: the script should make the log file and let the account write to that file only. Not committed yet.
 
 **Retest:** Not yet.
