@@ -29,12 +29,12 @@ from po_dashboard.ledger.vendors import (
 )
 
 REQUIRED = ("vendor_name", "contact_email")
-OPTIONAL = ("contact_name", "email_domains", "notes")
+OPTIONAL = ("contact_name", "email_domains", "address", "notes")
 COLUMNS = REQUIRED + OPTIONAL
 TEMPLATE = (
     ",".join(COLUMNS) + "\n"
-    "Acme Fasteners,pat@acme.com,Pat Lee,mail.acme.com,Net 30\n"
-    "Acme Fasteners,sam@acme.co.uk,Sam Ode,,\n"
+    'Acme Fasteners,pat@acme.com,Pat Lee,mail.acme.com,"12 Mill Road, Dayton, OH 45402",Net 30\n'
+    "Acme Fasteners,sam@acme.co.uk,Sam Ode,,,\n"
 )
 # Many people share these, so an address at one of them says nothing about which vendor it is.
 SHARED_MAIL = frozenset(
@@ -122,7 +122,7 @@ def _apply(
     if vendor is None:
         create_vendor(
             db, name=name, contact_name=record["contact_name"], contact_email=email, notes=record["notes"],
-            domains=",".join(wanted), actor=actor, client_address=where,
+            address=record["address"], domains=",".join(wanted), actor=actor, client_address=where,
         )  # fmt: skip
         result.created.append(name)
         return
@@ -141,6 +141,7 @@ def _apply(
     fill = {
         "contact_name": record["contact_name"].strip() or None,
         "contact_email": email or None,
+        "address": record["address"].strip() or None,
         "notes": record["notes"].strip() or None,
     }
     changes = {key: value for key, value in fill.items() if value and not getattr(vendor, key)}
@@ -148,7 +149,7 @@ def _apply(
         update_vendor(
             db, vendor, name=vendor.name, contact_name=changes.get("contact_name", vendor.contact_name),
             contact_email=changes.get("contact_email", vendor.contact_email), notes=changes.get("notes", vendor.notes),
-            actor=actor, client_address=where,
+            address=changes.get("address", vendor.address), actor=actor, client_address=where,
         )  # fmt: skip
         added.append(", ".join(key.replace("_", " ") for key in changes))
     if email and vendor.contact_email and vendor.contact_email.lower() != email.lower():

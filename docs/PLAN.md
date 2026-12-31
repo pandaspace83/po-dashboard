@@ -801,6 +801,27 @@ ones on 2026-12-18). Look by 2027-01-20 for a Caddy release with the newer certi
   a link for every tracking number (TC-QB-15); the Review list has a Tracking link column.
 - [x] PD-1.14.4 (2026-12-11) The browser case in Chrome: TC-QB-17 (Review link, PO panel, the report closing a PO); the full run passed 80 of 80 after DEF-056 and DEF-057 (test fixes only).
 
+## Learning from email, first release v0.1.2 (owner, 2026-12-31; DEC-115)
+
+Go-ahead given by the owner on 2026-12-31, to be built and tested while the client is away for 4 days. It takes the
+first parts of PD-10.3 to PD-10.6 and PD-10.8. Accepting without a person (PD-10.9) is not in it.
+
+- [x] LE-1 (2026-12-31) Claude refuses every document on the pilot PC: find the reason with made-up documents, fix it, add a test, and
+  log the defect. Then score Claude on the golden set (GL-2), since no real Claude reading is on record.
+  Claude scored on 100 made-up documents (claude-sonnet-5-5, medium, 2026-12-31): nothing invented, no wrong PO or line; T-1 98.0% against a target of 100% (two "thanks, received" emails with no order details had their PO number left blank).
+- [x] LE-2 (2026-12-31) Our POs from forwarded and copied mail: the vendor is read from the PO itself; one press creates the PO.
+  Sender trust as DEC-92 and DEC-101 (3), with a security review before release.
+- [x] LE-3 (2026-12-31) Vendors learned without a person: name, email and postal address from the company's own POs; a known vendor is
+  matched despite small spelling differences, and is not saved twice.
+  The vendor question was tried on nine made-up POs with the real Claude: nine right.
+- [x] LE-4 (2026-12-31) Rules from corrections: a vendor's part number for ours; approved once, listed and removable on the vendor's page.
+- [x] LE-5 (2026-12-31) Unmatched documents matched again when a PO, a vendor or a rule arrives.
+- [x] LE-6 (2026-12-31) "Accept all clean documents" on Review.
+- [x] LE-7 (2026-12-31) The silent record of what the app would have accepted, with a report per kind of document.
+- [ ] LE-8 Test cases, Chrome evidence, security review, release v0.1.2; installed when someone is at the client's PC.
+- [ ] LE-9 The client's guide (Word and PDF, laptop only): preparing the vendor and PO files, every screen, and test
+  scenarios with screenshots on one test PO; the full Open POs report uploaded weekly.
+
 ## Phase 10: Email only: the app does the heavy lifting (owner, 2026-12-02)
 
 Goal: everything comes from the mailbox (DEC-88). The app reads each email completely, tells our POs from vendor replies

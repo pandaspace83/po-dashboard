@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
+from sqlalchemy import Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from po_dashboard.db.base import Base, UTCDateTime, utcnow
@@ -169,6 +169,11 @@ class Extraction(Base):
     final: Mapped[str | None] = mapped_column(Text, default=None)  # JSON: the values a person accepted
     entry_kind: Mapped[str | None] = mapped_column(String(16), default=None)  # ack, shipment, invoice, po
     entry_id: Mapped[int | None] = mapped_column(Integer, default=None)
+    party: Mapped[str | None] = mapped_column(Text, default=None)  # JSON: the vendor our own PO names (DEC-115)
+    # the silent record (DEC-115 (6)): nothing to check when read; accepted with others in one press; fields corrected
+    clean_when_read: Mapped[bool | None] = mapped_column(Boolean, default=None)
+    accepted_in_bulk: Mapped[bool | None] = mapped_column(Boolean, default=None)
+    fields_changed: Mapped[int | None] = mapped_column(Integer, default=None)
     reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id", ondelete="SET NULL"), default=None)
     reviewed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     review_note: Mapped[str | None] = mapped_column(String(500), default=None)

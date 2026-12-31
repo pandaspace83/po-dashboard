@@ -8,6 +8,7 @@
 {% if error %}<p class="error" role="alert">{{ icon("alert") }}<span>{{ error }}</span></p>{% endif %}
 {% if not documents %}<p>None of this message's documents has been read yet.</p>{% endif %}
 
+{% set back = "message:%d" % message.id %}{% include "_vendor_parts.html" %}
 {% for d in documents %}
 <section class="review-doc" aria-labelledby="doc-{{ d.row.id }}">
   <h2 id="doc-{{ d.row.id }}">{{ d.document.filename }}
@@ -47,6 +48,13 @@
       <h4>The PO is already recorded: what this document says differently</h4>
       <ul class="flags-list">{% for note in d.differences %}<li>{{ note }}</li>{% endfor %}</ul>
       {% elif d.po and d.row.doc_type == "purchase_order" %}<p class="muted">The document says nothing different from the PO already recorded.</p>{% endif %}
+
+      {% if d.vendor_name or d.party %}
+      <h4>Vendor</h4>
+      {% if d.vendor_name %}<p>{{ icon("truck") }} {{ d.vendor_name }}</p>
+      {% elif not d.cannot_accept %}<dl class="facts"><div><dt>New vendor</dt><dd>{{ d.party.name }}</dd></div><div><dt>Email</dt><dd>{{ d.party.email or "not on the PO" }}</dd></div><div><dt>Address</dt><dd>{{ d.party.address or "not on the PO" }}</dd></div></dl>
+      {% else %}<p class="muted">The PO names {{ d.party.name }}.</p>{% endif %}
+      {% endif %}
 
       <form method="post" action="/review/{{ d.row.id }}/accept" class="accept-form" id="accept-{{ d.row.id }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -127,6 +135,17 @@
           <input type="hidden" name="version" value="{{ d.row.version }}">
           <button type="submit" class="small">File as no order facts</button>
         </form>
+        {% if d.can_choose_vendor %}
+        <form method="post" action="/review/{{ d.row.id }}/vendor" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="version" value="{{ d.row.version }}">
+          <select name="vendor_id" required aria-label="Choose the vendor for {{ d.document.filename }}">
+            <option value="">{{ "Another vendor…" if d.vendor_name else "Choose the vendor…" }}</option>
+            {% for v in vendors %}<option value="{{ v.id }}">{{ v.name }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="small">{{ icon("truck") }}Use this vendor</button>
+        </form>
+        {% endif %}
         {% if d.answer and d.answer.doc_type in ("order_acknowledgement", "shipment_notice", "invoice") %}
         <form method="post" action="/review/{{ d.row.id }}/attach" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

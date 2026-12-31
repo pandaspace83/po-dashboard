@@ -1,0 +1,20 @@
+{# The one question a correction leaves behind (DEC-115 (3)). `parts` is a list of (part, vendor name); `back` says which page to return to. #}
+{% from "_icons.html" import icon %}
+{% if parts %}
+<section class="card" aria-label="Part numbers to remember">
+  <h2>Remember {{ "this part number" if parts|length == 1 else "these part numbers" }}?</h2>
+  <p class="muted">You matched {{ "it" if parts|length == 1 else "them" }} by hand. Yes means the app does it by itself next time, for this vendor only. It can be removed on the vendor's page.</p>
+  {% for part, vendor_name in parts %}
+  <div class="actions">
+    <span><a href="/vendors/{{ part.vendor_id }}">{{ vendor_name }}</a>: <strong>{{ part.their_item }}</strong> is our <strong>{{ part.our_item }}</strong></span>
+    {% for answer, words in (("approve", "Yes, remember"), ("decline", "No")) %}
+    <form method="post" action="/vendors/{{ part.vendor_id }}/parts/{{ part.id }}/{{ answer }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <button type="submit" class="small{{ ' primary' if answer == 'approve' }}" aria-label="{{ words }}: {{ part.their_item }} is our {{ part.our_item }}">{{ icon("check") if answer == "approve" }}{{ words }}</button>
+    </form>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}

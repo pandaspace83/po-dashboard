@@ -88,10 +88,10 @@ def test_the_migration_adds_tables_only_and_every_purchasing_record_is_unchanged
     engine = make_engine(settings)
     command.upgrade(alembic_config(engine), "0009")
     with Session(engine) as session:
-        vendor = Vendor(name="Acme Fasteners")
-        session.add(vendor)
-        session.flush()
-        order = PurchaseOrder(po_number="4521", vendor_id=vendor.id, currency="USD")
+        # plain SQL: today's vendor has a column (0017) that this old table does not
+        session.execute(text("insert into vendor (created_at, name, version) values ('2026-11-01', 'Acme', 1)"))
+        vendor_id = session.execute(text("select id from vendor")).scalar_one()
+        order = PurchaseOrder(po_number="4521", vendor_id=vendor_id, currency="USD")
         session.add(order)
         session.flush()
         session.add_all([POLine(po_id=order.id, line_no=1, item="Bolt", ordered_qty=Decimal("10"), unit="EA",
@@ -104,7 +104,8 @@ def test_the_migration_adds_tables_only_and_every_purchasing_record_is_unchanged
         before_rows = {t: conn.exec_driver_sql(f"select * from {t}").all() for t in PURCHASING}  # noqa: S608
         assert conn.exec_driver_sql("select 1 from sqlite_master where name = 'customer'").first() is None
     engine.dispose()
-    engine = upgrade(settings)  # to 0010, with the safety backup the app always makes first
+    engine = make_engine(settings)
+    command.upgrade(alembic_config(engine), "0010")
     with engine.connect() as conn:
         assert conn.exec_driver_sql(sql).all() == before_schema  # not one purchasing table was altered
         after_rows = {t: conn.exec_driver_sql(f"select * from {t}").all() for t in PURCHASING}  # noqa: S608

@@ -19,4 +19,14 @@
 {% else %}
 <div class="card empty">{{ icon("mail") }}<p><strong>No mailbox is connected.</strong></p><p>Nothing is being read. An admin connects one under Mailboxes.</p></div>
 {% endif %}
+{% if kinds %}
+<h2 id="record">What the app would have accepted by itself</h2>
+<p class="muted">A person still accepts every document. This only compares: documents with nothing to check when they were read, and what a person then did.</p>
+<div class="table-wrap table-scroll"><table aria-labelledby="record">
+  <thead><tr><th scope="col">Kind</th><th scope="col">Nothing to check</th><th scope="col">Accepted as read</th><th scope="col">Corrected or removed</th><th scope="col">Refused</th><th scope="col">Accepted in one press</th><th scope="col">Still waiting</th><th scope="col">Needed a check</th></tr></thead>
+  <tbody>{% for k in kinds %}
+  <tr><td>{{ k.title }}</td><td>{{ k.clean }}</td><td>{{ k.agreed }}{% if k.judged %} <span class="muted">of {{ k.judged }} a person opened</span>{% endif %}</td><td>{{ k.corrected }}</td><td>{{ k.refused }}</td><td>{{ k.in_bulk }}</td><td>{{ k.waiting }}</td><td>{{ k.flagged }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
 {% endblock %}

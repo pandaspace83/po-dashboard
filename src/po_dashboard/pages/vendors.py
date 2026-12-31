@@ -14,7 +14,7 @@ from starlette.datastructures import UploadFile
 
 from po_dashboard.db.ledger import PurchaseOrder, Vendor, VendorDomain
 from po_dashboard.ledger import orders as order_rules
-from po_dashboard.ledger import performance, vendor_import
+from po_dashboard.ledger import performance, vendor_import, vendor_parts
 from po_dashboard.ledger import vendors as rules
 from po_dashboard.ledger.errors import LedgerError, parse_seen
 from po_dashboard.pages import tables
@@ -66,6 +66,8 @@ def _detail(request: Request, db: Db, user: CurrentUser, vendor: Vendor, error: 
     return render(
         request, "vendor_detail.html", user, status, vendor=vendor, domains=domains.all(), orders=orders.all(),
         error=error, form=form or {}, saved=saved, measures=performance.words(measured),
+        parts=[(p, vendor.name) for p in vendor_parts.of_vendor(db, vendor.id, vendor_parts.PROPOSED)],
+        remembered=vendor_parts.of_vendor(db, vendor.id, vendor_parts.APPROVED),
     )  # fmt: skip
 
 
@@ -86,13 +88,14 @@ def new_vendor(request: Request, user: CurrentUser) -> HTMLResponse:
 @router.post("/create", response_class=HTMLResponse, response_model=None)
 def create(
     request: Request, db: Db, user: CurrentUser, name: Field, contact_name: Field = "",
-    contact_email: Field = "", domains: Field = "", notes: Field = "",
+    contact_email: Field = "", domains: Field = "", notes: Field = "", address: Field = "",
 ) -> HTMLResponse | RedirectResponse:  # fmt: skip
     entered = {"name": name, "contact_name": contact_name, "contact_email": contact_email, "domains": domains,
-               "notes": notes}  # fmt: skip
+               "notes": notes, "address": address}  # fmt: skip
     try:
         vendor = rules.create_vendor(db, name=name, contact_name=contact_name, contact_email=contact_email, notes=notes,
-                                     domains=domains, actor=user, client_address=client_address(request))  # fmt: skip
+                                     address=address, domains=domains, actor=user,
+                                     client_address=client_address(request))  # fmt: skip
         db.commit()
     except LedgerError as problem:
         db.rollback()
@@ -167,20 +170,21 @@ def vendor_page(request: Request, db: Db, user: CurrentUser, vendor_id: int, sav
 
 @router.post("/{vendor_id}/update", response_class=HTMLResponse, response_model=None)
 def update(request: Request, db: Db, user: CurrentUser, vendor_id: int, name: Field, contact_name: Field = "",
-           contact_email: Field = "", notes: Field = "",
+           contact_email: Field = "", notes: Field = "", address: Field = "",
            version: Field = "") -> HTMLResponse | RedirectResponse:  # fmt: skip
     vendor = db.get(Vendor, vendor_id)
     if vendor is None:
         return _missing(request, db, user)
     try:
         rules.update_vendor(db, vendor, name=name, contact_name=contact_name, contact_email=contact_email, notes=notes,
-                            actor=user, client_address=client_address(request), seen=parse_seen(version),
-                            check=True)  # fmt: skip
+                            address=address, actor=user, client_address=client_address(request),
+                            seen=parse_seen(version), check=True)  # fmt: skip
         db.commit()
     except LedgerError as problem:
         db.rollback()
         db.refresh(vendor)
-        entered = {"name": name, "contact_name": contact_name, "contact_email": contact_email, "notes": notes}
+        entered = {"name": name, "contact_name": contact_name, "contact_email": contact_email, "notes": notes,
+                   "address": address}  # fmt: skip
         return _detail(request, db, user, vendor, error=str(problem), form=entered, status=400)
     return RedirectResponse(f"/vendors/{vendor_id}?saved=1", status_code=303)
 
@@ -215,3 +219,44 @@ def remove_domain(
         db.rollback()
         return _detail(request, db, user, vendor, error=str(problem), status=400)
     return RedirectResponse(f"/vendors/{vendor_id}?saved=1", status_code=303)
+
+
+def _part(request: Request, db: Db, user: CurrentUser, vendor_id: int, act: Callable[[], None], back: str) -> Response:
+    """Run one action on a part number, then return to the page it was pressed on (one of three, never an address)."""
+    vendor = db.get(Vendor, vendor_id)
+    if vendor is None:
+        return _missing(request, db, user)
+    try:
+        act()
+        db.commit()
+    except LedgerError as problem:
+        db.rollback()
+        return _detail(request, db, user, vendor, error=str(problem), status=400)
+    message = back.removeprefix("message:")
+    if back.startswith("message:") and message.isascii() and message.isdigit() and len(message) < 12:
+        return RedirectResponse(f"/review/message/{int(message)}", status_code=303)
+    return RedirectResponse("/review" if back == "review" else f"/vendors/{vendor_id}?saved=1", status_code=303)
+
+
+@router.post("/{vendor_id}/parts/{part_id}/approve", response_class=HTMLResponse, response_model=None)
+def approve_part(
+    request: Request, db: Db, user: CurrentUser, vendor_id: int, part_id: int, back: Field = ""
+) -> Response:
+    client = client_address(request)
+    return _part(request, db, user, vendor_id,
+                 lambda: vendor_parts.decide(db, vendor_id, part_id, True, user, client), back)  # fmt: skip
+
+
+@router.post("/{vendor_id}/parts/{part_id}/decline", response_class=HTMLResponse, response_model=None)
+def decline_part(
+    request: Request, db: Db, user: CurrentUser, vendor_id: int, part_id: int, back: Field = ""
+) -> Response:
+    client = client_address(request)
+    return _part(request, db, user, vendor_id,
+                 lambda: vendor_parts.decide(db, vendor_id, part_id, False, user, client), back)  # fmt: skip
+
+
+@router.post("/{vendor_id}/parts/{part_id}/remove", response_class=HTMLResponse, response_model=None)
+def remove_part(request: Request, db: Db, user: CurrentUser, vendor_id: int, part_id: int) -> Response:
+    client = client_address(request)
+    return _part(request, db, user, vendor_id, lambda: vendor_parts.remove(db, vendor_id, part_id, user, client), "")

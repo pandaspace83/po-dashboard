@@ -2234,6 +2234,156 @@ def report_closes_and_tracking(r: Run) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# Learning from email (DEC-115)
+
+LEARN_PO = """Please log this one.
+
+From: Bea Buyer <bea@northlake.example>
+Sent: Friday, November 6, 2026 4:12 PM
+To: Sales <sales@globex-fittings.example>
+Subject: Purchase order LV-7001
+
+PURCHASE ORDER LV-7001
+Northlake Supply Inc., 1 Main Street, Springfield, IL 62701
+
+Vendor:                         Ship to:
+Globex Fittings, Inc.           Northlake Supply Inc.
+88 Foundry Lane                 1 Main Street
+Akron, OH 44301                 Springfield, IL 62701
+sales@globex-fittings.example
+
+Line 1  BLT-M8x40  qty 100 EA at 14.90, wanted 2026-12-15.
+"""
+
+
+def arrives(r: Run, sender: str, subject: str, body: str, reply: dict[str, Any]) -> None:
+    """One made-up email on a Microsoft 365 mailbox, through the app's own reading, learning and matching. Only the
+    model's two answers are written here."""
+    from email.message import EmailMessage
+
+    from po_dashboard.extraction import schema, window
+    from po_dashboard.extraction.runner import Extractor
+    from po_dashboard.intake.store import FileStore
+    from po_dashboard.intake.text import message_text
+    from po_dashboard.models import llm
+
+    store = FileStore(r.work / "data" / "originals")
+    mail = EmailMessage()
+    mail["From"], mail["To"], mail["Subject"] = sender, "purchasing@northlake.example", subject
+    mail["Date"] = "Mon, 09 Nov 2026 15:30:00 +0000"
+    mail["X-MS-Exchange-Organization-AuthAs"] = "Internal" if "northlake" in sender else "Anonymous"
+    mail.set_content(body)
+    raw = mail.as_bytes()
+    digest, path = store.put(raw)
+    _, text_path = store.put(message_text(raw).text.encode())
+    with Session(r.engine) as db:
+        box = db.query(Mailbox).filter_by(address="purchasing@northlake.example").first()
+        box = box or Mailbox(address="purchasing@northlake.example", location="/none-learn")
+        box.provider = "graph"
+        db.add(box)
+        db.flush()
+        message = SourceMessage(
+            mailbox_id=box.id, folder="Inbox", provider_id=digest[:20], sender=sender, subject=subject,
+            recipients="purchasing@northlake.example", received_at=datetime(2026, 11, 9, 15, 30, tzinfo=UTC),
+            raw_path=path, content_hash=digest, size=len(raw),
+        )  # fmt: skip
+        db.add(message)
+        db.flush()
+        document = SourceDocument(message_id=message.id, filename="Message body", kind="body", stored_path=path,
+                                  content_hash=digest, size=len(raw), state="read", text_path=text_path)  # fmt: skip
+        db.add(document)
+        db.flush()
+        row = Extraction(document_id=document.id, model="stub:1b", prompt_version=1, schema_version=1, state="running",
+                         started_at=datetime.now(UTC))  # fmt: skip
+        db.add(row)
+        db.commit()
+        ident, box_id = row.id, box.id
+    answer_text = json.dumps({f: None for f in schema.TOP_FIELDS} | {"tracking_numbers": [], "charges": []} | reply)
+    answer = schema.parse_answer(answer_text)
+
+    def who(*_: Any, **__: Any) -> dict[str, Any]:
+        return {"issuer_name": "Northlake Supply Inc.", "vendor_name": "Globex Fittings, Inc.",
+                "vendor_email": "sales@globex-fittings.example",
+                "vendor_address": "88 Foundry Lane, Akron, OH 44301"}  # fmt: skip
+
+    reader = Extractor(r.engine, store, Settings(data_dir=r.work / "data"), extract=no_model, read_party=who)
+    fitted = window.fit(message_text(raw).text)
+    read = llm.Extraction(answer=answer, seconds=1.0, raw=answer_text, prompt_tokens=1)
+    reader._store(ident, read, fitted, reader._party(ident, answer, fitted, "stub:1b"))
+    with Session(r.engine) as db:  # nothing may try to scan it
+        kept = db.get(Mailbox, box_id)
+        check(kept is not None, "the made-up mailbox is gone")
+        kept.provider = "folder"  # type: ignore[union-attr]
+        db.commit()
+
+
+def learn_line(item: str, qty: int, number: int | None = None) -> dict[str, Any]:
+    return {"line_no": number, "item": item, "qty": qty, "unit": "EA", "unit_price": 14.9, "promised_date": None,
+            "arrival_date": None, "requested_date": None}  # fmt: skip
+
+
+def learn_invoice(r: Run, number: str, qty: int) -> None:
+    arrives(r, "Billing <billing@globex-fittings.example>", f"Invoice {number}",
+            f"Invoice {number} for PO LV-7001.\nGLX-77-B  {qty} EA at $14.90.",
+            {"doc_type": "invoice", "po_number": "LV-7001", "invoice_number": number,
+             "lines": [learn_line("GLX-77-B", qty)]})  # fmt: skip
+
+
+@case("TC-LEARN-08")
+def learning_from_email(r: Run) -> None:
+    from po_dashboard.extraction.again import Rematcher
+    from po_dashboard.intake.store import FileStore
+
+    line = learn_line("BLT-M8x40", 100, 1) | {"requested_date": "2026-12-15"}
+    arrives(r, "Bea Buyer <bea@northlake.example>", "FW: Purchase order LV-7001", LEARN_PO,
+            {"doc_type": "purchase_order", "po_number": "LV-7001", "lines": [line]})  # fmt: skip
+    r.go(r.a, "/review")
+    if "/sign-in" in r.a.url:
+        r.sign_in(r.a, ADMIN, PASSWORD)
+        r.go(r.a, "/review")
+    button = r.a.locator("form[action='/review/accept-clean'] button")
+    check(button.count() == 1 and "LV-7001" in r.main(r.a), "the forwarded PO is not offered as a clean document")
+    r.shot(r.a)
+    button.click()
+    r.a.wait_for_url(re.compile(r".*/review\?accepted=.*"))
+    check(re.search(r"Accepted \d+ document", r.main(r.a)), "the page does not say what was accepted")
+    r.go(r.a, "/vendors?q=Globex")
+    r.a.click("main a:has-text('Globex Fittings, Inc.')")
+    r.a.wait_for_url(re.compile(r".*/vendors/\d+$"))
+    vendor_url = r.a.url
+    check(r.a.input_value("#address") == "88 Foundry Lane, Akron, OH 44301", "the vendor's address was not saved")
+    check(r.a.input_value("#contact_email") == "sales@globex-fittings.example", "the vendor's email was not saved")
+    r.shot(r.a, full=True)
+    r.open_po(r.a, "LV-7001")
+    check("Nov 6, 2026" in r.main(r.a) or "11/06/2026" in r.main(r.a), "the PO has no date sent from the forward")
+    learn_invoice(r, "GX-1", 10)
+    learn_invoice(r, "GX-2", 20)
+    _open_review(r, "Invoice GX-1")
+    check("No PO line matched" in r.main(r.a), "the vendor's part number was matched before anyone said what it is")
+    r.a.fill("input[name='line_0_line_no']", "1")
+    r.a.click("form.accept-form button:has-text('Accept')")
+    r.a.wait_for_selector("text=Remember this part number?")
+    check("GLX-77-B is our BLT-M8x40" in r.main(r.a), "the question does not name both part numbers")
+    r.shot(r.a)
+    r.a.click("button:has-text('Yes, remember')")
+    r.a.wait_for_selector("text=Remember this part number?", state="detached")  # the address stays the same
+    # the running app looks again every 5 seconds; this run starts it without its clocks, so the look is made here
+    look = Rematcher(r.engine, FileStore(r.work / "data" / "originals"))
+    check(look.run_if_changed() == 1, "nothing was matched again")
+    r.go(r.a, "/review")
+    check(button.count() == 1 and "Invoice GX-2" in r.main(r.a), "the second invoice did not become clean by itself")
+    r.shot(r.a)
+    r.a.goto(vendor_url)
+    check("Part numbers remembered" in r.main(r.a), "the vendor's page does not list the part number")
+    check(r.a.locator("button[aria-label='Forget GLX-77-B']").count() == 1, "no way to forget the part number")
+    r.a.locator("#part-numbers").scroll_into_view_if_needed()
+    r.shot(r.a)
+    r.go(r.a, "/system")
+    check("What the app would have accepted by itself" in r.main(r.a), "Health does not show the silent record")
+    r.shot(r.a, full=True)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 
 
 class PretendKeychain:

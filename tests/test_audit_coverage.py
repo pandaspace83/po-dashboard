@@ -51,6 +51,8 @@ ROUTES: dict[tuple[str, str], tuple[str, ...]] = {
     ("POST", "/customers/{customer_id}/domains/{domain_id}/remove"): ("customer.domain_remove",),
     ("POST", "/documents/failed/{extraction_id}/retry"): ("extraction.retry",),
     ("POST", "/documents/failed/{extraction_id}/dismiss"): ("extraction.dismiss",),
+    ("POST", "/review/{extraction_id}/vendor"): ("extraction.vendor",),
+    ("POST", "/review/accept-clean"): ("extraction.accept_clean", "extraction.accept"),
     ("POST", "/orders/{po_id}/ack"): ("ack.record",),
     ("POST", "/orders/{po_id}/shipments"): ("shipment.record",),
     ("POST", "/orders/{po_id}/invoices"): ("invoice.record",),
@@ -79,6 +81,9 @@ ROUTES: dict[tuple[str, str], tuple[str, ...]] = {
     ("POST", "/vendors/{vendor_id}/update"): ("vendor.update",),
     ("POST", "/vendors/{vendor_id}/domains/add"): ("vendor.domain_add",),
     ("POST", "/vendors/{vendor_id}/domains/{domain_id}/remove"): ("vendor.domain_remove",),
+    ("POST", "/vendors/{vendor_id}/parts/{part_id}/approve"): ("vendor.part_approve",),
+    ("POST", "/vendors/{vendor_id}/parts/{part_id}/decline"): ("vendor.part_decline",),
+    ("POST", "/vendors/{vendor_id}/parts/{part_id}/remove"): ("vendor.part_remove",),
 }  # fmt: skip
 
 

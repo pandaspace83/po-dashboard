@@ -331,8 +331,9 @@ def test_a_populated_database_upgrades_again_and_back_without_touching_a_purchas
 
     def purchasing(eng) -> list[list[tuple]]:  # noqa: ANN001
         with eng.connect() as conn:
-            return [conn.exec_driver_sql(f"select * from {t} order by 1").all()  # noqa: S608 - fixed names
-                    for t in ("vendor", "purchase_order", "po_line")]  # fmt: skip
+            return [conn.exec_driver_sql(f"select {what} order by 1").all()  # noqa: S608 - fixed names
+                    for what in ("id, created_at, name, contact_name, contact_email, notes, version from vendor",
+                                 "* from purchase_order", "* from po_line")]  # fmt: skip
 
     before = purchasing(engine)
     engine.dispose()

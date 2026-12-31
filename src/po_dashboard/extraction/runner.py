@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, cast
 
@@ -22,9 +22,12 @@ from sqlalchemy.orm import Session
 
 from po_dashboard.config import Settings
 from po_dashboard.db.base import utcnow
-from po_dashboard.db.mail import Extraction, Mailbox, SourceDocument, SourceMessage
-from po_dashboard.extraction import forwarded, line_numbers, matcher, queue, schema, window
+from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
+from po_dashboard.extraction import again, line_numbers, matcher, queue, schema, stored, window
+from po_dashboard.extraction import party as parties
+from po_dashboard.extraction.validate import has_planted_instruction
 from po_dashboard.intake.store import FileStore
+from po_dashboard.ledger.errors import LedgerError
 from po_dashboard.models import llm
 
 if TYPE_CHECKING:
@@ -49,10 +52,13 @@ class Extractor:
     def __init__(
         self, engine: Engine, store: FileStore, settings: Settings, *,
         extract: Callable[..., llm.Extraction], now: Callable[[], datetime] = utcnow,
+        read_party: Callable[..., dict[str, Any]] | None = None,
     ) -> None:  # fmt: skip
         """`extract` is the model call, always passed in: the app passes `llm.extract`, and no test can reach a real
-        model by forgetting to."""
+        model by forgetting to. `read_party` is the second question, about one of our own POs (DEC-115); without it
+        a PO's vendor comes from the addresses alone."""
         self.engine, self.store, self.settings, self.extract, self.now = engine, store, settings, extract, now
+        self.read_party = read_party
 
     def recover(self) -> int:
         """At start: a row a crash left `running` goes back to `queued`."""
@@ -87,17 +93,84 @@ class Extractor:
         except Exception as problem:  # a bug in the call, not in the document: fail it once and say what kind
             log.warning("extraction %s: %s", found, type(problem).__name__)
             return self._settle(found, "failed", f"could not be read ({type(problem).__name__})"[:200])
-        return self._store(found, result, fitted)
+        try:
+            party = self._party(found, result.answer, fitted, model)
+        except llm.ModelUnavailable:
+            return self._settle(found, "queued", None, count_try=False, kind="model_down")
+        except llm.ModelError:  # busy: the document is read again later; after the last try a person names the vendor
+            again_at = queue.next_retry(attempts, self.now())
+            if again_at is not None:
+                return self._settle(found, "queued", NO_ANSWER, retry_at=again_at, kind="retry")
+            party = None
+        return self._store(found, result, fitted, party)
+
+    # ---- our own POs: who they are addressed to (DEC-115)
+
+    def _party(
+        self, found: int, answer: dict[str, Any], fitted: window.Windowed, model: str
+    ) -> parties.Party | None:
+        """The vendor one of our own POs names, checked against its text. Asked only for a PO the company sent; an
+        answer that cannot be used leaves the vendor to the addresses, or to a person."""
+        if self.read_party is None or answer.get("doc_type") != "purchase_order" or not answer.get("po_number"):
+            return None
+        with Session(self.engine) as db:
+            _, message = self._source(db, found)
+            if not matcher.from_company(message, matcher.own_domain_of(db, message)):
+                return None
+            came = stored.origin(db, self.store, message)
+        try:
+            said = self.read_party(self.settings, fitted.text, model=model)
+            party = parties.checked(said, fitted.text, came.company)
+        except llm.BadAnswer:
+            return None
+        except llm.ModelError:  # not reachable, or busy: the caller tries again
+            raise
+        except Exception as problem:
+            log.warning("the vendor of %s: %s", found, type(problem).__name__)
+            return None
+        if party is None:
+            return None
+        sent = came.sent_on.isoformat() if came.sent_on else None
+        return replace(party, sent_on=sent, email=parties.address_of(party, came.sent_to))
+
+    def _learn(self, found: int, answer: dict[str, Any], fitted: window.Windowed, party: parties.Party) -> None:
+        """Save the PO's vendor, or what a known one lacks, with nobody asked (DEC-115 (1)): only from a message proven
+        to come from inside the company, only from a PO the company issued, never from text with planted words."""
+        with Session(self.engine) as db:
+            document, message = self._source(db, found)
+            came = stored.origin(db, self.store, message)
+            lines = [x for x in answer.get("lines") or [] if isinstance(x, dict)]
+            if not came.proven or not party.ours or not lines or has_planted_instruction(fitted.text):
+                return
+            db.rollback()
+            db.connection().exec_driver_sql("BEGIN IMMEDIATE")
+            try:
+                parties.learn(db, party, came.sent_to, document_id=document.id)
+                db.commit()
+            except LedgerError:  # a name or an address the records refuse: a person sees the PO instead
+                db.rollback()
+
+    def _source(self, db: Session, found: int) -> tuple[SourceDocument, SourceMessage]:
+        row = db.get(Extraction, found)
+        document = db.get(SourceDocument, row.document_id) if row else None
+        message = db.get(SourceMessage, document.message_id) if document else None
+        if document is None or message is None:
+            raise LookupError("the document is gone")
+        return document, message
 
     # ---- writing the result: one short transaction each
 
-    def _store(self, found: int, result: llm.Extraction, fitted: window.Windowed) -> Outcome:
+    def _store(
+        self, found: int, result: llm.Extraction, fitted: window.Windowed, party: parties.Party | None
+    ) -> Outcome:
         # DEC-80 (5): a line number the document does not print is cleared before matching; the reply is kept as it came
         cleared = line_numbers.without_unprinted(result.answer, fitted.text)
         answer = cleared if cleared is not None else result.answer
         doc_type, po_number = answer.get("doc_type"), answer.get("po_number")
         try:
-            decision = self._match(found, answer, fitted)  # plain code, no model: a read, then one short write
+            if party is not None:
+                self._learn(found, answer, fitted, party)
+            decision = self._match(found, answer, fitted, party)  # plain code, no model: a read, then one short write
         except Exception as problem:  # a bug in matching, not in the document: fail it once and say what kind
             log.warning("matching %s: %s", found, type(problem).__name__)
             return self._settle(found, "failed", f"could not be matched ({type(problem).__name__})"[:200])
@@ -112,33 +185,19 @@ class Extractor:
             request_id=result.call.request_id, stop_reason=(result.call.stop_reason or "")[:30] or None,
             finished_at=self.now(), next_attempt_at=None,
             last_error=None, flags=decision.flags_json(), review_state=decision.review_state,
-            po_id=decision.po_id, vendor_id=decision.vendor_id,
+            po_id=decision.po_id, vendor_id=decision.vendor_id, party=parties.dump(party),
+            clean_when_read=decision.review_state == matcher.WAITING and not again.has_checks(decision.flags_json()),
         )  # fmt: skip
         return self._write(found, values, Outcome("done", found))
 
-    def _match(self, found: int, answer: dict[str, Any], fitted: window.Windowed) -> matcher.Decision:
+    def _match(
+        self, found: int, answer: dict[str, Any], fitted: window.Windowed, party: parties.Party | None
+    ) -> matcher.Decision:
         """Find the PO, the vendor and the lines and compute the flags (DEC-71), on the text the model was given."""
         with Session(self.engine) as db:
-            row = db.get(Extraction, found)
-            document = db.get(SourceDocument, row.document_id) if row else None
-            message = db.get(SourceMessage, document.message_id) if document else None
-            if row is None or document is None or message is None:
-                raise LookupError("the document is gone")
-            return matcher.decide(
-                db,
-                answer,
-                fitted.text,
-                message,
-                document,
-                own_domain=matcher.own_domain_of(db, message),
-                today=self.now().date(),
-                read_in_part=fitted.read_in_part,
-                own_id=found,
-                forwarded=forwarded.from_addresses(body := forwarded.body_text(db, self.store, message)),
-                company_domains=forwarded.company_domains(
-                    db, mailbox.address if (mailbox := db.get(Mailbox, message.mailbox_id)) else None
-                ),
-                thread_text=body,
+            document, message = self._source(db, found)
+            return stored.match(
+                db, self.store, message, document, answer, fitted, today=self.now().date(), own_id=found, party=party
             )
 
     def _settle(

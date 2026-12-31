@@ -10,6 +10,18 @@
   <a class="button small{{ ' primary' if key == show }}" href="/review?show={{ key }}" {% if key == show %}aria-current="page"{% endif %}>{{ title }} ({{ counts[key] }})</a>
   {% endfor %}
 </nav>
+{% if pressed.accepted or pressed.left %}
+<p class="notice" role="status">{{ icon("check-circle") }}<span>Accepted {{ pressed.accepted }} document{{ "" if pressed.accepted == 1 else "s" }}.{% if pressed.left %} {{ pressed.left }} changed since the page was shown and {{ "was" if pressed.left == 1 else "were" }} left for you to open.{% endif %}</span></p>
+{% endif %}
+{% if clean %}
+<form method="post" action="/review/accept-clean" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% for row in clean %}<input type="hidden" name="doc" value="{{ row.id }}:{{ row.version }}">{% endfor %}
+  <button class="primary" type="submit">{{ icon("check-circle") }}Accept {{ clean|length }} clean document{{ "" if clean|length == 1 else "s" }}</button>
+  <p class="muted">The app found nothing to check on {{ "it" if clean|length == 1 else "them" }}. Any others need you to open them. Accepted under your name; an entry can be removed on the PO's page.</p>
+</form>
+{% endif %}
+{% set back = "review" %}{% include "_vendor_parts.html" %}
 <div id="results">
 {% if page.rows %}
 <div class="table-wrap table-scroll">

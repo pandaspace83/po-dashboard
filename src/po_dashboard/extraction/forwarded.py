@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from po_dashboard.customers import config
 from po_dashboard.db.mail import SourceDocument, SourceMessage
+from po_dashboard.extraction.in_source import SourceText
 from po_dashboard.intake.store import FileStore
 
 SETTING = "company_domains"
@@ -27,6 +29,8 @@ PUBLIC_DOMAINS = frozenset({
 })  # fmt: skip
 
 _FROM_LINE = re.compile(r"^[\s>*]*from\s*:(.*)$", re.IGNORECASE | re.MULTILINE)
+_TO_LINE = re.compile(r"^[\s>*]*(?:to|cc)\s*\**\s*:(.*)$", re.IGNORECASE | re.MULTILINE)
+_SENT_LINE = re.compile(r"^[\s>*]*(?:sent|date)\s*\**\s*:(.*)$", re.IGNORECASE | re.MULTILINE)
 _ADDRESS = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 MOST_ADDRESSES = 20  # a forward chain is short; more than this is not read
 
@@ -40,6 +44,32 @@ def from_addresses(text: str) -> list[str]:
             if address not in found:
                 found.append(address)
     return found[:MOST_ADDRESSES]
+
+
+def below_headers(text: str) -> str:
+    """A stored email's text without its own From, To, Subject, Date and Cc lines (`intake.text.message_text` puts them
+    first, then an empty line), so what is left to read is what the sender wrote or forwarded."""
+    head, gap, rest = text.partition("\n\n")
+    return rest if gap and _FROM_LINE.match(head) else text
+
+
+def to_addresses(text: str) -> list[str]:
+    """Every address on a forwarded message's To: and Cc: lines, lower case, in order, each once. Read only when the
+    text holds a forwarded From: line, so a "To:" in a letter or a table says nothing."""
+    if not _FROM_LINE.search(text):
+        return []
+    found = [a.lower() for line in _TO_LINE.findall(text) for a in _ADDRESS.findall(line)]
+    return list(dict.fromkeys(found))[:MOST_ADDRESSES]
+
+
+def sent_on(text: str, arrived: date) -> date | None:
+    """The day the forwarded message was sent, from its Sent: or Date: line. None unless every such line gives the same
+    day, not after the forward arrived and within a year before it: a chain with several dates is not guessed at."""
+    if not _FROM_LINE.search(text):
+        return None
+    days = {day for line in _SENT_LINE.findall(text) for day in SourceText(line).dates}
+    day = next(iter(days)) if len(days) == 1 else None
+    return day if day is not None and arrived - timedelta(days=365) <= day <= arrived else None
 
 
 def company_domains(db: Session, mailbox_address: str | None) -> frozenset[str]:

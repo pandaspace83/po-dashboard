@@ -20,17 +20,17 @@ from sqlalchemy.orm import Session
 
 from po_dashboard.auth.service import audit
 from po_dashboard.db.base import utcnow
-from po_dashboard.db.ledger import POLine, PurchaseOrder
-from po_dashboard.db.mail import Extraction, Mailbox, SourceDocument, SourceMessage
+from po_dashboard.db.ledger import POLine, PurchaseOrder, Vendor
+from po_dashboard.db.mail import Extraction, SourceDocument, SourceMessage
 from po_dashboard.db.models import AppUser
-from po_dashboard.extraction import forwarded, matcher, schema, window
+from po_dashboard.extraction import matcher, schema, stored, window
+from po_dashboard.extraction import party as parties
 from po_dashboard.extraction.matching import PoLine, match_lines
 from po_dashboard.extraction.scoring import norm_id
-from po_dashboard.extraction.validate import BLOCKS_ACCEPT, NEEDS_TICK, VENDOR_DOCS
+from po_dashboard.extraction.validate import BLOCKS_ACCEPT, NEEDS_TICK, VENDOR_DOCS, VENDOR_PART
 from po_dashboard.intake.store import FileStore
 from po_dashboard.ledger.errors import LedgerError, check_seen, text
 from po_dashboard.ledger.tracking import TrackLink, track_link
-from po_dashboard.mail.source import SENT
 
 DEFAULT_CURRENCY = "USD"  # the company default; schema v1 reads no currency (DEC-54)
 OPEN_STATES = (matcher.WAITING, matcher.UNMATCHED)  # the states a person can still act on
@@ -60,6 +60,11 @@ FLAG_WORDS = {
     "charge_present": "The document lists a charge (freight, tariff, tax or other). Shown only.",
     "forwarded_by_company": "Forwarded by someone at the company; the vendor was read from the message it forwarded.",
     "po_from_thread": "The document prints no PO number; the email it came in names this PO.",
+    matcher.VENDOR_NEW: "The app does not have this vendor yet. Accepting saves the vendor shown below with the PO.",
+    matcher.SENDER_UNPROVEN: "Microsoft 365 did not mark this email as sent from inside the company. Check who "
+    "sent it.",
+    VENDOR_PART: "This is the vendor's own part number for our item. A person approved it earlier.",
+    matcher.PO_RECORDED: "This PO is already in the app, with the same lines. This copy was filed.",
     matcher.ALREADY_SHIPPED: "A shipment with the same tracking number, or the same lines and quantities, is already "
     "recorded on this PO. Accepting this one counts the goods again, so do it only for a second shipment.",
 }
@@ -106,10 +111,10 @@ PO_FROM_OUTSIDE = (
     "domain), so it cannot be created from this email. If the PO is real, enter it by hand."
 )
 NO_DATE_SENT = (
-    "This email is not in Sent Items, so the new PO will have no date sent and will never be flagged as "
-    "unacknowledged. Add the date on the PO after accepting."
+    "This email does not say when the PO was sent to the vendor, so the new PO will have no date sent and will "
+    "never be flagged as unacknowledged. Add the date on the PO after accepting."
 )
-PO_NO_VENDOR = "No vendor was found for this PO. It cannot be accepted."
+PO_NO_VENDOR = "It is not clear which vendor this PO is for. Choose the vendor below, then accept."
 NOT_AN_ORDER = "Only a PO, an acknowledgement, a shipment notice or an invoice can be accepted."
 NEEDS_A_PO = "Attach this document to a PO before accepting it."
 
@@ -121,7 +126,8 @@ def why_not_accepted(row: Extraction, doc_type: str, message: SourceMessage, own
             return PO_EXISTS
         if not matcher.from_company(message, own_domain):
             return PO_FROM_OUTSIDE
-        return PO_NO_VENDOR if row.vendor_id is None else None
+        known = row.vendor_id is not None or (row.party is not None and row.review_state == matcher.WAITING)
+        return None if known else PO_NO_VENDOR
     if doc_type not in VENDOR_DOCS:
         return NOT_AN_ORDER
     return NEEDS_A_PO if row.po_id is None else None
@@ -177,6 +183,9 @@ class DocView:
     candidates: list[PurchaseOrder]
     actionable: bool
     date_note: str | None = None  # a new PO that will have no date sent
+    party: parties.Party | None = None  # the vendor our own PO names
+    vendor_name: str | None = None  # the vendor the new PO will be saved under, when known
+    can_choose_vendor: bool = False
     cannot_accept: str | None = None  # why Accept is not offered, in plain words
 
 
@@ -258,11 +267,6 @@ def _lines(
                 view.differs.add(item["field"])
         out.append(view)
     return out
-
-
-def _mailbox_address(db: Session, message: SourceMessage) -> str | None:
-    mailbox = db.get(Mailbox, message.mailbox_id)
-    return mailbox.address if mailbox else None
 
 
 def _document_text(store: FileStore, document: SourceDocument) -> str:
@@ -354,6 +358,9 @@ def message_view(db: Session, store: FileStore, message_id: int) -> tuple[Source
             flags = [*flags, FlagView(matcher.ALREADY_SHIPPED, "check", FLAG_WORDS[matcher.ALREADY_SHIPPED], tick=True)]
         unassigned = sum(1 for f in flags if f.blocks)
         po = db.get(PurchaseOrder, row.po_id) if row.po_id else None
+        new_po = doc_type == "purchase_order" and row.po_id is None
+        party = parties.load(row.party)
+        vendor = db.get(Vendor, row.vendor_id) if new_po and row.vendor_id else None
         views.append(DocView(
             row=row, document=document, text=_document_text(store, document), answer=answer, po=po, top=top,
             lines=lines, charges=charges, date_field=LINE_DATE.get(doc_type),
@@ -363,8 +370,10 @@ def message_view(db: Session, store: FileStore, message_id: int) -> tuple[Source
             candidates=matcher.candidates(db, row, message) if row.review_state == matcher.UNMATCHED else [],
             actionable=row.review_state in OPEN_STATES,
             cannot_accept=why_not_accepted(row, doc_type, message, own_domain),
-            date_note=NO_DATE_SENT if doc_type == "purchase_order" and row.po_id is None
-            and message.folder != SENT else None,
+            date_note=NO_DATE_SENT if new_po and matcher.date_sent_of(message, own_domain, party) is None else None,
+            party=party if new_po and row.review_state in OPEN_STATES else None,
+            vendor_name=vendor.name if vendor else None,
+            can_choose_vendor=new_po and row.review_state in OPEN_STATES and matcher.from_company(message, own_domain),
         ))  # fmt: skip
     return message, views
 
@@ -429,25 +438,45 @@ def attach(
     if answer.get("doc_type") not in VENDOR_DOCS:
         raise LedgerError("Only an acknowledgement, a shipment notice or an invoice is attached to a PO.")
     fitted = window.fit(_document_text(store, document))
-    found = matcher.decide(
-        db,
-        answer,
-        fitted.text,
-        message,
-        document,
-        own_domain=matcher.own_domain_of(db, message),
-        today=today or utcnow().date(),
-        read_in_part=fitted.read_in_part,
-        own_id=row.id,
-        force_po_id=po.id,
-        forwarded=forwarded.body_addresses(db, store, message),
-        company_domains=forwarded.company_domains(db, _mailbox_address(db, message)),
+    found = stored.match(
+        db, store, message, document, answer, fitted, today=today or utcnow().date(), own_id=row.id, force_po_id=po.id
     )
     before = {"state": row.review_state, "po_id": row.po_id}
     row.po_id, row.vendor_id, row.review_state = found.po_id, found.vendor_id, found.review_state
     row.flags = found.flags_json()
     after = {"po_id": po.id, "po": po.po_number}
     audit(db, "extraction.attach", actor, f"extraction:{row.id}", before=before, after=after)
+    return message.id
+
+
+def choose_vendor(
+    db: Session, store: FileStore, extraction_id: int, seen: int | None, vendor_id: str | None, actor: AppUser,
+    *, today: date | None = None,
+) -> int:  # fmt: skip
+    """A person says which vendor one of our own POs is for (DEC-115): it then waits to be accepted like any other.
+    Returns its message id."""
+    row = _open(db, extraction_id, seen)
+    document = db.get(SourceDocument, row.document_id)
+    message = db.get(SourceMessage, document.message_id) if document else None
+    if document is None or message is None or not row.answer:
+        raise LedgerError("That document cannot be given a vendor.")
+    answer = schema.parse_answer(row.answer)
+    if answer.get("doc_type") != "purchase_order" or row.po_id is not None:
+        raise LedgerError("Only a new purchase order is given a vendor.")
+    if not matcher.from_company(message, matcher.own_domain_of(db, message)):
+        raise LedgerError(PO_FROM_OUTSIDE)
+    chosen = db.get(Vendor, int(vendor_id)) if vendor_id and vendor_id.isascii() and vendor_id.isdigit() else None
+    if chosen is None:
+        raise LedgerError("Pick a vendor from the list. A new vendor is added under Vendors first.")
+    found = stored.match(
+        db, store, message, document, answer, window.fit(_document_text(store, document)),
+        today=today or utcnow().date(), own_id=row.id, party=parties.load(row.party), force_vendor_id=chosen.id,
+    )  # fmt: skip
+    if found.review_state != matcher.WAITING:
+        raise LedgerError("This document shows no PO number, so it cannot become a PO. Enter the PO by hand.")
+    before = {"state": row.review_state, "vendor_id": row.vendor_id}
+    row.vendor_id, row.review_state, row.flags = chosen.id, found.review_state, found.flags_json()
+    audit(db, "extraction.vendor", actor, f"extraction:{row.id}", before=before, after={"vendor_id": chosen.id})
     return message.id
 
 
