@@ -81,6 +81,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-073](#def-073) | 31/12/2026 | [TC-OPS-18](TEST_CASES.md#tc-ops-18) | High | Rollback cannot go back past a release that changed the database | Open |
 | [DEF-074](#def-074) | 30/12/2026 | [TC-OPS-22](TEST_CASES.md#tc-ops-22) | High | After a Windows restart the app does not come back: the scheduled task never runs | Open |
 | [DEF-075](#def-075) | 30/12/2026 | [TC-OPS-22](TEST_CASES.md#tc-ops-22) | Medium | The start-up task cannot write its own log | Open |
+| [DEF-076](#def-076) | 30/12/2026 | [TC-OPS-11](TEST_CASES.md#tc-ops-11) | Medium | With a Microsoft 365 mailbox connected, the app still talks about Gmail and Google | Open |
 
 <a id="def-001"></a>
 
@@ -1815,5 +1816,27 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 **Cause:** The script gives the account read-only rights on the folder in which the task writes its log.
 
 **Fix:** Not fixed yet: the script should make the log file and let the account write to that file only. Not committed yet.
+
+**Retest:** Not yet.
+
+
+<a id="def-076"></a>
+
+## DEF-076: With a Microsoft 365 mailbox connected, the app still talks about Gmail and Google
+
+**Found:** 30/12/2026 by The owner, on the client's PC · **Case:** TC-OPS-11 · **Browser:** Not recorded · **Severity:** Medium · **Status:** Open
+
+**Steps to reproduce**
+
+1. Install with a Microsoft 365 mailbox.
+2. As an admin, open Mailboxes, then Settings.
+
+**Expected:** The pages speak of the kind of mailbox that is connected.
+
+**Actual:** Mailboxes offers 'Connect your mailbox', says the sign-in is on Google's own page and that mail is stored on the office Mac, and may show a Connect Gmail button. Settings shows 'Read only unread mail: Gmail only'.
+
+**Cause:** src/po_dashboard/pages/mailboxes.py looks only for a Gmail mailbox when it decides whether to offer Connect, so a Microsoft 365 one counts as none. The words in mailboxes.html and settings.html are fixed for Gmail and the owner's Mac.
+
+**Fix:** Not fixed yet (v0.1.2 stays as it is). For the next version: with a Microsoft 365 mailbox, no Connect card, no Gmail setting, and neutral words for where mail is stored. Not committed yet.
 
 **Retest:** Not yet.

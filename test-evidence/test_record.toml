@@ -5036,3 +5036,20 @@ fix = "Not fixed yet: the script should make the log file and let the account wr
 fix_commit = ""
 retest = "Not yet."
 status = "Open"
+
+[[defect]]
+id = "DEF-076"
+found = "30/12/2026"
+found_by = "The owner, on the client's PC"
+case = "TC-OPS-11"
+browser = "Not recorded"
+severity = "Medium"
+title = "With a Microsoft 365 mailbox connected, the app still talks about Gmail and Google"
+steps = ["Install with a Microsoft 365 mailbox.", "As an admin, open Mailboxes, then Settings."]
+expected = "The pages speak of the kind of mailbox that is connected."
+actual = "Mailboxes offers 'Connect your mailbox', says the sign-in is on Google's own page and that mail is stored on the office Mac, and may show a Connect Gmail button. Settings shows 'Read only unread mail: Gmail only'."
+cause = "src/po_dashboard/pages/mailboxes.py looks only for a Gmail mailbox when it decides whether to offer Connect, so a Microsoft 365 one counts as none. The words in mailboxes.html and settings.html are fixed for Gmail and the owner's Mac."
+fix = "Not fixed yet (v0.1.2 stays as it is). For the next version: with a Microsoft 365 mailbox, no Connect card, no Gmail setting, and neutral words for where mail is stored."
+fix_commit = ""
+retest = "Not yet."
+status = "Open"
