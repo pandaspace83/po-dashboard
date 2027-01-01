@@ -77,18 +77,18 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 | [DEF-069](#def-069) | 30/12/2026 | [TC-OPS-18](TEST_CASES.md#tc-ops-18) | High | The installer refuses a valid Anthropic key typed at its hidden prompt | Fixed, not yet retested on a real release |
 | [DEF-070](#def-070) | 30/12/2026 | [TC-OPS-11](TEST_CASES.md#tc-ops-11) | Critical | No mail is read from a real Microsoft 365 mailbox: the app refuses Microsoft's own link to the next read | Fixed and retested |
 | [DEF-071](#def-071) | 30/12/2026 | [TC-OPS-12](TEST_CASES.md#tc-ops-12) | Critical | Claude refuses every document: the form the app asks it to fill in is not one it accepts | Fixed, waiting for the owner's retest |
-| [DEF-072](#def-072) | 31/12/2026 | [TC-ACC-09](TEST_CASES.md#tc-acc-09) | Low | An accepted document still says No PO line matched when a person typed the line number | Fixed, not released yet |
+| [DEF-072](#def-072) | 31/12/2026 | [TC-ACC-09](TEST_CASES.md#tc-acc-09) | Low | An accepted document still says No PO line matched when a person typed the line number | Fixed and retested, released in v0.1.3 |
 | [DEF-073](#def-073) | 31/12/2026 | [TC-OPS-18](TEST_CASES.md#tc-ops-18) | High | Rollback cannot go back past a release that changed the database | Open |
 | [DEF-074](#def-074) | 30/12/2026 | [TC-OPS-22](TEST_CASES.md#tc-ops-22) | High | After a Windows restart the app does not come back: the scheduled task never runs | Open: fixed by hand on the client's PC, not in the script |
 | [DEF-075](#def-075) | 30/12/2026 | [TC-OPS-22](TEST_CASES.md#tc-ops-22) | Medium | The start-up task cannot write its own log | Open |
-| [DEF-076](#def-076) | 30/12/2026 | [TC-OPS-11](TEST_CASES.md#tc-ops-11) | Medium | With a Microsoft 365 mailbox connected, the app still talks about Gmail and Google | Fixed, not released yet |
+| [DEF-076](#def-076) | 30/12/2026 | [TC-OPS-11](TEST_CASES.md#tc-ops-11) | Medium | With a Microsoft 365 mailbox connected, the app still talks about Gmail and Google | Fixed and retested, released in v0.1.3 |
 | [DEF-077](#def-077) | 31/12/2026 | [TC-OPS-28](TEST_CASES.md#tc-ops-28) | High | The rule that removes old versions of the backups would undo the 35-day protection | Fixed, waiting for the rehearsal (PT-B.4) |
 | [DEF-078](#def-078) | 31/12/2026 | [TC-OPS-28](TEST_CASES.md#tc-ops-28) | Medium | The missed-backup alert uses a window Azure does not list, and would email every 15 minutes | Fixed, waiting for the rehearsal (PT-B.4) |
 | [DEF-079](#def-079) | 31/12/2026 | [TC-OPS-28](TEST_CASES.md#tc-ops-28) | High | A stolen server that deletes the backups and keeps writing raises no alert | Fixed, waiting for the rehearsal (PT-B.4) |
 | [DEF-080](#def-080) | 31/12/2026 | [TC-OPS-27](TEST_CASES.md#tc-ops-27) | Medium | A restore from the nightly copies unpacks into memory | Fixed and retested |
 | [DEF-081](#def-081) | 31/12/2026 | [TC-OPS-29](TEST_CASES.md#tc-ops-29) | High | The runbook's steps after a break-in would lock the app out of its own backups | Fixed, waiting for the rehearsal (PT-B.4) |
-| [DEF-082](#def-082) | 31/12/2026 | [TC-MAIL-30](TEST_CASES.md#tc-mail-30) | High | Long text made for it can hold up the app for minutes | Fixed, not released yet |
-| [DEF-083](#def-083) | 31/12/2026 | [TC-LEARN-02](TEST_CASES.md#tc-learn-02) | Medium | A mark hidden inside another header could count as proof of inside mail | Fixed, not released yet |
+| [DEF-082](#def-082) | 31/12/2026 | [TC-MAIL-30](TEST_CASES.md#tc-mail-30) | High | Long text made for it can hold up the app for minutes | Fixed and retested, released in v0.1.3 |
+| [DEF-083](#def-083) | 31/12/2026 | [TC-LEARN-02](TEST_CASES.md#tc-learn-02) | Medium | A mark hidden inside another header could count as proof of inside mail | Fixed and retested, released in v0.1.3 |
 
 <a id="def-001"></a>
 
@@ -1742,7 +1742,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-072: An accepted document still says No PO line matched when a person typed the line number
 
-**Found:** 31/12/2026 by Claude, while making the pictures for the client's guide · **Case:** TC-ACC-09 · **Browser:** Chrome · **Severity:** Low · **Status:** Fixed, not released yet
+**Found:** 31/12/2026 by Claude, while making the pictures for the client's guide · **Case:** TC-ACC-09 · **Browser:** Chrome · **Severity:** Low · **Status:** Fixed and retested, released in v0.1.3
 
 **Steps to reproduce**
 
@@ -1756,7 +1756,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** The accepted values are kept as text, so the line number is '1', and the matcher takes only a whole number (_stated in src/po_dashboard/extraction/matching.py). The page then matches on the item alone. TC-ACC-09 covers a retyped item, not a typed line number.
 
-**Fix:** The page turns the typed line number back into a whole number before it matches. Not committed yet.
+**Fix:** The page turns the typed line number back into a whole number before it matches. Commit 76a3bb2.
 
 **Retest:** 31/12/2026, Claude: a test types the line number; it fails without the fix.
 
@@ -1831,7 +1831,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-076: With a Microsoft 365 mailbox connected, the app still talks about Gmail and Google
 
-**Found:** 30/12/2026 by The owner, on the client's PC · **Case:** TC-OPS-11 · **Browser:** Not recorded · **Severity:** Medium · **Status:** Fixed, not released yet
+**Found:** 30/12/2026 by The owner, on the client's PC · **Case:** TC-OPS-11 · **Browser:** Not recorded · **Severity:** Medium · **Status:** Fixed and retested, released in v0.1.3
 
 **Steps to reproduce**
 
@@ -1844,7 +1844,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** src/po_dashboard/pages/mailboxes.py looks only for a Gmail mailbox when it decides whether to offer Connect, so a Microsoft 365 one counts as none. The words in mailboxes.html and settings.html are fixed for Gmail and the owner's Mac.
 
-**Fix:** With a Microsoft 365 mailbox, or an app set up for one: no Connect card and no Gmail setting, a posted Connect is refused, and the pages say PO Dashboard, not the office Mac. Not committed yet.
+**Fix:** With a Microsoft 365 mailbox, or an app set up for one: no Connect card and no Gmail setting, a posted Connect is refused, and the pages say PO Dashboard, not the office Mac. Commit 76a3bb2.
 
 **Retest:** 31/12/2026, Claude: tests, and TC-MAIL-31 in Chrome.
 
@@ -1958,7 +1958,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-082: Long text made for it can hold up the app for minutes
 
-**Found:** 31/12/2026 by Claude, the security review of v0.1.2 · **Case:** TC-MAIL-30 · **Browser:** None: found by reading the code · **Severity:** High · **Status:** Fixed, not released yet
+**Found:** 31/12/2026 by Claude, the security review of v0.1.2 · **Case:** TC-MAIL-30 · **Browser:** None: found by reading the code · **Severity:** High · **Status:** Fixed and retested, released in v0.1.3
 
 **Steps to reproduce**
 
@@ -1970,7 +1970,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** Neighbouring parts of several patterns could share the same blanks, or run on into the next line, so every split was tried.
 
-**Fix:** The patterns are rebuilt so no two parts share blanks and none crosses a line. Writing the test found two more slow ones than the review: the table header check and the PO label. Not committed yet.
+**Fix:** The patterns are rebuilt so no two parts share blanks and none crosses a line. Writing the test found two more slow ones than the review: the table header check and the PO label. Commit 76a3bb2.
 
 **Retest:** 31/12/2026, Claude: the timing test passes, and fails with each old pattern put back.
 
@@ -1979,7 +1979,7 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 ## DEF-083: A mark hidden inside another header could count as proof of inside mail
 
-**Found:** 31/12/2026 by Claude, the security review of v0.1.2 · **Case:** TC-LEARN-02 · **Browser:** None: found by reading the code · **Severity:** Medium · **Status:** Fixed, not released yet
+**Found:** 31/12/2026 by Claude, the security review of v0.1.2 · **Case:** TC-LEARN-02 · **Browser:** None: found by reading the code · **Severity:** Medium · **Status:** Fixed and retested, released in v0.1.3
 
 **Steps to reproduce**
 
@@ -1991,6 +1991,6 @@ Every failure is logged here the moment it is found, by whoever finds it: the ca
 
 **Cause:** Python's mail reader ends a line at a lone line break; mail servers do not.
 
-**Fix:** The mark must be a whole header line of its own. Not committed yet.
+**Fix:** The mark must be a whole header line of its own. Commit 76a3bb2.
 
 **Retest:** 31/12/2026, Claude: a test with five kinds of line break; two of them fail without the fix.
