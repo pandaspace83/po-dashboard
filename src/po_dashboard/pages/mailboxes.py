@@ -97,6 +97,14 @@ def _how_connect_works(request: Request) -> str | None:
     return None
 
 
+def gmail_applies(request: Request, db: Session) -> bool:
+    """Whether Gmail is offered at all: not where the app was set up for Microsoft 365, or already reads it (DEF-076).
+    There the mailbox is connected once, by the person who installs the app."""
+    if request.app.state.settings.graph_client_id:
+        return False
+    return db.scalar(select(Mailbox.id).where(Mailbox.provider == "graph", Mailbox.state != "disconnected")) is None
+
+
 def _rows(db: Session) -> list[dict[str, object]]:
     rows = []
     for box in db.scalars(select(Mailbox).order_by(Mailbox.address)):
@@ -118,6 +126,7 @@ def _show(request: Request, db: Db, admin: AppUser, status: int = 200) -> HTMLRe
         _, error, words = _flash.pop(admin.id, (0.0, False, ""))
     active = db.scalars(select(Mailbox).where(Mailbox.provider == "gmail", Mailbox.state != "disconnected")).all()
     return render(request, "mailboxes.html", admin, status, rows=_rows(db), said=words, said_is_error=error,
+                  gmail=gmail_applies(request, db),
                   can_connect=all(box.state == "needs_reconnect" for box in active),  # none, or one that has lapsed
                   reconnecting=bool(active), cannot=_how_connect_works(request))  # fmt: skip
 
@@ -128,7 +137,9 @@ def mailboxes(request: Request, db: Db, admin: Admin) -> HTMLResponse:
 
 
 @router.post("/connect", response_class=HTMLResponse, response_model=None)
-def connect(request: Request, admin: Admin, days: Annotated[str, Form()] = "0") -> RedirectResponse:
+def connect(request: Request, db: Db, admin: Admin, days: Annotated[str, Form()] = "0") -> RedirectResponse:
+    if not gmail_applies(request, db):
+        return _say(admin, "This app reads a Microsoft 365 mailbox, connected when the app is set up.", error=True)
     if (cannot := _how_connect_works(request)) is not None:
         return _say(admin, cannot, error=True)
     try:

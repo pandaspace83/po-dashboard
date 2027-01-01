@@ -39,7 +39,7 @@ NOT_READ = (
     "I do not read the audit trail, the people list or mailbox details; an admin opens them from their own pages."
 )
 UNAVAILABLE = (
-    "The model that reads questions is not running on this Mac. Questions that name a PO, a customer PO or an invoice "
+    "The model that reads questions is not running. Questions that name a PO, a customer PO or an invoice "
     "can still be answered; this one needs the model. Start Ollama and ask again."
 )
 

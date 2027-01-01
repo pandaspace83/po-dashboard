@@ -201,7 +201,7 @@ def test_a_question_that_needs_a_stopped_model_says_so_and_never_claims_the_rule
 
     app.state.assistant = Assistant(app.state.assistant_backend, settings=app.state.settings, chat=down)
     got = ask(signed_in(app), "Why is PO-AS-1 flagged?", htmx=True).text  # letters after PO-: the rules cannot read it
-    assert "The model that reads questions is not running on this Mac." in got
+    assert "The model that reads questions is not running." in got
     assert "needed the model, which could not answer" in got and "answered by rules" not in got
 
 

@@ -122,7 +122,19 @@ PO_RECORDED = "po_already_recorded"  # a note: a copy of a PO the app has, with 
 FROM_THREAD = "po_from_thread"  # a note: the PO number came from the email the document came in (DEC-86)
 # "PO 8097", "P.O. #8097", "Purchase Order#: 8097", "Order No. 8097": a number counts only after such a label
 _VENDORS_OWN_ORDER = re.compile(r"\b(?:sales|vendor|supplier|work|service)\s*$", re.IGNORECASE)
-_PO_LABEL = r"(?:p\.?\s*o\.?|purchase\s+order|order)\s*(?:#|no\.?|number)?\s*[:#]?\s*"
+# no two neighbouring parts may share the same blanks: on hostile text that takes minutes (DEF-082)
+_PO_LABEL = r"(?<![A-Za-z0-9])(?:p\.?\s*o\.?|purchase\s+order|order)\s*(?:(?:#|no\.?|number)\s*)?(?:[:#]\s*)?"
+_BEFORE_LABEL = 60  # the characters before a label that can say whose order it is
+
+
+def names_po(text: str, written: str) -> bool:
+    """Whether the text gives this number after a PO label, and not as the vendor's own order number (DEF-040:
+    "Sales Order 4570001")."""
+    label = re.compile(_PO_LABEL + re.escape(written) + r"(?![A-Za-z0-9])", re.IGNORECASE)
+    return any(
+        not _VENDORS_OWN_ORDER.search(text[max(0, hit.start() - _BEFORE_LABEL) : hit.start()])
+        for hit in label.finditer(text)
+    )
 
 
 def forwarded_vendor(
@@ -304,14 +316,8 @@ def po_from_thread(db: Session, text: str, vendor_id: int) -> int | None:
         select(PurchaseOrder.id, PurchaseOrder.po_number).where(PurchaseOrder.vendor_id == vendor_id)
     ):
         written = str(number_ or "").strip()
-        if not written:
-            continue
-        pattern = _PO_LABEL + re.escape(written) + r"(?![A-Za-z0-9])"
-        for hit in re.finditer(r"(?<![A-Za-z0-9])" + pattern, text, re.IGNORECASE):
-            if _VENDORS_OWN_ORDER.search(text[: hit.start()]):  # "Sales Order 4570001" is the vendor's number (DEF-040)
-                continue
+        if written and names_po(text, written):
             found.add(po_id)
-            break
     return next(iter(found)) if len(found) == 1 else None
 
 

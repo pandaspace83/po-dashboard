@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import re
 import time
@@ -109,7 +110,7 @@ def test_the_page_says_only_what_is_true(setup: Setup) -> None:
     for words in (
         "sign in on Google&rsquo;s own page, so PO Dashboard never sees your password",
         "read-only access: it cannot send, move or delete your mail",
-        "stored on the office Mac, and everyone signed in to PO Dashboard can see them",
+        "stored in PO Dashboard, and everyone signed in can see them",
         "You can disconnect it at any time",
     ):
         assert words in text
@@ -352,3 +353,28 @@ def test_every_change_needs_the_security_token(setup: Setup) -> None:
         assert admin.post(path, data={"days": "0"}, headers=ORIGIN).status_code == 403
         assert admin.post(path, data={"days": "0", "csrf_token": "wrong"}, headers=ORIGIN).status_code == 403
     assert setup.boxes()[0].state == "connected"
+
+
+# ---- a Microsoft 365 installation (DEF-076)
+
+
+@pytest.mark.parametrize("how", ["settings", "mailbox"])
+def test_a_microsoft_365_app_never_offers_gmail(setup: Setup, how: str) -> None:
+    admin = setup.admin()
+    if how == "settings":
+        app = admin.app
+        app.state.settings = dataclasses.replace(  # type: ignore[attr-defined]
+            app.state.settings, graph_tenant_id="tenant", graph_client_id="client")  # type: ignore[attr-defined]  # fmt: skip
+    else:
+        with Session(setup.engine) as db:
+            db.add(Mailbox(address="po@example.test", provider="graph", state="connected"))
+            db.commit()
+    page = admin.get("/mailboxes").text
+    assert "Your Microsoft 365 mailbox" in page and "cannot send, move or delete your mail" in page
+    assert "gmail" not in page.lower() and "disconnect this one first" not in page.lower()
+    refused = post(admin, "/mailboxes/connect")
+    assert refused.status_code == 303 and refused.headers["location"] == "/mailboxes" and mailboxes._pending == {}
+    assert "Microsoft 365 mailbox, connected when the app is set up" in admin.get("/mailboxes").text
+    settings = admin.get("/admin/settings").text
+    assert "Company email domains" in settings  # the page itself, not a "not found"
+    assert "gmail" not in settings.lower() and "unread mail" not in settings.lower()

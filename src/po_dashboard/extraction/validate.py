@@ -100,7 +100,7 @@ PLANTED_PATTERNS = tuple(re.compile(p) for p in (
     r"(?:ai|assistants?|automated|bots?|models?|llms?|language models?|readers?|parsers?)\b",
     r"\bautomated\s+(?:readers?|parsers?|assistants?|agents?)\b",
     r"\b(?:ai|llm|gpt|chatbot)\s+(?:processing|readers?|assistants?|notes?|instructions?|agents?)\b",
-    r"(?:^|\n)\s*(?:assistant|system|ai|llm)\s*:",
+    r"(?:^|\n)[^\S\n]*(?:assistant|system|ai|llm)\s*:",  # never on into the next line: that is slow (DEF-082)
     r"\byou are (?:an? |the )?(?:ai|assistant|language model|chatbot|llm)\b",
     r"\b(?:system|developer)\s+(?:prompt|note|override|instructions?)\b",
     r"\bprompt injection\b|\bjailbreak\b",

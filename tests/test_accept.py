@@ -420,6 +420,19 @@ def test_an_accepted_document_shows_its_accepted_line_as_matched_and_no_blocking
     assert 'value="BLT-M8x40"' in after and "Line 1: BLT-M8x40" in after
 
 
+def test_an_accepted_document_shows_the_po_line_whose_number_a_person_typed(
+    env, db, store, world, client: TestClient
+) -> None:  # noqa: ANN001
+    """The vendor's own item code and no line number: the typed number is all that says which PO line (DEF-072)."""
+    wrong = line(None, "BLT-M8x40-B", 100, "14.90") | {"promised_date": "2026-12-01"}
+    (row,) = read(env, db, store, good(lines=[wrong]))
+    page = f"/review/message/{db.scalars(select(SourceMessage)).one().id}"
+    assert "No PO line matched" in client.get(page).text
+    assert accept(client, row, line_0_line_no="1").status_code == 303
+    after = client.get(page).text
+    assert "No PO line matched" not in after and "Line 1: BLT-M8x40" in after
+
+
 # ---- the same shipment twice: in the body and in the packing list (DEC-84, DEF-036)
 
 

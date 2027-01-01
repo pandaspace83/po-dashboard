@@ -3524,7 +3524,7 @@ kind = "automated"
 refs = ["DEC-115"]
 steps = ["Covered by the tests named (made-up mail; a stub gives the model's answer)."]
 expected = "Without Microsoft 365's own mark for inside mail nothing is saved until a person accepts, and the page says to check the sender. Mail from outside, a customer's PO, planted words, and a vendor the document does not print save nothing. When the name and the address disagree, a person chooses, and Accept refuses until then."
-tests = ["test_learn_vendor.py::test_a_message_not_proven_internal_saves_nothing_until_a_person_accepts", "test_learn_vendor.py::test_a_second_mark_that_disagrees_is_not_proof", "test_learn_vendor.py::test_a_stranger_or_a_vendor_never_creates_a_vendor_or_a_po", "test_learn_vendor.py::test_a_customers_po_never_makes_the_company_or_the_customer_a_vendor", "test_learn_vendor.py::test_an_order_not_issued_by_the_company_waits_for_a_person", "test_learn_vendor.py::test_planted_words_save_nothing", "test_learn_vendor.py::test_a_forged_po_never_adds_its_writers_address_to_a_real_vendor", "test_learn_vendor.py::test_a_vendor_the_document_does_not_print_is_dropped", "test_learn_vendor.py::test_when_the_name_and_the_address_disagree_a_person_chooses", "test_learn_vendor.py::test_a_shared_mail_service_names_nobody", "test_learn_vendor.py::test_a_failed_second_question_leaves_the_rest_as_it_was"]
+tests = ["test_learn_vendor.py::test_a_message_not_proven_internal_saves_nothing_until_a_person_accepts", "test_learn_vendor.py::test_a_second_mark_that_disagrees_is_not_proof", "test_learn_vendor.py::test_a_mark_smuggled_into_another_header_is_not_proof", "test_learn_vendor.py::test_a_stranger_or_a_vendor_never_creates_a_vendor_or_a_po", "test_learn_vendor.py::test_a_customers_po_never_makes_the_company_or_the_customer_a_vendor", "test_learn_vendor.py::test_an_order_not_issued_by_the_company_waits_for_a_person", "test_learn_vendor.py::test_planted_words_save_nothing", "test_learn_vendor.py::test_a_forged_po_never_adds_its_writers_address_to_a_real_vendor", "test_learn_vendor.py::test_a_vendor_the_document_does_not_print_is_dropped", "test_learn_vendor.py::test_when_the_name_and_the_address_disagree_a_person_chooses", "test_learn_vendor.py::test_a_shared_mail_service_names_nobody", "test_learn_vendor.py::test_a_failed_second_question_leaves_the_rest_as_it_was"]
 
 [[case]]
 id = "TC-LEARN-03"
@@ -3591,6 +3591,39 @@ refs = ["DEC-115"]
 steps = ["A colleague's forward of our made-up PO LV-7001, to a vendor the app does not have, waits on Review.", "Press Accept clean documents.", "Open the vendor under Vendors.", "Two invoices arrive that print the vendor's own part number GLX-77-B. Open the first, type line number 1 and accept it.", "Press Yes, remember.", "Wait a few seconds and open Review again (the script makes the app's look itself, because it runs the app without its clocks).", "Open the vendor again, then Health."]
 expected = "The vendor is saved with its email and postal address, and PO LV-7001 is created with the date inside the forward. After the first invoice the page asks whether to remember that GLX-77-B is our BLT-M8x40. After Yes, the second invoice has nothing to check and is offered by the button. The vendor's page lists the part number with a Forget button. Health shows the table of what the app would have accepted by itself."
 tests = ["test_vendor_parts.py::test_a_correction_is_suggested_once_and_used_only_after_a_yes"]
+
+[[case]]
+id = "TC-ACC-15"
+area = "Accepting documents"
+title = "An accepted document shows the PO line whose number a person typed"
+priority = "Medium"
+kind = "automated"
+refs = ["DEF-072"]
+steps = ["Covered by the test named: the vendor's own item code, no line number, and line 1 typed by the person."]
+expected = "After Accept the document's page shows Line 1 with our item, and no longer says No PO line matched."
+tests = ["test_accept.py::test_an_accepted_document_shows_the_po_line_whose_number_a_person_typed"]
+
+[[case]]
+id = "TC-MAIL-30"
+area = "Hostile mail"
+title = "Long text made to be slow to read is read in seconds"
+priority = "High"
+kind = "automated"
+refs = ["DEF-082", "DEC-09"]
+steps = ["Covered by the test named: ten functions that read a whole message, each given 100,000 characters of about 120 repeated shapes."]
+expected = "Every one finishes within 5 seconds. Before the fix they took longer than that, some for minutes."
+tests = ["test_slow_text.py::test_long_hostile_text_is_read_in_seconds"]
+
+[[case]]
+id = "TC-MAIL-31"
+area = "Mailboxes"
+title = "With a Microsoft 365 mailbox the app never offers or names Gmail"
+priority = "Medium"
+kind = "browser"
+refs = ["DEF-076", "FB-5"]
+steps = ["With a Microsoft 365 mailbox connected, open Mailboxes as an admin.", "Open Settings."]
+expected = "Mailboxes says the Microsoft 365 mailbox is connected when the app is set up and is read-only, with no Connect button. Settings has no Read only unread mail."
+tests = ["test_mailboxes.py::test_a_microsoft_365_app_never_offers_gmail"]
 
 # =====================================================================================================================
 # Defects. Logged the moment they are found (owner, 2026-11-07).
@@ -4981,10 +5014,10 @@ steps = ["Open a document whose item is the vendor's own code and that states no
 expected = "The line shows the PO line it was recorded on."
 actual = "The entry is recorded on the right PO line, but the document's page says No PO line matched. Repeated on 31/12/2026 with a temporary test and made-up data."
 cause = "The accepted values are kept as text, so the line number is '1', and the matcher takes only a whole number (_stated in src/po_dashboard/extraction/matching.py). The page then matches on the item alone. TC-ACC-09 covers a retyped item, not a typed line number."
-fix = "Not fixed yet: the page only, no record is wrong. For the release after v0.1.2, with a test that types the line number."
+fix = "The page turns the typed line number back into a whole number before it matches."
 fix_commit = ""
-retest = "Not yet."
-status = "Open"
+retest = "31/12/2026, Claude: a test types the line number; it fails without the fix."
+status = "Fixed, not released yet"
 
 [[defect]]
 id = "DEF-073"
@@ -5014,11 +5047,11 @@ title = "After a Windows restart the app does not come back: the scheduled task 
 steps = ["Run register-keep-wsl-task.ps1 for the app's own Windows account.", "Restart Windows, or start the task by hand."]
 expected = "The task starts Ubuntu and the page opens with nobody signed in."
 actual = "The page did not load after 10 minutes. The task's last result is 267011 (it has never run), also when started by hand."
-cause = "Not confirmed. Likely: a standard account has no 'Log on as a batch job' right, which the script neither gives nor checks."
-fix = "Not fixed yet. Workaround in use: the app's Windows account stays signed in with Ubuntu open."
+cause = "Confirmed on the client's PC: the app's standard Windows account did not have the 'Log on as a batch job' right. The script neither gives nor checks it, and the steps did not say so."
+fix = "On the client's PC the owner added the account under 'Log on as a batch job' by hand. The script and the written steps do not do it yet."
 fix_commit = ""
-retest = "Not yet."
-status = "Open"
+retest = "Reported by the owner on 31/12/2026: after the account was added, the app started by itself after a restart."
+status = "Open: fixed by hand on the client's PC, not in the script"
 
 [[defect]]
 id = "DEF-075"
@@ -5049,10 +5082,10 @@ steps = ["Install with a Microsoft 365 mailbox.", "As an admin, open Mailboxes, 
 expected = "The pages speak of the kind of mailbox that is connected."
 actual = "Mailboxes offers 'Connect your mailbox', says the sign-in is on Google's own page and that mail is stored on the office Mac, and may show a Connect Gmail button. Settings shows 'Read only unread mail: Gmail only'."
 cause = "src/po_dashboard/pages/mailboxes.py looks only for a Gmail mailbox when it decides whether to offer Connect, so a Microsoft 365 one counts as none. The words in mailboxes.html and settings.html are fixed for Gmail and the owner's Mac."
-fix = "Not fixed yet (v0.1.2 stays as it is). For the next version: with a Microsoft 365 mailbox, no Connect card, no Gmail setting, and neutral words for where mail is stored."
+fix = "With a Microsoft 365 mailbox, or an app set up for one: no Connect card and no Gmail setting, a posted Connect is refused, and the pages say PO Dashboard, not the office Mac."
 fix_commit = ""
-retest = "Not yet."
-status = "Open"
+retest = "31/12/2026, Claude: tests, and TC-MAIL-31 in Chrome."
+status = "Fixed, not released yet"
 
 [[defect]]
 id = "DEF-077"
@@ -5067,7 +5100,7 @@ expected = "A backup file that a stolen server deletes can be brought back for 3
 actual = "Azure counts a version's age from its first write. A file older than 35 days that is deleted today becomes a version that is already too old, and the rule removes it at its next run. It would then be only soft-deleted, outside what Microsoft says point-in-time restore uses."
 cause = "The rule was written as if the age started when the file was replaced or deleted."
 fix = "The rule is removed. Pruned files stay as versions; the budget alert watches the cost."
-fix_commit = ""
+fix_commit = "407f7ff"
 retest = "31/12/2026, Claude: the template has no such rule, and putting one back fails the test. Bringing deleted files back on real Azure is the rehearsal's proof (PT-B.4)."
 status = "Fixed, waiting for the rehearsal (PT-B.4)"
 
@@ -5084,7 +5117,7 @@ expected = "Azure accepts the template, and a missed backup sends one email a da
 actual = "The window is 36 hours; the listed values go from 24 to 48. The rule does not close itself and had no pause, so it could notify at every 15-minute check."
 cause = "Bicep checks only that the window is text, and nothing has been deployed yet."
 fix = "The window is 48 hours and the query looks back 36; actions pause for a day after each email. That Azure accepts it is the rehearsal's proof."
-fix_commit = ""
+fix_commit = "407f7ff"
 retest = "31/12/2026, Claude: the template compiles and lints clean, and the old window fails the test. That Azure accepts it and emails once a day is the rehearsal's proof (PT-B.4)."
 status = "Fixed, waiting for the rehearsal (PT-B.4)"
 
@@ -5101,7 +5134,7 @@ expected = "Both people are told in time to bring the copies back."
 actual = "Only writes were logged, so deletes left no trace, and the missed-backup alert stays quiet while anything is written. Changes to the alerts' own email list, a new role on the Key Vault, Run Command and disk copies were not reported either."
 cause = "The alerts were designed for a backup that stops, not for one that is destroyed."
 fix = "Deletes are logged and have their own alert; both change alerts watch the operations that were missing."
-fix_commit = ""
+fix_commit = "407f7ff"
 retest = "31/12/2026, Claude: undoing the log, the alert or a watched operation each fails a test. That the emails arrive is the rehearsal's proof (PT-B.4)."
 status = "Fixed, waiting for the rehearsal (PT-B.4)"
 
@@ -5118,7 +5151,7 @@ expected = "A restore of any size that fits on the data disk works."
 actual = "The copy is unpacked in /tmp, which is the container's memory: a few gigabytes of originals would fill it and the restore would fail on the day it is needed. The pilot is the same (v0.1.2 and before)."
 cause = "The scratch folder was left at Python's default place."
 fix = "The copy is unpacked in the target folder, on the data disk, and removed at the end. In the next version; v0.1.2 is unchanged."
-fix_commit = ""
+fix_commit = "407f7ff"
 retest = "31/12/2026, Claude: the test fails on the old code. scripts/azure_backup_check.sh restores in the real container with the new code. A copy larger than memory was not tried."
 status = "Fixed and retested"
 
@@ -5135,6 +5168,40 @@ expected = "The steps stop the thief and keep the copies readable."
 actual = "They said to change the Key Vault's secrets, which includes the backup password: with a new one no copy can be read and every night fails. They also did not take away the server's right to the backups, and a sign-in already given outlives a stopped server."
 cause = "The two parts of the page were written separately; part C says the password must stay the same."
 fix = "A new part F gives the order: remove the server's role, stop it, change every secret except the backup password, then check and restore."
-fix_commit = ""
+fix_commit = "407f7ff"
 retest = "31/12/2026, Claude: a test holds both steps in the page. The commands are walked at the rehearsal (PT-B.4)."
 status = "Fixed, waiting for the rehearsal (PT-B.4)"
+
+[[defect]]
+id = "DEF-082"
+found = "31/12/2026"
+found_by = "Claude, the security review of v0.1.2"
+case = "TC-MAIL-30"
+browser = "None: found by reading the code"
+severity = "High"
+title = "Long text made for it can hold up the app for minutes"
+steps = ["Send a message of 100,000 characters that repeats one short piece, such as empty lines or a quote mark."]
+expected = "It is read in about a second."
+actual = "The functions that read forwarded headers, planted words, line numbers and PO numbers had not finished after 8 seconds and would need minutes. The time grew with the square of the length."
+cause = "Neighbouring parts of several patterns could share the same blanks, or run on into the next line, so every split was tried."
+fix = "The patterns are rebuilt so no two parts share blanks and none crosses a line. Writing the test found two more slow ones than the review: the table header check and the PO label."
+fix_commit = ""
+retest = "31/12/2026, Claude: the timing test passes, and fails with each old pattern put back."
+status = "Fixed, not released yet"
+
+[[defect]]
+id = "DEF-083"
+found = "31/12/2026"
+found_by = "Claude, the security review of v0.1.2"
+case = "TC-LEARN-02"
+browser = "None: found by reading the code"
+severity = "Medium"
+title = "A mark hidden inside another header could count as proof of inside mail"
+steps = ["Put a lone line break and Microsoft's mark inside a Subject."]
+expected = "It proves nothing."
+actual = "The app's reader took it as a header of its own."
+cause = "Python's mail reader ends a line at a lone line break; mail servers do not."
+fix = "The mark must be a whole header line of its own."
+fix_commit = ""
+retest = "31/12/2026, Claude: a test with five kinds of line break; two of them fail without the fix."
+status = "Fixed, not released yet"

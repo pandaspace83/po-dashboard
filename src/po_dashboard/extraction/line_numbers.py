@@ -17,14 +17,14 @@ from collections.abc import Mapping
 from typing import Any
 
 # "Line 2", "PO line 2", "Ln 2", "Line #2", "Line No. 2", "Line: 2"
-_LABEL = re.compile(r"\b(?:po\s*)?(?:line|ln)\b\.?\s*(?:no\.?|#)?\s*:?\s*\d", re.IGNORECASE)
+_LABEL = re.compile(r"\b(?:po\s*)?(?:line|ln)\b\.?\s*(?:(?:no\.?|#)\s*)?(?::\s*)?\d", re.IGNORECASE)
 # a table header row (it names a quantity, item or part) with a Line or PO Line column: first, or between columns
 # set apart by a tab, a bar or two spaces; a scan's header often keeps only single spaces, so a first column is enough
 _HEADER_FIRST = re.compile(
-    r"^\s*(?:po\s*)?line(?:\s*no\.?)?\b(?=.*\b(?:qty|quantity|part|item)\b)", re.IGNORECASE | re.MULTILINE
+    r"^[^\S\n]*(?:po\s*)?line(?:\s*no\.?)?\b(?=.*\b(?:qty|quantity|part|item)\b)", re.IGNORECASE | re.MULTILINE
 )
 _HEADER_BETWEEN = re.compile(
-    r"^(?=.*\b(?:qty|quantity|item|part)\b).*(?:[\t|]| {2,})(?:po\s*)?line(?:\s*no\.?)?(?:[\t|]| {2,})",
+    r"^(?=.*\b(?:qty|quantity|item|part)\b).*(?:[\t|]|  )(?:po\s*)?line(?:\s*no\.?)?(?:[\t|]|  )",
     re.IGNORECASE | re.MULTILINE,
 )
 

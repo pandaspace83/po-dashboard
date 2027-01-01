@@ -378,7 +378,7 @@ def test_a_busy_model_gets_the_busy_answer_and_a_question_the_rules_can_decide_n
 def test_a_model_that_is_not_running_is_said_so_and_the_rules_still_work(fixtures: Fixtures) -> None:
     down = Model(llm.ModelUnavailable("no Ollama"))
     got = ask(fixtures, "How are things looking", model=down)
-    assert got.parts[0].kind is AnswerKind.UNAVAILABLE and "not running on this Mac" in got.text
+    assert got.parts[0].kind is AnswerKind.UNAVAILABLE and "model that reads questions is not running" in got.text
     assert ask(fixtures, "Why is PO-1005 late?", model=down).parts[0].kind is AnswerKind.ANSWER
 
 
