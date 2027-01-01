@@ -21,7 +21,7 @@ from po_dashboard.db.base import utcnow
 from po_dashboard.db.models import AppUser
 from po_dashboard.extraction import forwarded
 from po_dashboard.ledger import thresholds
-from po_dashboard.pages import tables
+from po_dashboard.pages import mailboxes, tables
 from po_dashboard.pages.common import Admin, Db, client_address, context, render, require_admin
 from po_dashboard.rules import alerts
 
@@ -147,7 +147,7 @@ def _settings_page(
     return render(request, "settings.html", admin, status=status, labels=LABELS, values=shown, errors=errors or {},
                   defaults=thresholds.DEFAULTS, largest=thresholds.LARGEST, saved=saved, domains=domains,
                   domains_error=domains_error, domains_saved=request.query_params.get("domains") == "1",
-                  unread_only=settings_table.flag(db, "unread_only"),
+                  gmail=mailboxes.gmail_applies(request, db), unread_only=settings_table.flag(db, "unread_only"),
                   unread_saved=request.query_params.get("unread") == "1")  # fmt: skip
 
 
@@ -198,7 +198,7 @@ async def save_company_domains(
     bad = [d for d in wanted if not _DOMAIN.match(d) or d in forwarded.PUBLIC_DOMAINS]
     if bad or len(wanted) > 10:
         why = (f"{', '.join(bad)} is not a company domain (write it like example.com; a public mailbox such as "
-               "gmail.com cannot be trusted)." if bad else "At most 10 domains.")  # fmt: skip
+               "outlook.com cannot be trusted)." if bad else "At most 10 domains.")  # fmt: skip
         return _settings_page(request, db, admin, domains_text=domains, domains_error=why, status=400)
     old = ", ".join(sorted(settings_table.names(db, forwarded.SETTING)))
     new = ", ".join(wanted)

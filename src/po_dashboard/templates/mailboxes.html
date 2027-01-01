@@ -32,10 +32,16 @@
   </tbody>
 </table>
 </div>
-{% if can_connect %}
+{% if not gmail %}
+<div class="card">
+  <div class="card-head">{{ icon("mail") }}<h2>Your Microsoft 365 mailbox</h2></div>
+  <p>The mailbox is connected when PO Dashboard is set up, with your Microsoft 365 administrator&rsquo;s approval. PO Dashboard has read-only access to this one mailbox: it cannot send, move or delete your mail. The purchase orders and vendor emails it finds are stored in PO Dashboard, and everyone signed in can see them.</p>
+  <p class="muted">To change the mailbox or end the access, ask your Microsoft 365 administrator.</p>
+</div>
+{% elif can_connect %}
 <div class="card">
   <div class="card-head">{{ icon("mail") }}<h2>{{ "Reconnect your mailbox" if reconnecting else "Connect your mailbox" }}</h2></div>
-  <p>You&rsquo;ll sign in on Google&rsquo;s own page, so PO Dashboard never sees your password. It gets read-only access: it cannot send, move or delete your mail. The purchase orders and vendor emails it finds are stored on the office Mac, and everyone signed in to PO Dashboard can see them. You can disconnect it at any time.</p>
+  <p>You&rsquo;ll sign in on Google&rsquo;s own page, so PO Dashboard never sees your password. It gets read-only access: it cannot send, move or delete your mail. The purchase orders and vendor emails it finds are stored in PO Dashboard, and everyone signed in can see them. You can disconnect it at any time.</p>
   {% if cannot %}
   <p class="notice" role="status">{{ icon("alert") }}<span>{{ cannot }}</span></p>
   {% else %}

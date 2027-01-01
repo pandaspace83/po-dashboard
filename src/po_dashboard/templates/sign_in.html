@@ -14,7 +14,7 @@
   <p class="form-actions"><a class="button primary wide" href="/sign-in/microsoft">{{ icon("login") }}Sign in with Microsoft</a></p>
   {% else %}
   {% if no_accounts %}
-  <p>No one has an account yet. At the office Mac, run <code>uv run po-dashboard user create-admin you@example.com</code>.</p>
+  <p>No one has an account yet. The person who set up PO Dashboard makes the first one with <code>po-dashboard user create-admin you@example.com</code>.</p>
   {% endif %}
   <form method="post" action="/sign-in">
     <input type="hidden" name="csrf_token" value="{{ form_token }}">

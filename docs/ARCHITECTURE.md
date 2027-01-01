@@ -441,7 +441,7 @@ PO, forwarded in good faith, must not make its writer's mail look like a real ve
 Creating the PO itself always needs a person.
 
 **Proof of inside mail** (`intake/sender.py`). Every `X-MS-Exchange-Organization-AuthAs` header in the message must say
-`Internal`, and the mailbox must be a Microsoft 365 one. A From address alone proves nothing. Microsoft's article on
+`Internal` and be a whole header line of its own (not text after a lone line break inside another header), and the mailbox must be a Microsoft 365 one. A From address alone proves nothing. Microsoft's article on
 the header firewall, written for Exchange 2013, says these headers are removed from mail that arrives from outside; no
 Microsoft page confirming it for Exchange Online was found, and it has not been checked on the client's tenant. If the
 header is missing, the app falls back to the person's Accept, with the check `sender_unproven`.

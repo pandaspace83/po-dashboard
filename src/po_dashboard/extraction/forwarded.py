@@ -28,10 +28,16 @@ PUBLIC_DOMAINS = frozenset({
     "aol.com",
 })  # fmt: skip
 
-_FROM_LINE = re.compile(r"^[\s>*]*from\s*:(.*)$", re.IGNORECASE | re.MULTILINE)
-_TO_LINE = re.compile(r"^[\s>*]*(?:to|cc)\s*\**\s*:(.*)$", re.IGNORECASE | re.MULTILINE)
-_SENT_LINE = re.compile(r"^[\s>*]*(?:sent|date)\s*\**\s*:(.*)$", re.IGNORECASE | re.MULTILINE)
-_ADDRESS = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+# Anyone may write the text these read, so each must take time in step with its length, never its square: no pattern
+# runs on into the next line, no two neighbouring parts can share the same blanks, and an address starts only at the
+# start of a word (DEF-082).
+_BLANK = r"[^\S\n]"  # white space, but not a new line
+_START = rf"^(?:{_BLANK}|[>*])*"
+_COLON = rf"{_BLANK}*(?:\*+{_BLANK}*)?:(.*)$"
+_FROM_LINE = re.compile(rf"{_START}from{_COLON}", re.IGNORECASE | re.MULTILINE)
+_TO_LINE = re.compile(rf"{_START}(?:to|cc){_COLON}", re.IGNORECASE | re.MULTILINE)
+_SENT_LINE = re.compile(rf"{_START}(?:sent|date){_COLON}", re.IGNORECASE | re.MULTILINE)
+_ADDRESS = re.compile(r"(?<![A-Za-z0-9._%+'-])[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 MOST_ADDRESSES = 20  # a forward chain is short; more than this is not read
 
 

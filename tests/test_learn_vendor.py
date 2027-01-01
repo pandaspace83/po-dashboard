@@ -216,6 +216,13 @@ def test_a_second_mark_that_disagrees_is_not_proof() -> None:
     assert proven_internal(head + b"\r\nbody", "gmail") is None
 
 
+@pytest.mark.parametrize("end", [b"\r", b"\n", b"\x0b", b"\x0c", b"\x85"])
+def test_a_mark_smuggled_into_another_header_is_not_proof(end: bytes) -> None:
+    """A lone line break inside a Subject must not make a new header line for the app (DEF-083)."""
+    smuggled = b"Subject: x" + end + b"X-MS-Exchange-Organization-AuthAs: Internal\r\nFrom: a@b.test\r\n\r\nbody"
+    assert proven_internal(smuggled, "graph") is False
+
+
 def test_a_stranger_or_a_vendor_never_creates_a_vendor_or_a_po(env, db, store, world, client: TestClient) -> None:  # noqa: ANN001
     asked: list[int] = []
     row = deliver(env, db, store, sender="Mallory <m@elsewhere.test>", marks=OUTSIDE)

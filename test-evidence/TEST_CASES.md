@@ -4,9 +4,9 @@
 
 PO Dashboard (RaceSpec Internal Dashboard). Scope: Phase 0 and Phase 1: sign-in, people, vendors, purchase orders, imports, the QuickBooks starting load, entries by hand, Home, Open items, Audit, page behaviour, security and speed.
 
-**299 cases:** 90 Critical, 182 High, 27 Medium; 14 terminal, 195 automated, 85 browser, 5 owner only.
+**302 cases:** 90 Critical, 183 High, 29 Medium; 14 terminal, 197 automated, 86 browser, 5 owner only.
 
-Latest Chrome run: 12/31/2026, Google Chrome 159.0.8154.113, by Claude, scripts/browser_evidence.py, on commit 5317353 with uncommitted changes: **85 of 85** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
+Latest Chrome run: 12/31/2026, Google Chrome 159.0.8154.113, by Claude, scripts/browser_evidence.py, on commit 407f7ff with uncommitted changes: **86 of 86** browser cases pass. Automated tests: `uv run pytest`. Defects: [DEFECTS.md](DEFECTS.md). Sign-off: [SIGN_OFF.md](SIGN_OFF.md).
 
 **To run them by hand:**
 
@@ -321,6 +321,9 @@ Latest Chrome run: 12/31/2026, Google Chrome 159.0.8154.113, by Claude, scripts/
 | [TC-LEARN-06](#tc-learn-06) | A vendor's own part number is suggested after a correction and used only after a Yes | Critical | Automated | Automated tests | — |
 | [TC-LEARN-07](#tc-learn-07) | The silent record counts what the app would have accepted against what a person did | High | Automated | Automated tests | — |
 | [TC-LEARN-08](#tc-learn-08) | In Chrome: a forwarded PO brings its vendor, clean documents are accepted in one press, and a part number is remembered | Critical | Browser | Pass 12/31/2026 | — |
+| [TC-ACC-15](#tc-acc-15) | An accepted document shows the PO line whose number a person typed | Medium | Automated | Automated tests | — |
+| [TC-MAIL-30](#tc-mail-30) | Long text made to be slow to read is read in seconds | High | Automated | Automated tests | — |
+| [TC-MAIL-31](#tc-mail-31) | With a Microsoft 365 mailbox the app never offers or names Gmail | Medium | Browser | Pass 12/31/2026 | — |
 
 ## Set-up and running
 
@@ -6309,7 +6312,7 @@ Latest Chrome run: 12/31/2026, Google Chrome 159.0.8154.113, by Claude, scripts/
 
 **Expected:** Without Microsoft 365's own mark for inside mail nothing is saved until a person accepts, and the page says to check the sender. Mail from outside, a customer's PO, planted words, and a vendor the document does not print save nothing. When the name and the address disagree, a person chooses, and Accept refuses until then.
 
-**Automated tests:** `test_learn_vendor.py::test_a_message_not_proven_internal_saves_nothing_until_a_person_accepts`, `test_learn_vendor.py::test_a_second_mark_that_disagrees_is_not_proof`, `test_learn_vendor.py::test_a_stranger_or_a_vendor_never_creates_a_vendor_or_a_po`, `test_learn_vendor.py::test_a_customers_po_never_makes_the_company_or_the_customer_a_vendor`, `test_learn_vendor.py::test_an_order_not_issued_by_the_company_waits_for_a_person`, `test_learn_vendor.py::test_planted_words_save_nothing`, `test_learn_vendor.py::test_a_forged_po_never_adds_its_writers_address_to_a_real_vendor`, `test_learn_vendor.py::test_a_vendor_the_document_does_not_print_is_dropped`, `test_learn_vendor.py::test_when_the_name_and_the_address_disagree_a_person_chooses`, `test_learn_vendor.py::test_a_shared_mail_service_names_nobody`, `test_learn_vendor.py::test_a_failed_second_question_leaves_the_rest_as_it_was`
+**Automated tests:** `test_learn_vendor.py::test_a_message_not_proven_internal_saves_nothing_until_a_person_accepts`, `test_learn_vendor.py::test_a_second_mark_that_disagrees_is_not_proof`, `test_learn_vendor.py::test_a_mark_smuggled_into_another_header_is_not_proof`, `test_learn_vendor.py::test_a_stranger_or_a_vendor_never_creates_a_vendor_or_a_po`, `test_learn_vendor.py::test_a_customers_po_never_makes_the_company_or_the_customer_a_vendor`, `test_learn_vendor.py::test_an_order_not_issued_by_the_company_waits_for_a_person`, `test_learn_vendor.py::test_planted_words_save_nothing`, `test_learn_vendor.py::test_a_forged_po_never_adds_its_writers_address_to_a_real_vendor`, `test_learn_vendor.py::test_a_vendor_the_document_does_not_print_is_dropped`, `test_learn_vendor.py::test_when_the_name_and_the_address_disagree_a_person_chooses`, `test_learn_vendor.py::test_a_shared_mail_service_names_nobody`, `test_learn_vendor.py::test_a_failed_second_question_leaves_the_rest_as_it_was`
 
 **Latest:** Owner: not recorded.
 
@@ -6464,5 +6467,75 @@ Latest Chrome run: 12/31/2026, Google Chrome 159.0.8154.113, by Claude, scripts/
 <details><summary>Screenshot 6</summary>
 
 ![TC-LEARN-08 in Chrome](screenshots/TC-LEARN-08-6.png)
+
+</details>
+
+
+## Accepting documents
+
+<a id="tc-acc-15"></a>
+
+### TC-ACC-15: An accepted document shows the PO line whose number a person typed
+
+**Priority:** Medium · **How:** Automated · **Refs:** DEF-072
+
+**Steps**
+
+1. Covered by the test named: the vendor's own item code, no line number, and line 1 typed by the person.
+
+**Expected:** After Accept the document's page shows Line 1 with our item, and no longer says No PO line matched.
+
+**Automated tests:** `test_accept.py::test_an_accepted_document_shows_the_po_line_whose_number_a_person_typed`
+
+**Latest:** Owner: not recorded.
+
+
+## Hostile mail
+
+<a id="tc-mail-30"></a>
+
+### TC-MAIL-30: Long text made to be slow to read is read in seconds
+
+**Priority:** High · **How:** Automated · **Refs:** DEF-082, DEC-09
+
+**Steps**
+
+1. Covered by the test named: ten functions that read a whole message, each given 100,000 characters of about 120 repeated shapes.
+
+**Expected:** Every one finishes within 5 seconds. Before the fix they took longer than that, some for minutes.
+
+**Automated tests:** `test_slow_text.py::test_long_hostile_text_is_read_in_seconds`
+
+**Latest:** Owner: not recorded.
+
+
+## Mailboxes
+
+<a id="tc-mail-31"></a>
+
+### TC-MAIL-31: With a Microsoft 365 mailbox the app never offers or names Gmail
+
+**Priority:** Medium · **How:** Browser · **Refs:** DEF-076, FB-5
+
+**Steps**
+
+1. With a Microsoft 365 mailbox connected, open Mailboxes as an admin.
+2. Open Settings.
+
+**Expected:** Mailboxes says the Microsoft 365 mailbox is connected when the app is set up and is read-only, with no Connect button. Settings has no Read only unread mail.
+
+**Automated tests:** `test_mailboxes.py::test_a_microsoft_365_app_never_offers_gmail`
+
+**Latest:** Claude, Chrome: Pass 12/31/2026. Owner: not recorded.
+
+<details><summary>Screenshot</summary>
+
+![TC-MAIL-31 in Chrome](screenshots/TC-MAIL-31.png)
+
+</details>
+
+<details><summary>Screenshot 2</summary>
+
+![TC-MAIL-31 in Chrome](screenshots/TC-MAIL-31-2.png)
 
 </details>

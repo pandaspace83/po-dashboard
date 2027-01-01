@@ -840,7 +840,24 @@ first parts of PD-10.3 to PD-10.6 and PD-10.8. Accepting without a person (PD-10
   - **(b) Fully web-based:** nobody at the client installs anything.
 - **FB-4 No backups to set up.** The client sees the mailbox as the copy. Find a workaround for the backup folder and the
   backup password the install asks for.
-- **FB-5 The app still says Gmail** where it should say Microsoft 365 (DEF-076).
+- **FB-5 The app still says Gmail** where it should say Microsoft 365 (DEF-076). **Fixed 2026-12-31 for the next version,**
+  together with DEF-072 and the findings of the v0.1.2 security review that need no new behaviour (DEF-082, DEF-083); in v0.1.3.
+
+**Talked through with the owner, question by question, 2026-12-31 (DEC-119).** This is the order of work now:
+
+1. **Finish the pilot** on the client's PC: install v0.1.3 (v0.1.2 was never installed), offer a second copy of the backups on
+   OneDrive or a USB drive again, bring the guide and ask what they still have to look up. The automatic start works (DEF-074).
+2. **The automatic email response** (Track C), its design first.
+3. **The return on investment,** measured from real use.
+4. **The client decides about the cloud,** with the cost estimate. Cloud work (PT-B.4, PT-B.5) is stopped until then.
+
+For future clients, not scheduled yet:
+
+- [ ] FB-6 One command for an install on a PC: it builds, chooses its own passwords and sets up the automatic start, the "Log on as a
+  batch job" right included. The steps say first that the app needs its own PC or its own Windows account.
+- [ ] FB-7 Silent copies every night with no password to type; a second place (OneDrive or USB) if the client agrees. With a
+  second place, the password is shown once, because it is needed when the PC is gone.
+- [ ] FB-8 The move from the PC to the cloud with everything in the app, tried before it is offered to anyone.
 
 **Claude's notes for when this is planned (not decisions):**
 

@@ -246,6 +246,9 @@ def _lines(
     doc_type = str(answer.get("doc_type"))
     doc_lines = [x for x in (accepted_lines if accepted_lines is not None else answer.get("lines") or [])
                  if isinstance(x, Mapping)]  # a person's accepted lines, when there are any, are what is matched
+    if accepted_lines is not None:  # kept as typed, so the line number is text; the matcher takes a number (DEF-072)
+        doc_lines = [{**x, "line_no": int(n) if (n := str(x.get("line_no") or "")).isascii() and n.isdigit() else None}
+                     for x in doc_lines]
     po_lines = matcher.po_lines_for(db, row.po_id, doc_type) if row.po_id else ()
     matched = match_lines(doc_lines, po_lines)
     requested = {}

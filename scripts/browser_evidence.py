@@ -1328,6 +1328,34 @@ def mailbox_round_trip(r: Run) -> None:
     r.shot(r.a)
 
 
+@case("TC-MAIL-31")
+def microsoft_365_wording(r: Run) -> None:
+    with Session(r.engine) as db:
+        box = Mailbox(address="po@northlake.example", provider="graph", state="connected")
+        db.add(box)
+        db.commit()
+        ident = box.id
+    try:
+        r.go(r.a, "/mailboxes")
+        if "/sign-in" in r.a.url:
+            r.sign_in(r.a, ADMIN, PASSWORD)
+            r.go(r.a, "/mailboxes")
+        text = r.main(r.a)
+        check("Your Microsoft 365 mailbox" in text, "the page does not speak of Microsoft 365")
+        check("Connect Gmail" not in text and "Google" not in text and "office Mac" not in text, "Gmail is still named")
+        check(r.a.locator("form[action='/mailboxes/connect']").count() == 0, "a Connect button is still offered")
+        r.shot(r.a)
+        r.go(r.a, "/admin/settings")
+        text = r.main(r.a)
+        check("Company email domains" in text, "Settings did not open")
+        check("unread" not in text.lower() and "gmail" not in text.lower(), "Settings still shows the Gmail setting")
+        r.shot(r.a, full=True)
+    finally:
+        with Session(r.engine) as db:
+            db.delete(db.get(Mailbox, ident))
+            db.commit()
+
+
 def seed_failed_document(r: Run, subject: str) -> None:
     """A made-up failed document in the evidence database: the model is never run here."""
     with Session(r.engine) as db:
