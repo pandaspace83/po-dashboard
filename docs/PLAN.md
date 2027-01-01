@@ -766,7 +766,8 @@ and never touches what is installed.
   the day the client says yes. The real deployment is in the client's accounts (DEC-100).
 
 **Track C: auto-response (OPEN-41, DEC-07).**
-- [ ] PT-C.0 Design, on Opus: what the app may send and to whom, drafts for a person to approve first or sending by itself,
+*Design agreed by the owner 2026-12-31: [AUTO_RESPONSE](AUTO_RESPONSE.md) (DEC-120). Its section 15 is the order of work and replaces PT-C.1 and PT-C.2; it starts after the client has answered.*
+- [x] PT-C.0 Design, on Opus: what the app may send and to whom, drafts for a person to approve first or sending by itself,
   which mailbox permission (scoped to the one mailbox, with a refusal test like B2), a daily cap, an off switch, the audit of
   every message with its evidence, the words of each message, and how a wrong send is handled (sent mail cannot be taken back,
   so DEC-89's "reversible" needs its own answer). **No code until the owner lifts DEC-07 for sending only and says so.**
