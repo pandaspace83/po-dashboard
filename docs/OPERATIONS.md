@@ -326,7 +326,9 @@ Look at the price list again on the day of the visit; if it changed, change `eva
 
 **Published 2026-12-31, not yet on the client's PC:** `v0.1.2` (DEC-115, DEF-071), digest `ghcr.io/pandaspace83/po-dashboard@sha256:35962280a4f4f81a6d5d0fb3f3a88486852b1bf9ff0bcc88dc4157eb32e5e30b`, built from `96be0d5`. Install it with `--image` set to exactly that when someone is at the PC, then press Retry on the documents that failed there (nobody presses Dismiss).
 
-**Never use `support.sh rollback` after installing v0.1.2 (DEF-073).** v0.1.2 changes the database, and v0.1.1 refuses to start on a changed one. Run `backup-now` before the install; if the install goes wrong, leave it as it is and call the owner. Going back means restoring the safety copy the app makes before the change.
+**Published 2026-12-31, the one to install next:** `v0.1.3` (DEF-072, DEF-076, DEF-082, DEF-083; it holds everything in v0.1.2), digest `ghcr.io/pandaspace83/po-dashboard@sha256:bc5360861ad441c33f9439107e94c84ef197d29665c0f8b75930cf77434ee3c3`, built from `76a3bb2`. v0.1.2 is skipped on the client's PC.
+
+**Never use `support.sh rollback` after installing v0.1.2 or v0.1.3 over v0.1.1 (DEF-073).** v0.1.2 changes the database, and v0.1.1 refuses to start on a changed one. Run `backup-now` before the install; if the install goes wrong, leave it as it is and call the owner. Going back means restoring the safety copy the app makes before the change.
 
 **Still open after the visit (2026-12-30):** C5, automatic start (DEF-074, DEF-075); until then the app's Windows account stays signed in with Ubuntu open. Also A7 (not needed, DEC-113), B3, C1, C4, C6, all of D and E, and the soak.
 
